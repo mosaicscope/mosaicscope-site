@@ -1,5 +1,5 @@
 {
- "at": 1796028339556,
+ "at": 1796092968990,
  "target": "https://mosaicscope.pages.dev",
  "sha": "b6f20f91e4c9f015b8ab585b748f11312ed249a6",
  "results": [
@@ -10,10 +10,6 @@
    "errors": [],
    "consoleErrors": [
     {
-     "text": "Failed to load resource: the server responded with a status of 402 ()",
-     "own": false
-    },
-    {
      "text": "Permissions policy violation: encrypted-media is not allowed in this document.",
      "own": false
     },
@@ -26,39 +22,33 @@
      "own": false
     }
    ],
-   "failed": [
-    {
-     "url": "https://feeds.behold.so/BTTwoWiBb9xHhr96wOcE",
-     "own": false,
-     "why": "HTTP 402"
-    },
-    {
-     "url": "https://www.youtube-nocookie.com/embed/cZFXA3scOC4",
-     "own": false,
-     "why": "net::ERR_ABORTED"
-    }
-   ],
-   "requests": 131,
-   "bytes": 3475,
+   "failed": [],
+   "requests": 132,
+   "bytes": 2308,
    "ownBytes": 332,
-   "thirdParty": 108,
+   "thirdParty": 109,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 392,
-    "loadMs": 1357,
-    "lcpMs": 768,
-    "cls": 0.122,
-    "tbtMs": 232,
-    "longTasks": 2,
-    "heapMB": 17.4,
-    "domNodes": 1501,
+    "domContentLoadedMs": 668,
+    "loadMs": 3552,
+    "lcpMs": 1248,
+    "cls": 0.152,
+    "tbtMs": 460,
+    "longTasks": 3,
+    "heapMB": 16.3,
+    "domNodes": 1565,
     "renderBlocking": 8,
-    "resourceEntries": 29,
-    "screens": 10.4
+    "resourceEntries": 36,
+    "screens": 10.9
    },
    "ui": {
     "overflowPx": 0,
     "smallTargets": [
+     {
+      "el": "#hero-plate",
+      "w": 127,
+      "h": 20
+     },
      {
       "el": "a.follow",
       "w": 119,
@@ -81,6 +71,10 @@
      {
       "el": "span.slide__label > span",
       "px": 11
+     },
+     {
+      "el": "span.reel-tag",
+      "px": 10
      },
      {
       "el": "button.cdp > svg > text",
@@ -122,7 +116,7 @@
     "hierarchyInverted": true
    },
    "interactions": {
-    "clicked": 10,
+    "clicked": 6,
     "broken": [],
     "newErrors": 0
    }
@@ -134,10 +128,6 @@
    "errors": [],
    "consoleErrors": [
     {
-     "text": "Failed to load resource: the server responded with a status of 402 ()",
-     "own": false
-    },
-    {
      "text": "Permissions policy violation: encrypted-media is not allowed in this document.",
      "own": false
     },
@@ -150,59 +140,33 @@
      "own": false
     }
    ],
-   "failed": [
-    {
-     "url": "https://feeds.behold.so/BTTwoWiBb9xHhr96wOcE",
-     "own": false,
-     "why": "HTTP 402"
-    },
-    {
-     "url": "https://www.youtube-nocookie.com/s/_/ytembeds/_/js/k=ytembeds.base.en_US.qI8sAq3Nqtk.es5.O/am=AAAAAEAAADg/d=1/excm=base,",
-     "own": false,
-     "why": "net::ERR_ABORTED"
-    },
-    {
-     "url": "https://www.youtube-nocookie.com/s/player/b485e332/player_embed.vflset/en_US/base.js",
-     "own": false,
-     "why": "net::ERR_ABORTED"
-    },
-    {
-     "url": "https://fonts.gstatic.com/s/roboto/v48/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2",
-     "own": false,
-     "why": "net::ERR_ABORTED"
-    },
-    {
-     "url": "https://www.youtube-nocookie.com/s/player/b485e332/www-player.css",
-     "own": false,
-     "why": "net::ERR_ABORTED"
-    },
-    {
-     "url": "https://www.youtube-nocookie.com/s/_/ytembeds/_/ss/k=ytembeds.base.sxP5RD8sRwE.L.W.O/am=AAAAAEAAADg/d=1/br=1/rs=AGKMywEz",
-     "own": false,
-     "why": "net::ERR_ABORTED"
-    }
-   ],
-   "requests": 136,
-   "bytes": 3581,
-   "ownBytes": 332,
-   "thirdParty": 113,
+   "failed": [],
+   "requests": 140,
+   "bytes": 3401,
+   "ownBytes": 333,
+   "thirdParty": 117,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 300,
-    "loadMs": 1066,
-    "lcpMs": 308,
-    "cls": 0.094,
-    "tbtMs": 298,
-    "longTasks": 3,
-    "heapMB": 13.6,
-    "domNodes": 1823,
+    "domContentLoadedMs": 394,
+    "loadMs": 1949,
+    "lcpMs": 356,
+    "cls": 0.096,
+    "tbtMs": 568,
+    "longTasks": 4,
+    "heapMB": 18.4,
+    "domNodes": 1887,
     "renderBlocking": 8,
-    "resourceEntries": 29,
-    "screens": 9.4
+    "resourceEntries": 36,
+    "screens": 10.1
    },
    "ui": {
     "overflowPx": 0,
     "smallTargets": [
+     {
+      "el": "#hero-plate",
+      "w": 127,
+      "h": 20
+     },
      {
       "el": "a.follow",
       "w": 119,
@@ -219,6 +183,10 @@
       "px": 11
      },
      {
+      "el": "span.cat-photo",
+      "px": 11
+     },
+     {
       "el": "span.cat-film",
       "px": 11
      },
@@ -229,6 +197,10 @@
      {
       "el": "span.slide__label > span",
       "px": 11
+     },
+     {
+      "el": "span.reel-tag",
+      "px": 10
      },
      {
       "el": "button.cdp > svg > text",
@@ -274,7 +246,7 @@
     "hierarchyInverted": true
    },
    "interactions": {
-    "clicked": 11,
+    "clicked": 7,
     "broken": [],
     "newErrors": 0
    }
@@ -298,9 +270,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 632,
-    "loadMs": 632,
-    "lcpMs": 632,
+    "domContentLoadedMs": 247,
+    "loadMs": 247,
+    "lcpMs": 248,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -345,8 +317,8 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 157,
-    "loadMs": 157,
+    "domContentLoadedMs": 134,
+    "loadMs": 134,
     "lcpMs": 100,
     "cls": 0,
     "tbtMs": 0,
@@ -386,10 +358,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 234,
-    "loadMs": 294,
-    "lcpMs": 248,
-    "cls": 0.007,
+    "domContentLoadedMs": 273,
+    "loadMs": 311,
+    "lcpMs": 292,
+    "cls": 0.013,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -427,9 +399,9 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 150,
-    "loadMs": 224,
-    "lcpMs": 172,
+    "domContentLoadedMs": 177,
+    "loadMs": 291,
+    "lcpMs": 200,
     "cls": 0.147,
     "tbtMs": 0,
     "longTasks": 0,
@@ -509,84 +481,84 @@
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 390,
-   "ms": 2574,
+   "ms": 2944,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 390,
-   "ms": 1910,
+   "ms": 2187,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 390,
-   "ms": 2080,
+   "ms": 2379,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 390,
-   "ms": 1850,
+   "ms": 2204,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 390,
-   "ms": 2390,
+   "ms": 2861,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 390,
-   "ms": 1005,
+   "ms": 1103,
    "status": "pass"
   },
   {
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 1280,
-   "ms": 2658,
+   "ms": 3113,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 1280,
-   "ms": 1966,
+   "ms": 2435,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 1280,
-   "ms": 2304,
+   "ms": 2598,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 1280,
-   "ms": 1331,
+   "ms": 2314,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 1280,
-   "ms": 2465,
+   "ms": 2826,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 1280,
-   "ms": 1030,
+   "ms": 1106,
    "status": "pass"
   }
  ]
