@@ -1,21 +1,20 @@
 {
- "at": 1795990556165,
+ "at": 1796596114272,
  "url": "https://mosaicscope.pages.dev/",
  "scores": {
-  "performance": 0.43,
+  "performance": 0.4,
   "accessibility": 0.96,
-  "bestPractices": 0.75,
+  "bestPractices": 0.79,
   "seo": 1
  },
  "metrics": {
-  "lcpMs": 5465.443,
-  "cls": 0,
-  "tbtMs": 11967.71,
-  "fcpMs": 1872.927,
-  "bytes": 2019227
+  "lcpMs": 6011.582,
+  "cls": 0.004,
+  "tbtMs": 15209,
+  "fcpMs": 1591.03,
+  "bytes": 2364906
  },
  "failing": [
-  "errors-in-console",
   "third-party-cookies",
   "aria-allowed-role",
   "aria-prohibited-attr",
