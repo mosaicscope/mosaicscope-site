@@ -1,5 +1,5 @@
 {
- "at": 1797868305839,
+ "at": 1797900695629,
  "target": "https://mosaicscope.pages.dev",
  "sha": "7eb8e7084d22a0014c78cff5fc526526fe961f34",
  "results": [
@@ -22,20 +22,26 @@
      "own": false
     }
    ],
-   "failed": [],
-   "requests": 134,
-   "bytes": 3810,
-   "ownBytes": 333,
-   "thirdParty": 111,
+   "failed": [
+    {
+     "url": "https://scontent-sjc6-1.cdninstagram.com/o1/v/t2/f2/m86/AQPrVyeK9HHXQWtVpDDZ0g-o_NXWHpxb1-GQeJNN06hO833Qo7zWB9ya23nNr0nA",
+     "own": false,
+     "why": "net::ERR_ABORTED"
+    }
+   ],
+   "requests": 131,
+   "bytes": 3177,
+   "ownBytes": 332,
+   "thirdParty": 108,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 387,
-    "loadMs": 1283,
-    "lcpMs": 772,
+    "domContentLoadedMs": 414,
+    "loadMs": 2458,
+    "lcpMs": 952,
     "cls": 0.152,
-    "tbtMs": 293,
-    "longTasks": 2,
-    "heapMB": 13.6,
+    "tbtMs": 442,
+    "longTasks": 3,
+    "heapMB": 15.4,
     "domNodes": 1565,
     "renderBlocking": 8,
     "resourceEntries": 36,
@@ -140,20 +146,26 @@
      "own": false
     }
    ],
-   "failed": [],
+   "failed": [
+    {
+     "url": "https://scontent-sjc6-1.cdninstagram.com/o1/v/t2/f2/m86/AQPrVyeK9HHXQWtVpDDZ0g-o_NXWHpxb1-GQeJNN06hO833Qo7zWB9ya23nNr0nA",
+     "own": false,
+     "why": "net::ERR_ABORTED"
+    }
+   ],
    "requests": 139,
-   "bytes": 3846,
+   "bytes": 3847,
    "ownBytes": 333,
    "thirdParty": 116,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 240,
-    "loadMs": 1010,
-    "lcpMs": 252,
+    "domContentLoadedMs": 363,
+    "loadMs": 1385,
+    "lcpMs": 388,
     "cls": 0.097,
-    "tbtMs": 389,
+    "tbtMs": 539,
     "longTasks": 4,
-    "heapMB": 23.4,
+    "heapMB": 14.5,
     "domNodes": 1887,
     "renderBlocking": 8,
     "resourceEntries": 36,
@@ -270,9 +282,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 191,
-    "loadMs": 191,
-    "lcpMs": 192,
+    "domContentLoadedMs": 283,
+    "loadMs": 283,
+    "lcpMs": 284,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -317,9 +329,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 133,
-    "loadMs": 133,
-    "lcpMs": 96,
+    "domContentLoadedMs": 190,
+    "loadMs": 190,
+    "lcpMs": 160,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -358,10 +370,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 146,
-    "loadMs": 192,
-    "lcpMs": 156,
-    "cls": 0.013,
+    "domContentLoadedMs": 254,
+    "loadMs": 282,
+    "lcpMs": 264,
+    "cls": 0.014,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -399,10 +411,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 159,
-    "loadMs": 205,
-    "lcpMs": 172,
-    "cls": 0.15,
+    "domContentLoadedMs": 210,
+    "loadMs": 246,
+    "lcpMs": 236,
+    "cls": 0.147,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -481,85 +493,85 @@
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 390,
-   "ms": 2608,
+   "ms": 2939,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 390,
-   "ms": 1411,
+   "ms": 2152,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 390,
-   "ms": 2060,
+   "ms": 2386,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 390,
-   "ms": 1311,
+   "ms": 2110,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 390,
-   "ms": 2412,
+   "ms": 2664,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 390,
-   "ms": 1002,
+   "ms": 1038,
    "status": "pass"
   },
   {
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 1280,
-   "ms": 2675,
+   "ms": 2959,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 1280,
-   "ms": 2026,
+   "ms": 1688,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 1280,
-   "ms": 1594,
+   "ms": 1767,
    "status": "fail",
-   "why": "no validation shown"
+   "why": "an empty form was sent"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 1280,
-   "ms": 2032,
+   "ms": 1514,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 1280,
-   "ms": 2532,
+   "ms": 2830,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 1280,
-   "ms": 982,
+   "ms": 1092,
    "status": "pass"
   }
  ]
