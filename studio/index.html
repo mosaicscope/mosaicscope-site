@@ -705,6 +705,28 @@
               </div>
             </div>
 
+            <!-- Auto-rig for unrigged models, and weight painting for skinned ones -->
+            <div class="global-only-control">
+              <label class="text-zinc-300 block mb-1">Auto-rig and weight paint</label>
+              <div id="autoRigBox" class="hidden space-y-2">
+                <p class="text-[10px] text-zinc-500">This model has no skeleton. Auto-rig adds a chain of bones along its longest axis and weights each vertex to the nearest bones. It is a basic stick rig, not a humanoid rig.</p>
+                <label class="text-[10px] text-zinc-400">Bones <span id="val-arBones">4</span></label>
+                <input type="range" id="param-arBones" class="studio-slider" min="2" max="8" step="1" value="4" />
+                <button id="btnAutoRig" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Auto-rig this model</button>
+              </div>
+              <div id="paintBox" class="hidden space-y-2">
+                <div class="flex flex-wrap gap-2">
+                  <button id="btnPaintWeights" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Paint weights: Off</button>
+                  <button id="btnPaintMode" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Mode: Add</button>
+                </div>
+                <label class="text-[10px] text-zinc-400">Brush size <span id="val-brush">0.2</span></label>
+                <input type="range" id="param-brush" class="studio-slider" min="0.02" max="1" step="0.01" value="0.2" />
+                <label class="text-[10px] text-zinc-400">Strength <span id="val-paintStr">0.5</span></label>
+                <input type="range" id="param-paintStr" class="studio-slider" min="0.05" max="1" step="0.05" value="0.5" />
+                <p class="text-[10px] text-zinc-500">Paints the bone selected in the Rig list. Drag on the photo. Reset the rig first, so you paint the rest pose.</p>
+              </div>
+            </div>
+
             <!-- Animation: keyframes for 3D transforms and bone rotation, playback, export -->
             <div class="global-only-control">
               <label class="text-zinc-300 block mb-1">Animation</label>
@@ -4259,6 +4281,9 @@
         const sel = sel3D();
         const body = rigEl('rigBody');
         const e = rigEntry();
+        const isModel = !!(sel && sel.kind === 'model');
+        rigEl('autoRigBox').classList.toggle('hidden', !(isModel && !e));
+        rigEl('paintBox').classList.toggle('hidden', !e);
         if (!e) {
           body.classList.add('hidden');
           rigEl('rigStatus').textContent = sel && sel.kind === 'model'
@@ -4324,6 +4349,143 @@
       rigEl('btnResetRig').addEventListener('click', resetRig);
       rigEl('btnCheckRig').addEventListener('click', checkHumanoid);
       rigEl('btnSavePose').addEventListener('click', savePose);
+
+      /* -------------------------------------------------------------------
+         AUTO-RIG and WEIGHT PAINT (stage 6). Auto-rig: a chain of bones
+         along the longest axis, each vertex weighted to the two nearest
+         bones. Limit: bones are added under the model root, and each mesh
+         must sit directly under it. Weight paint: drag on the photo to add
+         or remove the selected bone's influence near the hit point.
+      ------------------------------------------------------------------- */
+      let paintOn = false, paintAdd = true, paintDragging = false;
+
+      function autoRigSelected() {
+        const T = window.ThreeKit.THREE;
+        const e = sel3D();
+        if (!e || e.kind !== 'model' || (e.bones && e.bones.length)) return;
+        const n = parseInt(rigEl('param-arBones').value, 10);
+        const model = e.root.children[0];
+        const meshes = [];
+        model.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) meshes.push(o); });
+        if (!meshes.length) { rigEl('rigNote').textContent = 'No mesh found to rig.'; return; }
+        const bb = new T.Box3();
+        meshes.forEach(m => { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); });
+        const size = bb.getSize(new T.Vector3());
+        const ax = ['x', 'y', 'z'][[size.x, size.y, size.z].indexOf(Math.max(size.x, size.y, size.z))];
+        const lo = bb.min[ax], hi = bb.max[ax];
+        const step = (hi - lo) / (n - 1);
+        const bones = [];
+        for (let i = 0; i < n; i++) {
+          const b = new T.Bone();
+          b.name = 'Auto ' + (i + 1);
+          if (i === 0) { b.position[ax] = lo; model.add(b); }
+          else { b.position[ax] = step; bones[i - 1].add(b); }
+          bones.push(b);
+        }
+        model.updateMatrixWorld(true);
+        const skeleton = new T.Skeleton(bones);
+        const axIdx = { x: 0, y: 1, z: 2 }[ax];
+        meshes.forEach(m => {
+          const g = m.geometry, pos = g.attributes.position, cnt = pos.count;
+          const idx = new Uint16Array(cnt * 4), wts = new Float32Array(cnt * 4);
+          for (let v = 0; v < cnt; v++) {
+            const c = pos.getComponent(v, axIdx);
+            let f = (c - lo) / step;
+            f = Math.max(0, Math.min(n - 1 - 1e-6, f));
+            const k = Math.floor(f), t = f - k;
+            idx[v * 4] = k; idx[v * 4 + 1] = Math.min(n - 1, k + 1);
+            wts[v * 4] = 1 - t; wts[v * 4 + 1] = t;
+          }
+          g.setAttribute('skinIndex', new T.Uint16BufferAttribute(idx, 4));
+          g.setAttribute('skinWeight', new T.Float32BufferAttribute(wts, 4));
+          const sm = new T.SkinnedMesh(g, m.material);
+          sm.name = m.name;
+          m.parent.add(sm);
+          m.parent.remove(m);
+          sm.updateMatrixWorld(true);
+          sm.bind(skeleton);
+        });
+        e.bones = bones;
+        e.bones.forEach(b => { b.userData.rest = b.quaternion.clone(); b.userData.fk = { x: 0, y: 0, z: 0 }; });
+        e.poses = loadPoseStore()[e.name] || {};
+        rigBoneIdx = 0;
+        state.obj3DDirty = true;
+        render();
+        refresh3DPanel();
+        rigEl('rigNote').textContent = 'Auto-rig added ' + n + ' bones along ' + ax.toUpperCase() + '. Use the bone list and the paint tool to adjust weights.';
+      }
+
+      // Adds (or removes) influence of bone bi on vertex v, keeping the four weights summing to 1
+      function paintVertex(I, W, v, bi, delta) {
+        const base = v * 4;
+        let slot = -1;
+        for (let k = 0; k < 4; k++) if (I[base + k] === bi && W[base + k] > 0) { slot = k; break; }
+        if (slot < 0) {
+          if (delta <= 0) return;
+          slot = 0;
+          for (let k = 1; k < 4; k++) if (W[base + k] < W[base + slot]) slot = k;
+          I[base + slot] = bi;
+          W[base + slot] = 0;
+        }
+        const w = Math.max(0, Math.min(1, W[base + slot] + delta));
+        W[base + slot] = w;
+        let others = 0;
+        for (let k = 0; k < 4; k++) if (k !== slot) others += W[base + k];
+        const rest = 1 - w;
+        for (let k = 0; k < 4; k++) {
+          if (k === slot) continue;
+          if (others > 1e-6) W[base + k] = W[base + k] * rest / others;
+          else W[base + k] = (k === (slot === 0 ? 1 : 0)) ? rest : 0;
+        }
+      }
+
+      // Paints the selected bone at a point on the photo (uv in 0..1)
+      function paintAt(uv) {
+        const T = window.ThreeKit.THREE;
+        const R = ensureRenderer3D();
+        const e = rigEntry(), bone = rigBone();
+        if (!e || !bone) return;
+        const bi = e.bones.indexOf(bone);
+        const rc = new T.Raycaster();
+        rc.setFromCamera(new T.Vector2(uv.u * 2 - 1, 1 - uv.v * 2), R.camera);
+        const meshes = [];
+        e.root.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
+        const hits = rc.intersectObjects(meshes, false);
+        if (!hits.length) return;
+        const sm = hits[0].object;
+        const hitLocal = sm.worldToLocal(hits[0].point.clone());
+        const geo = sm.geometry, pos = geo.attributes.position;
+        const I = geo.attributes.skinIndex.array, W = geo.attributes.skinWeight.array;
+        const rad = parseFloat(rigEl('param-brush').value);
+        const strength = parseFloat(rigEl('param-paintStr').value);
+        const p = new T.Vector3();
+        for (let v = 0; v < pos.count; v++) {
+          sm.boneTransform(v, p);
+          const d = p.distanceTo(hitLocal);
+          if (d > rad) continue;
+          const amount = strength * (1 - d / rad);
+          paintVertex(I, W, v, bi, paintAdd ? amount : -amount);
+        }
+        geo.attributes.skinIndex.needsUpdate = true;
+        geo.attributes.skinWeight.needsUpdate = true;
+        state.obj3DDirty = true;
+        render();
+      }
+
+      rigEl('param-arBones').addEventListener('input', (ev) => { rigEl('val-arBones').textContent = ev.target.value; });
+      rigEl('btnAutoRig').addEventListener('click', autoRigSelected);
+      rigEl('btnPaintWeights').addEventListener('click', (ev) => {
+        paintOn = !paintOn;
+        ev.currentTarget.textContent = 'Paint weights: ' + (paintOn ? 'On' : 'Off');
+        ev.currentTarget.classList.toggle('bg-blue-500/20', paintOn);
+        viewportContainer.style.cursor = paintOn ? 'crosshair' : 'default';
+      });
+      rigEl('btnPaintMode').addEventListener('click', (ev) => {
+        paintAdd = !paintAdd;
+        ev.currentTarget.textContent = 'Mode: ' + (paintAdd ? 'Add' : 'Remove');
+      });
+      rigEl('param-brush').addEventListener('input', (ev) => { rigEl('val-brush').textContent = ev.target.value; });
+      rigEl('param-paintStr').addEventListener('input', (ev) => { rigEl('val-paintStr').textContent = ev.target.value; });
 
       /* -------------------------------------------------------------------
          ANIMATION (stage 5): keyframes for 3D object transforms and bone
@@ -5058,6 +5220,17 @@
           return;
         }
 
+        // Weight paint mode: drag to add or remove the selected bone's influence
+        if (paintOn && e.button === 0 && rigEntry()) {
+          const uv = screenToUV(sx, sy);
+          if (uv.u >= 0 && uv.u <= 1 && uv.v >= 0 && uv.v <= 1) {
+            paintDragging = true;
+            viewportContainer.setPointerCapture(e.pointerId);
+            paintAt(uv);
+            return;
+          }
+        }
+
         // Pixel Glow paint mode: left-drag paints glow onto the image
         if (state.glow.paint && e.button === 0) {
           const uv = screenToUV(sx, sy);
@@ -5160,6 +5333,12 @@
       });
 
       viewportContainer.addEventListener('pointermove', (e) => {
+        if (paintDragging) {
+          const r = viewportContainer.getBoundingClientRect();
+          const uv = screenToUV(e.clientX - r.left, e.clientY - r.top);
+          if (uv.u >= 0 && uv.u <= 1 && uv.v >= 0 && uv.v <= 1) paintAt(uv);
+          return;
+        }
         const vpRect = viewportContainer.getBoundingClientRect();
         const sx = e.clientX - vpRect.left;
         const sy = e.clientY - vpRect.top;
@@ -5277,6 +5456,8 @@
       };
       viewportContainer.addEventListener('pointerup', endPointerInteraction);
       viewportContainer.addEventListener('pointercancel', endPointerInteraction);
+      viewportContainer.addEventListener('pointerup', () => { paintDragging = false; });
+      viewportContainer.addEventListener('pointercancel', () => { paintDragging = false; });
       viewportContainer.addEventListener('pointerleave', () => {
         if (state.isDrawingMask || state.isPanning || state.draggingSplit || state.activeDragHandle) return;
         state.pointerPosCanvas = { x: -999, y: -999 };
