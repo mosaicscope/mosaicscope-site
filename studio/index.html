@@ -571,6 +571,39 @@
               <p class="text-[10px] text-zinc-500 mt-1">Learned denoiser (MIT, ~2.7 MB, runs in your browser). Runs on images up to 2048 px, then scales back up.</p>
             </div>
 
+            <!-- Text: type on the canvas, per-letter styling, text on an arc, font finder -->
+            <div class="global-only-control">
+              <div class="flex justify-between mb-1">
+                <label class="text-zinc-300">Text</label>
+                <span class="text-[10px] text-zinc-500">T, then click the photo. Double-click a box to edit.</span>
+              </div>
+              <div class="flex items-center gap-2 mb-2">
+                <button id="btnTextTool" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">T Add text: Off</button>
+                <button id="btnTextDelete" class="text-[11px] text-zinc-400 hover:text-white">Delete selected</button>
+              </div>
+              <div id="txtPanel" class="hidden space-y-2">
+                <div class="flex items-center gap-2">
+                  <button id="txtBold" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 font-bold">B</button>
+                  <button id="txtItalic" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 italic">I</button>
+                  <input type="color" id="txtColor" value="#ffffff" class="h-6 w-8 bg-transparent cursor-pointer" />
+                </div>
+                <label class="text-[10px] text-zinc-400">Size <span id="val-txtSize">6</span>% of height</label>
+                <input type="range" id="param-txtSize" class="studio-slider" min="1" max="30" step="0.5" value="6" />
+                <label class="text-[10px] text-zinc-400">Arc (text on a curve) <span id="val-txtArc">0</span></label>
+                <input type="range" id="param-txtArc" class="studio-slider" min="-100" max="100" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Letters: click one, then style it</label>
+                <div id="txtLetters" class="flex flex-wrap gap-1"></div>
+                <div class="flex items-center gap-2">
+                  <input type="color" id="txtLetterColor" value="#ffffff" class="h-6 w-8 bg-transparent cursor-pointer" />
+                  <button id="txtLetterBold" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300">Bold letter</button>
+                  <button id="txtLetterReset" class="text-[11px] text-zinc-400 hover:text-white">Reset letter</button>
+                </div>
+                <label class="text-[10px] text-zinc-400">Font: each name is shown in its own font. Dimmed = not installed on this computer.</label>
+                <input type="text" id="txtFontSearch" placeholder="Search fonts" class="w-full text-[11px] bg-transparent border border-studio-border rounded px-2 py-1 text-zinc-200" />
+                <div id="txtFontList" class="max-h-48 overflow-y-auto space-y-0.5"></div>
+              </div>
+            </div>
+
             <!-- Pixel Glow: paint glowing colour onto specific pixels -->
             <div class="global-only-control">
               <div class="flex justify-between mb-1">
@@ -811,6 +844,8 @@
         isDrawingMask: false,
         activeDragHandle: null,
         glow: { paint: false, color: '#ffb347', size: 40, amount: 60, hasPaint: false },
+        // Text boxes: positions are image UV (0..1), size is % of image height
+        texts: [], selectedTextId: null, textTool: false,
         preAIImage: null,
         pointerPosCanvas: { x: -999, y: -999 },
 
@@ -1521,6 +1556,8 @@
         uniform float u_denoise;   // 0..100, edge-preserving denoise strength
         uniform sampler2D u_glowTex; // rgb = glow colour, a = painted amount
         uniform float u_glowAmt;     // 0..1 glow strength (0 = off)
+        uniform sampler2D u_textTex; // text layer: rgba (unpremultiplied)
+        uniform float u_textOn;      // 1 when there are text boxes
         uniform float u_lutIntensity;
 
         // 140 Creative & Editorial Shader Filter Uniforms
@@ -2407,6 +2444,12 @@
             col = mix(col, core.rgb, core.a * u_glowAmt * 0.5);                      // painted core
           }
 
+          // --- TEXT LAYER: type boxes sit over the graded photo (and export with it) ---
+          if (u_textOn > 0.5) {
+            vec4 tx = texture(u_textTex, v_texCoord);
+            col = mix(col, tx.rgb, tx.a);
+          }
+
           if (u_grain > 0.001) {
             float n = (hash12(v_texCoord * 1200.0) - 0.5) * (u_grain * 0.0022);
             col += vec3(n);
@@ -2568,6 +2611,7 @@
         state.imgWidth = w;
         state.imgHeight = h;
         initGlowBuffer();
+        initTextBuffer();
 
         // If the photo is larger than the GPU allows, resample it on a 2D canvas first
         let uploadSource = sourceEl;
@@ -2853,6 +2897,8 @@
         gl.uniform1f(uniforms.u_denoise, g.denoise || 0);
         gl.uniform1i(uniforms.u_glowTex, 5);
         gl.uniform1f(uniforms.u_glowAmt, state.glow.hasPaint ? state.glow.amount / 100 : 0);
+        gl.uniform1i(uniforms.u_textTex, 6);
+        gl.uniform1f(uniforms.u_textOn, state.texts.length ? 1 : 0);
         gl.uniform1f(uniforms.u_lutIntensity, state.activeLutId === 'none' ? 0 : g.lutIntensity);
 
         // 140 Creative & Editorial Shader Uniforms
@@ -3299,6 +3345,307 @@
       });
 
       /* -------------------------------------------------------------------
+         TEXT (stage 1): type on the canvas, several boxes, per-letter colour
+         and bold, text on an arc, and a font finder with live previews.
+         Boxes are drawn into a 2D canvas the size of the image and composited
+         in the shader, so they export with the photo.
+      ------------------------------------------------------------------- */
+      const TEXT_FONTS = [
+        'Georgia', 'Palatino Linotype', 'Times New Roman', 'Garamond', 'Book Antiqua', 'Cambria',
+        'Impact', 'Arial Black', 'Arial', 'Helvetica', 'Verdana', 'Tahoma', 'Trebuchet MS',
+        'Century Gothic', 'Franklin Gothic Medium', 'Gill Sans MT', 'Segoe UI Black', 'Bahnschrift',
+        'Rockwell', 'Cooper Black', 'Courier New', 'Consolas', 'Lucida Console', 'Brush Script MT',
+        'Segoe Script', 'Lucida Handwriting', 'Comic Sans MS', 'Bradley Hand', 'Ink Free',
+        'Copperplate Gothic', 'Papyrus', 'Chiller', 'Stencil', 'Monotype Corsiva'
+      ];
+      let txCanvas = null;
+      let txTex = null;
+      let txDrag = null;       // { id, du, dv } while dragging a text box
+      let txInput = null;      // the textarea used while typing into a box
+      let txEditId = null;     // id of the box being typed into
+      const txMeasure = document.createElement('canvas').getContext('2d');
+      const txInstalledCache = {};
+      const txId = (id) => document.getElementById(id);
+
+      function newTextBox(u, v) {
+        return {
+          id: 'tx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          text: '', x: u, y: v, size: 6, color: '#ffffff', font: 'Georgia',
+          bold: false, italic: false, arc: 0, styles: [], selChar: -1, _b: null
+        };
+      }
+
+      function selectedText() {
+        return state.texts.find(t => t.id === state.selectedTextId) || null;
+      }
+
+      // A font is installed if text in it measures differently from the monospace fallback.
+      function fontIsInstalled(name) {
+        if (name in txInstalledCache) return txInstalledCache[name];
+        const probe = (f) => { txMeasure.font = `72px ${f}`; return txMeasure.measureText('mmmmmwwwwliIlo1@#').width; };
+        txInstalledCache[name] = probe(`"${name}", monospace`) !== probe('monospace');
+        return txInstalledCache[name];
+      }
+
+      function txFont(t, px, s) {
+        const bold = s && s.bold !== undefined ? s.bold : t.bold;
+        return `${t.italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${px}px "${t.font}"`;
+      }
+
+      // Lays out one box (straight or on an arc), draws it, and returns its bounds in image UV.
+      function layoutAndDrawText(ctx, t, W, H) {
+        const px = Math.max(4, (t.size / 100) * H);
+        const chars = [...(t.text || '')];
+        if (!chars.length) return null;
+        const items = chars.map((ch, i) => {
+          const s = t.styles[i];
+          ctx.font = txFont(t, px, s);
+          return { ch, s, w: ctx.measureText(ch).width };
+        });
+        const total = items.reduce((a, it) => a + it.w, 0) || 1;
+        const cx = t.x * W, cy = t.y * H;
+        const placed = [];
+        if (!t.arc) {
+          let x = cx - total / 2;
+          items.forEach(it => { placed.push({ ...it, x: x + it.w / 2, y: cy, rot: 0 }); x += it.w; });
+        } else {
+          // Arc: the text follows a circle. Positive bows up, negative bows down.
+          const k = Math.max(-1, Math.min(1, t.arc / 100));
+          const sweep = k * Math.PI * 0.9;
+          const R = total / Math.abs(sweep);
+          const sign = Math.sign(k);
+          const ccx = cx, ccy = cy + sign * R;
+          let s = 0;
+          items.forEach(it => {
+            const mid = s + it.w / 2; s += it.w;
+            const th = -sweep / 2 + sweep * (mid / total);
+            placed.push({ ...it, x: ccx + R * Math.sin(th), y: ccy - sign * R * Math.cos(th), rot: sign * th });
+          });
+        }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        placed.forEach(p => {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.font = txFont(t, px, p.s);
+          ctx.fillStyle = (p.s && p.s.color) || t.color;
+          ctx.fillText(p.ch, 0, 0);
+          ctx.restore();
+          x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
+          x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+        });
+        const pad = px * 0.6;
+        return { x0: (x0 - pad) / W, y0: (y0 - pad) / H, x1: (x1 + pad) / W, y1: (y1 + pad) / H };
+      }
+
+      function drawTexts() {
+        if (!txCanvas) return;
+        const ctx = txCanvas.getContext('2d');
+        const W = txCanvas.width, H = txCanvas.height;
+        ctx.clearRect(0, 0, W, H);
+        state.texts.forEach(t => { t._b = layoutAndDrawText(ctx, t, W, H); });
+        uploadTextToGPU();
+      }
+
+      function uploadTextToGPU() {
+        if (!txCanvas || !txTex) return;
+        gl.activeTexture(gl.TEXTURE6);
+        gl.bindTexture(gl.TEXTURE_2D, txTex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, txCanvas);
+      }
+
+      // Called on every image upload. Text boxes are stored in UV, so they survive a resize or an AI denoise.
+      function initTextBuffer() {
+        if (!txTex) txTex = gl.createTexture();
+        const scale = Math.min(1, 2048 / Math.max(state.imgWidth, state.imgHeight));
+        txCanvas = document.createElement('canvas');
+        txCanvas.width = Math.max(1, Math.round(state.imgWidth * scale));
+        txCanvas.height = Math.max(1, Math.round(state.imgHeight * scale));
+        drawTexts();
+      }
+
+      function hitText(u, v) {
+        for (let i = state.texts.length - 1; i >= 0; i--) {
+          const b = state.texts[i]._b;
+          if (b && u >= b.x0 && u <= b.x1 && v >= b.y0 && v <= b.y1) return state.texts[i];
+        }
+        return null;
+      }
+
+      function refreshTexts() {
+        drawTexts();
+        render();
+        updateTextPanel();
+      }
+
+      function closeTextEditor() {
+        const ed = txInput;
+        if (!ed) return;
+        txInput = null;
+        txEditId = null;
+        ed.remove();
+        const t = selectedText();
+        if (t && !t.text.trim()) {
+          state.texts = state.texts.filter(x => x.id !== t.id);
+          state.selectedTextId = null;
+        }
+        refreshTexts();
+      }
+
+      function openTextEditor(t) {
+        closeTextEditor();
+        state.selectedTextId = t.id;
+        txEditId = t.id;
+        const ta = document.createElement('textarea');
+        ta.value = t.text;
+        ta.rows = 1;
+        ta.cols = Math.max(4, [...t.text].length + 1);
+        ta.spellcheck = false;
+        ta.setAttribute('aria-label', 'Text box');
+        // Transparent text: the drawn text underneath shows the real styling while you type.
+        ta.style.cssText = 'position:absolute;z-index:20;transform:translate(-50%,-50%);background:rgba(96,165,250,0.12);border:1px dashed #60a5fa;color:transparent;caret-color:#fff;outline:none;resize:none;overflow:hidden;white-space:pre;padding:2px 4px;font:16px sans-serif;line-height:1.2;';
+        const p = uvToScreen(t.x, t.y);
+        ta.style.left = p.x + 'px';
+        ta.style.top = p.y + 'px';
+        viewportContainer.appendChild(ta);
+        txInput = ta;
+        ta.addEventListener('input', () => {
+          const v = ta.value.replace(/\r?\n/g, ' ');
+          t.text = v;
+          t.styles.length = [...v].length;
+          ta.cols = Math.max(4, [...v].length + 1);
+          refreshTexts();
+        });
+        ta.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); closeTextEditor(); }
+        });
+        ta.addEventListener('blur', () => { if (txInput === ta) closeTextEditor(); });
+        refreshTexts();
+        // Focus after the pointer event finishes; the browser's mousedown focus change would otherwise blur it at once.
+        setTimeout(() => { if (txInput === ta) ta.focus(); }, 0);
+      }
+
+      function deleteSelectedText() {
+        const t = selectedText();
+        if (!t) return;
+        if (txEditId === t.id && txInput) { txInput.remove(); txInput = null; txEditId = null; }
+        state.texts = state.texts.filter(x => x.id !== t.id);
+        state.selectedTextId = null;
+        refreshTexts();
+      }
+
+      function buildFontList() {
+        const list = txId('txtFontList');
+        const q = txId('txtFontSearch').value.trim().toLowerCase();
+        const t = selectedText();
+        list.textContent = '';
+        TEXT_FONTS.filter(f => !q || f.toLowerCase().includes(q)).forEach(f => {
+          const b = document.createElement('button');
+          b.className = 'w-full text-left px-2 py-1 rounded hover:bg-white/5 flex items-baseline justify-between gap-2';
+          if (t && t.font === f) b.classList.add('bg-blue-500/20');
+          b.style.opacity = fontIsInstalled(f) ? '1' : '0.45';
+          const sample = document.createElement('span');
+          sample.className = 'text-base text-white truncate';
+          sample.style.fontFamily = `"${f}", sans-serif`;
+          sample.textContent = 'Aa Christchurch';
+          const name = document.createElement('span');
+          name.className = 'text-[10px] text-zinc-500 shrink-0';
+          name.textContent = f;
+          b.append(sample, name);
+          b.addEventListener('click', () => {
+            const tt = selectedText();
+            if (!tt) return;
+            tt.font = f;
+            refreshTexts();
+          });
+          list.appendChild(b);
+        });
+      }
+
+      function updateTextPanel() {
+        const t = selectedText();
+        txId('txtPanel').classList.toggle('hidden', !t);
+        txId('btnTextTool').textContent = `T Add text: ${state.textTool ? 'On' : 'Off'}`;
+        txId('btnTextTool').classList.toggle('bg-blue-500/20', state.textTool);
+        if (!t) return;
+        const n = [...t.text].length;
+        if (t.selChar >= n) t.selChar = -1;
+        txId('txtBold').classList.toggle('bg-blue-500/20', t.bold);
+        txId('txtItalic').classList.toggle('bg-blue-500/20', t.italic);
+        txId('txtColor').value = t.color;
+        txId('param-txtSize').value = t.size;
+        txId('val-txtSize').textContent = t.size;
+        txId('param-txtArc').value = t.arc;
+        txId('val-txtArc').textContent = t.arc;
+        const sel = t.selChar >= 0 ? (t.styles[t.selChar] || {}) : null;
+        txId('txtLetterColor').value = (sel && sel.color) || t.color;
+        txId('txtLetterColor').disabled = t.selChar < 0;
+        txId('txtLetterBold').disabled = t.selChar < 0;
+        txId('txtLetterReset').disabled = t.selChar < 0;
+        const row = txId('txtLetters');
+        row.textContent = '';
+        [...t.text].forEach((ch, i) => {
+          const s = t.styles[i] || {};
+          const b = document.createElement('button');
+          b.className = 'min-w-[1.5rem] px-1 py-0.5 rounded border text-[12px] ' +
+            (t.selChar === i ? 'border-blue-400 bg-blue-500/20' : 'border-studio-border');
+          b.style.color = s.color || t.color;
+          b.style.fontWeight = (s.bold !== undefined ? s.bold : t.bold) ? '700' : '400';
+          b.textContent = ch === ' ' ? '\u2423' : ch;
+          b.addEventListener('click', () => { t.selChar = i; updateTextPanel(); });
+          row.appendChild(b);
+        });
+        buildFontList();
+      }
+
+      function withSelectedText(fn) {
+        const t = selectedText();
+        if (t) { fn(t); refreshTexts(); }
+      }
+
+      txId('btnTextTool').addEventListener('click', () => {
+        state.textTool = !state.textTool;
+        if (state.textTool) closeTextEditor();
+        viewportContainer.style.cursor = state.textTool ? 'text' : 'default';
+        updateTextPanel();
+      });
+      txId('btnTextDelete').addEventListener('click', deleteSelectedText);
+      txId('txtFontSearch').addEventListener('input', buildFontList);
+      txId('txtBold').addEventListener('click', () => withSelectedText(t => { t.bold = !t.bold; }));
+      txId('txtItalic').addEventListener('click', () => withSelectedText(t => { t.italic = !t.italic; }));
+      txId('txtColor').addEventListener('input', (e) => withSelectedText(t => { t.color = e.target.value; }));
+      txId('param-txtSize').addEventListener('input', (e) => withSelectedText(t => { t.size = parseFloat(e.target.value); }));
+      txId('param-txtArc').addEventListener('input', (e) => withSelectedText(t => { t.arc = parseFloat(e.target.value); }));
+      txId('txtLetterColor').addEventListener('input', (e) => withSelectedText(t => {
+        if (t.selChar < 0) return;
+        t.styles[t.selChar] = { ...(t.styles[t.selChar] || {}), color: e.target.value };
+      }));
+      txId('txtLetterBold').addEventListener('click', () => withSelectedText(t => {
+        if (t.selChar < 0) return;
+        const s = { ...(t.styles[t.selChar] || {}) };
+        s.bold = !(s.bold !== undefined ? s.bold : t.bold);
+        t.styles[t.selChar] = s;
+      }));
+      txId('txtLetterReset').addEventListener('click', () => withSelectedText(t => {
+        if (t.selChar >= 0) t.styles[t.selChar] = undefined;
+      }));
+
+      // Delete/Backspace removes the selected box when not typing in a field
+      window.addEventListener('keydown', (e) => {
+        if (txEditId || !state.selectedTextId) return;
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelectedText(); }
+      });
+
+      /* -------------------------------------------------------------------
          AI DENOISE: DnCNN (grayscale, MIT) run with ONNX Runtime Web on the
          luminance. The residual it predicts is subtracted from the luma and
          the colour is rescaled to match, so hue is kept.
@@ -3728,7 +4075,7 @@
       });
 
       viewportContainer.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button') || e.target.tagName === 'TEXTAREA') return;
         const vpRect = viewportContainer.getBoundingClientRect();
         const sx = e.clientX - vpRect.left;
         const sy = e.clientY - vpRect.top;
@@ -3751,6 +4098,35 @@
             viewportContainer.setPointerCapture(e.pointerId);
             paintGlowStroke(uv.u, uv.v);
             return;
+          }
+        }
+
+        // Text: the T tool places a new box; otherwise click a box to select and drag it
+        {
+          const uv = screenToUV(sx, sy);
+          const inImage = uv.u >= 0 && uv.u <= 1 && uv.v >= 0 && uv.v <= 1;
+          if (inImage && e.button === 0 && state.textTool) {
+            const nt = newTextBox(uv.u, uv.v);
+            state.texts.push(nt);
+            state.textTool = false;
+            viewportContainer.style.cursor = 'default';
+            openTextEditor(nt);
+            return;
+          }
+          const hit = inImage && e.button === 0 ? hitText(uv.u, uv.v) : null;
+          if (hit) {
+            if (txEditId && txEditId !== hit.id) closeTextEditor();
+            state.selectedTextId = hit.id;
+            txDrag = { id: hit.id, du: hit.x - uv.u, dv: hit.y - uv.v };
+            viewportContainer.setPointerCapture(e.pointerId);
+            if (e.detail === 2) openTextEditor(hit);
+            else refreshTexts();
+            return;
+          }
+          if (inImage && e.button === 0 && state.selectedTextId) {
+            if (txEditId) closeTextEditor();
+            state.selectedTextId = null;
+            refreshTexts();
           }
         }
 
@@ -3823,6 +4199,17 @@
         if (glowPainting) {
           const uv = screenToUV(sx, sy);
           paintGlowStroke(uv.u, uv.v);
+          return;
+        }
+
+        if (txDrag) {
+          const uv = screenToUV(sx, sy);
+          const dt = state.texts.find(x => x.id === txDrag.id);
+          if (dt) {
+            dt.x = Math.max(0, Math.min(1, uv.u + txDrag.du));
+            dt.y = Math.max(0, Math.min(1, uv.v + txDrag.dv));
+            refreshTexts();
+          }
           return;
         }
 
@@ -3914,6 +4301,7 @@
         lastBrushUV = null;
         glowPainting = false;
         glowLast = null;
+        txDrag = null;
         if (viewportContainer.hasPointerCapture && viewportContainer.hasPointerCapture(e.pointerId)) {
           viewportContainer.releasePointerCapture(e.pointerId);
         }
