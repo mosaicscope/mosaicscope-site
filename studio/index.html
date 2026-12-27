@@ -705,6 +705,34 @@
               </div>
             </div>
 
+            <!-- Animation: keyframes for 3D transforms and bone rotation, playback, export -->
+            <div class="global-only-control">
+              <label class="text-zinc-300 block mb-1">Animation</label>
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <button id="btnPlay" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Play</button>
+                <button id="btnStopAnim" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Stop</button>
+                <button id="btnKeySel" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Key selected</button>
+                <label class="text-[11px] text-zinc-300 flex items-center gap-1"><input type="checkbox" id="chkAutokey" /> Auto-key</label>
+              </div>
+              <label class="text-[10px] text-zinc-400">Frame <span id="val-frame">0</span> of <span id="val-frames">72</span></label>
+              <input type="range" id="param-frame" class="studio-slider" min="0" max="71" step="1" value="0" />
+              <div class="flex items-center gap-3 mb-2 text-[10px] text-zinc-400">
+                <label>FPS <input type="number" id="animFps" value="24" min="1" max="60" class="w-14 bg-transparent border border-studio-border rounded px-1 text-zinc-200" /></label>
+                <label>Frames <input type="number" id="animFrames" value="72" min="2" max="600" class="w-16 bg-transparent border border-studio-border rounded px-1 text-zinc-200" /></label>
+              </div>
+              <div class="flex flex-wrap gap-2 mb-2">
+                <button id="btnPresetSpin" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Preset: spin</button>
+                <button id="btnPresetBounce" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Preset: bounce</button>
+                <button id="btnClearKeys" class="text-[11px] text-zinc-400 hover:text-white">Clear keys for selected</button>
+              </div>
+              <canvas id="dopeCanvas" class="w-full h-24 bg-[#0c0c0e] rounded border border-studio-border cursor-pointer"></canvas>
+              <div class="flex flex-wrap gap-2 mt-2">
+                <button id="btnExportPNG" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Export PNG frames (zip)</button>
+                <button id="btnExportVideo" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Record video</button>
+              </div>
+              <p id="animStatus" class="text-[10px] text-zinc-500 mt-2">Keys hold each value. Easing is ease-in-out from each key. Not built yet: onion skin, GIF, graph editor, camera and light animation, text reveal, walk cycle, motion copy.</p>
+            </div>
+
             <!-- Pixel Glow: paint glowing colour onto specific pixels -->
             <div class="global-only-control">
               <div class="flex justify-between mb-1">
@@ -949,6 +977,8 @@
         texts: [], selectedTextId: null, textTool: false,
         // 3D objects: imported models and extruded text. Rendered by three.js into a transparent layer.
         objs3D: [], sel3D: null, obj3DDirty: true,
+        // Animation: keys[trackId] = [{f, v, ease}]. Track ids: "<objId>|rx" or "<objId>|b<bone>|x"
+        anim: { fps: 24, frames: 72, frame: 0, playing: false, autokey: false, keys: {} },
         preAIImage: null,
         pointerPosCanvas: { x: -999, y: -999 },
 
@@ -4055,6 +4085,7 @@
         const e = sel3D();
         if (!e) return;
         fn(e);
+        if (state.anim.autokey) keySelected();
         state.obj3DDirty = true;
         render();
         refresh3DPanel();
@@ -4132,12 +4163,7 @@
       function rigEntry() {
         const e = sel3D();
         if (!e || e.kind !== 'model') return null;
-        if (!e.bones) {
-          e.bones = [];
-          e.root.traverse(o => { if (o.isBone) e.bones.push(o); });
-          e.bones.forEach(b => { b.userData.rest = b.quaternion.clone(); b.userData.fk = { x: 0, y: 0, z: 0 }; });
-          e.poses = loadPoseStore()[e.name] || {};
-        }
+        if (!e.bones) initBones(e);
         return e.bones.length ? e : null;
       }
       const rigBone = () => { const e = rigEntry(); return e ? (e.bones[rigBoneIdx] || e.bones[0]) : null; };
@@ -4289,6 +4315,7 @@
           if (!b) return;
           b.userData.fk[a.toLowerCase()] = v;
           applyFK(b);
+          if (state.anim.autokey) keySelected();
           rigChanged();
         });
       });
@@ -4297,6 +4324,295 @@
       rigEl('btnResetRig').addEventListener('click', resetRig);
       rigEl('btnCheckRig').addEventListener('click', checkHumanoid);
       rigEl('btnSavePose').addEventListener('click', savePose);
+
+      /* -------------------------------------------------------------------
+         ANIMATION (stage 5): keyframes for 3D object transforms and bone
+         rotation. Values are eased between keys. Playback drives the same
+         render path as the sliders. Export: PNG frames in a zip, or a
+         browser video recording (WebM, or MP4 where supported).
+      ------------------------------------------------------------------- */
+      const ANIM_PROPS = ['rx', 'ry', 'rz', 's', 'px', 'py'];
+      let animRaf = 0, animLast = 0, animAcc = 0;
+
+      function initBones(e) {
+        e.bones = [];
+        e.root.traverse(o => { if (o.isBone) e.bones.push(o); });
+        e.bones.forEach(b => { b.userData.rest = b.quaternion.clone(); b.userData.fk = { x: 0, y: 0, z: 0 }; });
+        e.poses = loadPoseStore()[e.name] || {};
+      }
+
+      function evalTrack(keys, f) {
+        if (f <= keys[0].f) return keys[0].v;
+        const last = keys[keys.length - 1];
+        if (f >= last.f) return last.v;
+        for (let i = 0; i < keys.length - 1; i++) {
+          const a = keys[i], b = keys[i + 1];
+          if (f >= a.f && f <= b.f) {
+            let t = (f - a.f) / (b.f - a.f);
+            if (a.ease) t = t * t * (3 - 2 * t);
+            return a.v + (b.v - a.v) * t;
+          }
+        }
+        return last.v;
+      }
+
+      // Writes every animated value for frame f into the scene
+      function applyFrame(f) {
+        state.anim.frame = f;
+        Object.keys(state.anim.keys).forEach(tid => {
+          const keys = state.anim.keys[tid];
+          if (!keys.length) return;
+          const v = evalTrack(keys, f);
+          const parts = tid.split('|');
+          const e = state.objs3D.find(x => x.id === parts[0]);
+          if (!e) return;
+          if (/^b\d+$/.test(parts[1])) {
+            if (!e.bones) initBones(e);
+            const b = e.bones[+parts[1].slice(1)];
+            if (!b) return;
+            b.userData.fk[parts[2]] = v;
+            applyFK(b);
+          } else {
+            e[parts[1]] = v;
+          }
+        });
+        state.obj3DDirty = true;
+      }
+
+      function setKeyAt(tid, v) {
+        const arr = state.anim.keys[tid] || (state.anim.keys[tid] = []);
+        const f = state.anim.frame;
+        const existing = arr.find(k => k.f === f);
+        if (existing) existing.v = v;
+        else { arr.push({ f, v, ease: true }); arr.sort((a, b) => a.f - b.f); }
+      }
+
+      // Keys every transform of the selected object, and its selected bone's FK angles
+      function keySelected() {
+        const e = sel3D();
+        if (!e) return;
+        ANIM_PROPS.forEach(p => setKeyAt(e.id + '|' + p, e[p]));
+        if (e.kind === 'model' && e.bones) {
+          const b = rigBone();
+          if (b) ['x', 'y', 'z'].forEach(a => setKeyAt(e.id + '|b' + e.bones.indexOf(b) + '|' + a, b.userData.fk[a]));
+        }
+        refreshAnimUI();
+      }
+
+      function trackLabel(tid) {
+        const parts = tid.split('|');
+        const e = state.objs3D.find(x => x.id === parts[0]);
+        const name = e ? e.name : '?';
+        return name.slice(0, 10) + ' ' + (/^b\d+$/.test(parts[1]) ? (e && e.bones && e.bones[+parts[1].slice(1)] ? e.bones[+parts[1].slice(1)].name : 'bone') + '.' + parts[2] : parts[1]);
+      }
+
+      function drawDopeSheet() {
+        const cv = rigEl('dopeCanvas');
+        if (!cv) return;
+        const ids = Object.keys(state.anim.keys).filter(k => state.anim.keys[k].length);
+        const rowH = 16, labelW = 110;
+        const w = cv.clientWidth || 300;
+        const h = Math.max(40, ids.length * rowH + 12);
+        cv.width = w;
+        cv.height = h;
+        const ctx = cv.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        const xOf = (f) => labelW + (f / Math.max(1, state.anim.frames - 1)) * (w - labelW - 6);
+        ctx.font = '10px sans-serif';
+        ids.forEach((tid, i) => {
+          const y = 8 + i * rowH + rowH / 2;
+          ctx.fillStyle = '#a1a1aa';
+          ctx.fillText(trackLabel(tid).slice(0, 18), 4, y + 3);
+          ctx.strokeStyle = '#27272a';
+          ctx.beginPath(); ctx.moveTo(labelW, y); ctx.lineTo(w - 6, y); ctx.stroke();
+          ctx.fillStyle = '#60a5fa';
+          state.anim.keys[tid].forEach(k => {
+            const x = xOf(k.f);
+            ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
+          });
+        });
+        ctx.strokeStyle = '#f87171';
+        ctx.beginPath(); ctx.moveTo(xOf(state.anim.frame), 0); ctx.lineTo(xOf(state.anim.frame), h); ctx.stroke();
+      }
+
+      function refreshAnimUI() {
+        rigEl('val-frame').textContent = state.anim.frame;
+        rigEl('val-frames').textContent = state.anim.frames;
+        rigEl('param-frame').max = state.anim.frames - 1;
+        rigEl('param-frame').value = state.anim.frame;
+        rigEl('btnPlay').textContent = state.anim.playing ? 'Pause' : 'Play';
+        drawDopeSheet();
+      }
+
+      function showFrame(f) {
+        applyFrame(f);
+        render();
+        refreshAnimUI();
+      }
+
+      function animTick(ts) {
+        if (!state.anim.playing) return;
+        if (!animLast) animLast = ts;
+        animAcc += ts - animLast;
+        animLast = ts;
+        const step = 1000 / state.anim.fps;
+        if (animAcc >= step) {
+          animAcc -= step;
+          showFrame((state.anim.frame + 1) % state.anim.frames);
+        }
+        animRaf = requestAnimationFrame(animTick);
+      }
+
+      function setPlaying(on) {
+        state.anim.playing = on;
+        if (on) { animLast = 0; animAcc = 0; animRaf = requestAnimationFrame(animTick); }
+        else { cancelAnimationFrame(animRaf); refresh3DPanel(); }
+        refreshAnimUI();
+      }
+
+      function presetSpin() {
+        const e = sel3D();
+        if (!e) { rigEl('animStatus').textContent = 'Select a 3D object first.'; return; }
+        const n = state.anim.frames;
+        state.anim.keys[e.id + '|ry'] = [{ f: 0, v: e.ry, ease: false }, { f: n - 1, v: e.ry + 360, ease: false }];
+        showFrame(state.anim.frame);
+      }
+
+      function presetBounce() {
+        const e = sel3D();
+        if (!e) { rigEl('animStatus').textContent = 'Select a 3D object first.'; return; }
+        const n = state.anim.frames, y0 = e.py, drop = y0 - 0.3;
+        state.anim.keys[e.id + '|py'] = [
+          { f: 0, v: y0, ease: true }, { f: Math.round(n / 4), v: drop, ease: true },
+          { f: Math.round(n / 2), v: y0, ease: true }, { f: Math.round(3 * n / 4), v: drop, ease: true },
+          { f: n - 1, v: y0, ease: true }
+        ];
+        showFrame(state.anim.frame);
+      }
+
+      function clearKeysForSelected() {
+        const e = sel3D();
+        if (!e) return;
+        Object.keys(state.anim.keys).forEach(tid => { if (tid.startsWith(e.id + '|')) delete state.anim.keys[tid]; });
+        refreshAnimUI();
+      }
+
+      function downloadBlob(blob, name) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }
+
+      // Minimal zip writer (stored, no compression) so PNG frames come as one download
+      const CRC_TABLE = (() => {
+        const t = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          t[n] = c >>> 0;
+        }
+        return t;
+      })();
+      function crc32(u8) {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+      function buildZip(files) {
+        const enc = new TextEncoder();
+        const parts = [], central = [];
+        let offset = 0;
+        files.forEach(f => {
+          const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+          const lh = new DataView(new ArrayBuffer(30));
+          lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(12, 0x21, true);
+          lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+          lh.setUint16(26, name.length, true);
+          parts.push(new Uint8Array(lh.buffer), name, data);
+          const ch = new DataView(new ArrayBuffer(46));
+          ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+          ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true);
+          ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+          central.push(new Uint8Array(ch.buffer), name);
+          offset += 30 + name.length + data.length;
+        });
+        const cSize = central.reduce((a, p) => a + p.length, 0);
+        const end = new DataView(new ArrayBuffer(22));
+        end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+        end.setUint32(12, cSize, true); end.setUint32(16, offset, true);
+        return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+      }
+
+      async function exportPNGFrames() {
+        if (!state.image) { rigEl('animStatus').textContent = 'Open a photo first.'; return; }
+        setPlaying(false);
+        const files = [], n = state.anim.frames;
+        for (let f = 0; f < n; f++) {
+          applyFrame(f);
+          render();
+          const blob = await new Promise(res => glCanvas.toBlob(res, 'image/png'));
+          files.push({ name: 'frame_' + String(f).padStart(4, '0') + '.png', data: new Uint8Array(await blob.arrayBuffer()) });
+          rigEl('animStatus').textContent = 'Rendering frame ' + (f + 1) + ' of ' + n + '…';
+        }
+        showFrame(0);
+        refresh3DPanel();
+        downloadBlob(buildZip(files), 'mosaic-frames.zip');
+        rigEl('animStatus').textContent = 'Exported ' + n + ' PNG frames as a zip.';
+      }
+
+      function recordVideo() {
+        if (!window.MediaRecorder || !glCanvas.captureStream) { rigEl('animStatus').textContent = 'This browser cannot record video.'; return; }
+        if (!state.image) { rigEl('animStatus').textContent = 'Open a photo first.'; return; }
+        setPlaying(false);
+        const mime = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+        const rec = new MediaRecorder(glCanvas.captureStream(state.anim.fps), mime ? { mimeType: mime } : undefined);
+        const chunks = [];
+        rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+        rec.onstop = () => {
+          const type = (rec.mimeType || mime || 'video/webm');
+          downloadBlob(new Blob(chunks, { type }), 'mosaic-animation.' + (type.startsWith('video/mp4') ? 'mp4' : 'webm'));
+          showFrame(0);
+          refresh3DPanel();
+          rigEl('animStatus').textContent = 'Recording saved.';
+        };
+        rec.start();
+        const n = state.anim.frames, stepMs = 1000 / state.anim.fps;
+        let f = 0;
+        rigEl('animStatus').textContent = 'Recording ' + n + ' frames…';
+        const timer = setInterval(() => {
+          showFrame(f);
+          f++;
+          if (f >= n) { clearInterval(timer); setTimeout(() => rec.stop(), stepMs); }
+        }, stepMs);
+      }
+
+      rigEl('btnPlay').addEventListener('click', () => setPlaying(!state.anim.playing));
+      rigEl('btnStopAnim').addEventListener('click', () => { setPlaying(false); showFrame(0); refresh3DPanel(); });
+      rigEl('btnKeySel').addEventListener('click', keySelected);
+      rigEl('chkAutokey').addEventListener('change', (ev) => { state.anim.autokey = ev.target.checked; });
+      rigEl('param-frame').addEventListener('input', (ev) => showFrame(parseInt(ev.target.value, 10)));
+      rigEl('animFps').addEventListener('input', (ev) => { state.anim.fps = Math.max(1, Math.min(60, parseInt(ev.target.value, 10) || 24)); });
+      rigEl('animFrames').addEventListener('input', (ev) => {
+        state.anim.frames = Math.max(2, Math.min(600, parseInt(ev.target.value, 10) || 72));
+        if (state.anim.frame >= state.anim.frames) state.anim.frame = state.anim.frames - 1;
+        refreshAnimUI();
+      });
+      rigEl('btnPresetSpin').addEventListener('click', presetSpin);
+      rigEl('btnPresetBounce').addEventListener('click', presetBounce);
+      rigEl('btnClearKeys').addEventListener('click', clearKeysForSelected);
+      rigEl('btnExportPNG').addEventListener('click', exportPNGFrames);
+      rigEl('btnExportVideo').addEventListener('click', recordVideo);
+      rigEl('dopeCanvas').addEventListener('click', (ev) => {
+        const cv = rigEl('dopeCanvas');
+        const r = cv.getBoundingClientRect();
+        const labelW = 110, x = ev.clientX - r.left;
+        const f = Math.round(((x - labelW) / Math.max(1, r.width - labelW - 6)) * (state.anim.frames - 1));
+        showFrame(Math.max(0, Math.min(state.anim.frames - 1, f)));
+      });
 
       /* -------------------------------------------------------------------
          AI DENOISE: DnCNN (grayscale, MIT) run with ONNX Runtime Web on the
