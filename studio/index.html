@@ -557,6 +557,37 @@
               <input type="range" id="param-vignetteFeather" class="studio-slider" min="0" max="100" step="1" value="50" />
             </div>
 
+            <!-- Denoise (edge-preserving, GPU) -->
+            <div class="global-only-control">
+              <div class="flex justify-between mb-1">
+                <label class="text-zinc-300 cursor-pointer" data-param="denoise">Denoise</label>
+                <span id="val-denoise" class="font-mono text-[11px] text-zinc-400">0</span>
+              </div>
+              <input type="range" id="param-denoise" class="studio-slider" min="0" max="100" step="1" value="0" />
+              <div class="flex items-center gap-2 mt-2">
+                <button id="btnAIDenoise" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">AI Denoise (DnCNN)</button>
+                <button id="btnAIRevert" class="text-[11px] text-zinc-400 hover:text-white">Revert AI</button>
+              </div>
+              <p class="text-[10px] text-zinc-500 mt-1">Learned denoiser (MIT, ~2.7 MB, runs in your browser). Runs on images up to 2048 px, then scales back up.</p>
+            </div>
+
+            <!-- Pixel Glow: paint glowing colour onto specific pixels -->
+            <div class="global-only-control">
+              <div class="flex justify-between mb-1">
+                <label class="text-zinc-300">Pixel Glow</label>
+                <span id="val-glowAmount" class="font-mono text-[11px] text-zinc-400">60</span>
+              </div>
+              <div class="flex items-center gap-2 mb-2">
+                <button id="btnGlowPaint" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Paint glow: Off</button>
+                <input type="color" id="glowColor" value="#ffb347" class="h-6 w-8 bg-transparent cursor-pointer" />
+                <button id="btnGlowClear" class="text-[11px] text-zinc-400 hover:text-white">Clear</button>
+              </div>
+              <label class="text-[10px] text-zinc-400">Brush size</label>
+              <input type="range" id="param-glowSize" class="studio-slider" min="4" max="200" step="1" value="40" />
+              <label class="text-[10px] text-zinc-400">Glow strength</label>
+              <input type="range" id="param-glowAmount" class="studio-slider" min="0" max="100" step="1" value="60" />
+            </div>
+
             <!-- Film Grain -->
             <div class="global-only-control">
               <div class="flex justify-between mb-1">
@@ -711,12 +742,13 @@
         vignetteAmount: 0,
         vignetteFeather: 50,
         grain: 0,
+        denoise: 0,
         lutIntensity: 100,
         lift: { x: 0, y: 0 },
         gamma: { x: 0, y: 0 },
         gain: { x: 0, y: 0 },
-        // 5-point parametric tone curve (x: 0, 0.25, 0.5, 0.75, 1.0)
-        curvePoints: [0.0, 0.25, 0.5, 0.75, 1.0]
+        // 11-point parametric tone curve, nodes evenly spaced across x = 0..1 (was 5)
+        curvePoints: Array.from({ length: 11 }, (_, i) => i / 10)
       });
 
       const defaultMaskAdjustments = () => ({
@@ -778,6 +810,8 @@
         brushOpacity: 85,
         isDrawingMask: false,
         activeDragHandle: null,
+        glow: { paint: false, color: '#ffb347', size: 40, amount: 60, hasPaint: false },
+        preAIImage: null,
         pointerPosCanvas: { x: -999, y: -999 },
 
         // Export settings (Default to Lossless PNG at 1:1 Native Resolution)
@@ -1484,6 +1518,9 @@
         uniform float u_vignetteAmount;
         uniform float u_vignetteFeather;
         uniform float u_grain;
+        uniform float u_denoise;   // 0..100, edge-preserving denoise strength
+        uniform sampler2D u_glowTex; // rgb = glow colour, a = painted amount
+        uniform float u_glowAmt;     // 0..1 glow strength (0 = off)
         uniform float u_lutIntensity;
 
         // 140 Creative & Editorial Shader Filter Uniforms
@@ -2202,6 +2239,29 @@
           return clamp(alpha, 0.0, 1.0);
         }
 
+        // Edge-preserving bilateral denoise: averages neighbours that are close in
+        // position AND similar in colour, so edges stay sharp while noise is smoothed.
+        vec3 bilateralDenoise(vec2 uv, float strength) {
+          vec3 c0 = texture(u_image, uv).rgb;
+          float rad = 2.0 + floor(strength * 2.0);        // 2..4 texel taps per side
+          float sigR = mix(0.03, 0.22, strength);         // colour similarity width
+          vec3 acc = vec3(0.0);
+          float wsum = 0.0;
+          for (int y = -4; y <= 4; y++) {
+            for (int x = -4; x <= 4; x++) {
+              vec2 k = vec2(float(x), float(y));
+              if (abs(k.x) > rad || abs(k.y) > rad) continue;
+              vec3 c = texture(u_image, clamp(uv + k * u_texelSize * 1.5, 0.0, 1.0)).rgb;
+              vec3 d = c - c0;
+              float wr = exp(-dot(d, d) / (2.0 * sigR * sigR));
+              float ws = exp(-dot(k, k) / (2.0 * rad * rad));
+              acc += c * (wr * ws);
+              wsum += wr * ws;
+            }
+          }
+          return mix(c0, acc / max(wsum, 1e-5), strength);
+        }
+
         void main() {
           vec4 origSample = texture(u_image, v_texCoord);
           vec3 origCol = origSample.rgb;
@@ -2217,7 +2277,8 @@
           }
 
           // --- STEP 0: 140-FILTER CREATIVE & EDITORIAL SHADER ENGINE ---
-          vec3 baseAfterFilter = applyCreativeEngine(v_texCoord, origCol);
+          vec3 srcCol = u_denoise > 0.001 ? bilateralDenoise(v_texCoord, clamp(u_denoise * 0.01, 0.0, 1.0)) : origCol;
+          vec3 baseAfterFilter = applyCreativeEngine(v_texCoord, srcCol);
 
           // 5-tap local blur sample for Clarity micro-contrast
           vec2 off = u_texelSize * 2.5;
@@ -2325,6 +2386,25 @@
             float feather = mix(0.15, 0.95, u_vignetteFeather * 0.01);
             float vig = smoothstep(1.35 - feather, 1.45, dist);
             col *= (1.0 + (u_vignetteAmount * 0.0085) * vig);
+          }
+
+          // --- PIXEL GLOW: painted pixels bleed their colour into a soft halo ---
+          if (u_glowAmt > 0.001) {
+            vec3 halo = vec3(0.0);
+            float hw = 0.0;
+            for (int gy = -4; gy <= 4; gy++) {
+              for (int gx = -4; gx <= 4; gx++) {
+                vec2 o = vec2(float(gx), float(gy)) * u_texelSize * 3.0;
+                vec4 s = texture(u_glowTex, clamp(v_texCoord + o, 0.0, 1.0));
+                float w = exp(-float(gx * gx + gy * gy) / 16.0);
+                halo += s.rgb * s.a * w;
+                hw += w;
+              }
+            }
+            halo /= hw;
+            vec4 core = texture(u_glowTex, v_texCoord);
+            col = 1.0 - (1.0 - col) * (1.0 - clamp(halo * u_glowAmt * 2.5, 0.0, 1.0)); // screen blend halo
+            col = mix(col, core.rgb, core.a * u_glowAmt * 0.5);                      // painted core
           }
 
           if (u_grain > 0.001) {
@@ -2440,18 +2520,18 @@
       gl.uniform1i(uniforms.u_curveTex, 4);
 
       function syncToneCurveToGPU() {
-        const pts = state.global.curvePoints; // 5 control points at x = 0, 0.25, 0.5, 0.75, 1.0
+        const pts = state.global.curvePoints; // N control points evenly spaced across x = 0..1
         const data = new Uint8Array(256 * 4);
         for (let i = 0; i < 256; i++) {
           const t = i / 255;
-          const scaled = t * 4.0;
-          const idx = Math.min(3, Math.floor(scaled));
+          const scaled = t * (pts.length - 1);
+          const idx = Math.min(pts.length - 2, Math.floor(scaled));
           const f = scaled - idx;
-          // Catmull-Rom / smooth cubic interpolation across the 5 nodes
+          // Catmull-Rom / smooth cubic interpolation across all nodes
           const p0 = pts[Math.max(0, idx - 1)];
           const p1 = pts[idx];
           const p2 = pts[idx + 1];
-          const p3 = pts[Math.min(4, idx + 2)];
+          const p3 = pts[Math.min(pts.length - 1, idx + 2)];
           const f2 = f * f;
           const f3 = f2 * f;
           const y = 0.5 * (
@@ -2487,6 +2567,7 @@
 
         state.imgWidth = w;
         state.imgHeight = h;
+        initGlowBuffer();
 
         // If the photo is larger than the GPU allows, resample it on a 2D canvas first
         let uploadSource = sourceEl;
@@ -2769,6 +2850,9 @@
         gl.uniform1f(uniforms.u_vignetteAmount, g.vignetteAmount);
         gl.uniform1f(uniforms.u_vignetteFeather, g.vignetteFeather);
         gl.uniform1f(uniforms.u_grain, g.grain);
+        gl.uniform1f(uniforms.u_denoise, g.denoise || 0);
+        gl.uniform1i(uniforms.u_glowTex, 5);
+        gl.uniform1f(uniforms.u_glowAmt, state.glow.hasPaint ? state.glow.amount / 100 : 0);
         gl.uniform1f(uniforms.u_lutIntensity, state.activeLutId === 'none' ? 0 : g.lutIntensity);
 
         // 140 Creative & Editorial Shader Uniforms
@@ -3038,13 +3122,13 @@
           ctx.beginPath();
           for (let px = 0; px <= w; px += 2) {
             const t = px / w;
-            const scaled = t * 4.0;
-            const idx = Math.min(3, Math.floor(scaled));
+            const scaled = t * (pts.length - 1);
+            const idx = Math.min(pts.length - 2, Math.floor(scaled));
             const f = scaled - idx;
             const p0 = pts[Math.max(0, idx - 1)];
             const p1 = pts[idx];
             const p2 = pts[idx + 1];
-            const p3 = pts[Math.min(4, idx + 2)];
+            const p3 = pts[Math.min(pts.length - 1, idx + 2)];
             const f2 = f * f;
             const f3 = f2 * f;
             const yVal = 0.5 * (
@@ -3061,7 +3145,7 @@
 
           // Control Nodes
           pts.forEach((yVal, i) => {
-            const cx = (i / 4) * w;
+            const cx = (i / (pts.length - 1)) * w;
             const cy = h - yVal * h;
             ctx.fillStyle = draggingIdx === i ? '#60a5fa' : '#ffffff';
             ctx.beginPath();
@@ -3083,7 +3167,7 @@
           let best = -1;
           let minDist = 24;
           state.global.curvePoints.forEach((yVal, i) => {
-            const cx = (i / 4) * w;
+            const cx = (i / (state.global.curvePoints.length - 1)) * w;
             const cy = h - yVal * h;
             const d = Math.hypot(mx - cx, my - cy);
             if (d < minDist) { minDist = d; best = i; }
@@ -3106,7 +3190,7 @@
 
         canvas.addEventListener('pointerup', () => { draggingIdx = -1; drawCurve(); });
         document.getElementById('btnResetCurve').addEventListener('click', () => {
-          state.global.curvePoints = [0.0, 0.25, 0.5, 0.75, 1.0];
+          state.global.curvePoints = Array.from({ length: 11 }, (_, i) => i / 10);
           syncToneCurveToGPU();
           drawCurve();
           render();
@@ -3122,6 +3206,187 @@
         'whites', 'blacks', 'clarity', 'dehaze',
         'vignetteAmount', 'vignetteFeather', 'grain'
       ];
+
+      // Denoise is a global-only setting (applies to the whole image before the grade)
+      document.getElementById('param-denoise').addEventListener('input', (e) => {
+        state.global.denoise = parseFloat(e.target.value);
+        document.getElementById('val-denoise').textContent = Math.round(state.global.denoise);
+        render();
+      });
+
+      /* -------------------------------------------------------------------
+         PIXEL GLOW: a paint buffer (rgb = colour, a = paint strength) that
+         the shader turns into a coloured halo. Stored at <=1024 px; the GPU
+         stretches it over the image, which is fine for a soft glow.
+      ------------------------------------------------------------------- */
+      let glowCanvas2D = null;
+      let glowTex = null;
+      let glowPainting = false;
+      let glowLast = null;
+
+      function initGlowBuffer() {
+        if (!glowTex) glowTex = gl.createTexture();
+        const scale = Math.min(1, 1024 / Math.max(state.imgWidth, state.imgHeight));
+        glowCanvas2D = document.createElement('canvas');
+        glowCanvas2D.width = Math.max(1, Math.round(state.imgWidth * scale));
+        glowCanvas2D.height = Math.max(1, Math.round(state.imgHeight * scale));
+        state.glow.hasPaint = false;
+      }
+
+      function uploadGlowToGPU() {
+        gl.activeTexture(gl.TEXTURE5);
+        gl.bindTexture(gl.TEXTURE_2D, glowTex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, glowCanvas2D);
+      }
+
+      function hexToRgba(hex, a) {
+        const n = parseInt(hex.slice(1), 16);
+        return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+      }
+
+      function stampGlow(ctx, x, y, r) {
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, hexToRgba(state.glow.color, 0.85));
+        grad.addColorStop(0.5, hexToRgba(state.glow.color, 0.35));
+        grad.addColorStop(1, hexToRgba(state.glow.color, 0));
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // u, v are 0..1 across the image. Strokes are interpolated so fast moves stay continuous.
+      function paintGlowStroke(u, v) {
+        if (!glowCanvas2D) return;
+        const W = glowCanvas2D.width, H = glowCanvas2D.height;
+        const x = u * W, y = v * H;
+        const rect = glCanvas.getBoundingClientRect();
+        const r = Math.max(1, (state.glow.size / 2) * (W / Math.max(1, rect.width)));
+        const ctx = glowCanvas2D.getContext('2d');
+        const from = glowLast || { x, y };
+        const steps = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / (r * 0.35)));
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          stampGlow(ctx, from.x + (x - from.x) * t, from.y + (y - from.y) * t, r);
+        }
+        glowLast = { x, y };
+        state.glow.hasPaint = true;
+        uploadGlowToGPU();
+        render();
+      }
+
+      document.getElementById('btnGlowPaint').addEventListener('click', (e) => {
+        state.glow.paint = !state.glow.paint;
+        e.currentTarget.textContent = state.glow.paint ? 'Paint glow: On' : 'Paint glow: Off';
+        e.currentTarget.classList.toggle('bg-blue-500/20', state.glow.paint);
+        viewportContainer.style.cursor = state.glow.paint ? 'crosshair' : 'default';
+      });
+      document.getElementById('glowColor').addEventListener('input', (e) => { state.glow.color = e.target.value; });
+      document.getElementById('param-glowSize').addEventListener('input', (e) => {
+        state.glow.size = parseFloat(e.target.value);
+      });
+      document.getElementById('param-glowAmount').addEventListener('input', (e) => {
+        state.glow.amount = parseFloat(e.target.value);
+        document.getElementById('val-glowAmount').textContent = Math.round(state.glow.amount);
+        render();
+      });
+      document.getElementById('btnGlowClear').addEventListener('click', () => {
+        if (glowCanvas2D) glowCanvas2D.getContext('2d').clearRect(0, 0, glowCanvas2D.width, glowCanvas2D.height);
+        state.glow.hasPaint = false;
+        render();
+      });
+
+      /* -------------------------------------------------------------------
+         AI DENOISE: DnCNN (grayscale, MIT) run with ONNX Runtime Web on the
+         luminance. The residual it predicts is subtracted from the luma and
+         the colour is rescaled to match, so hue is kept.
+      ------------------------------------------------------------------- */
+      let dnSession = null;
+      function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.onload = resolve;
+          s.onerror = () => reject(new Error(`Could not load ${src}`));
+          document.head.appendChild(s);
+        });
+      }
+
+      async function runAIDenoise() {
+        if (!state.image) { showToast('Load a photo first'); return; }
+        const btn = document.getElementById('btnAIDenoise');
+        btn.disabled = true;
+        btn.textContent = 'Denoising…';
+        try {
+          if (!window.ort) await loadScriptOnce('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js');
+          if (!dnSession) dnSession = await ort.InferenceSession.create('models/dncnn_gray_blind.onnx', { executionProviders: ['wasm'] });
+
+          const srcEl = state.image;
+          const sw = srcEl.naturalWidth || srcEl.width;
+          const sh = srcEl.naturalHeight || srcEl.height;
+          const scale = Math.min(1, 2048 / Math.max(sw, sh));
+          const w = Math.round(sw * scale), h = Math.round(sh * scale);
+
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const cx = c.getContext('2d', { willReadFrequently: true });
+          cx.drawImage(srcEl, 0, 0, w, h);
+          const px = cx.getImageData(0, 0, w, h).data;
+
+          const Y = new Float32Array(w * h);
+          for (let i = 0; i < w * h; i++) {
+            Y[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255;
+          }
+          const feeds = { [dnSession.inputNames[0]]: new ort.Tensor('float32', Y, [1, 1, h, w]) };
+          const out = await dnSession.run(feeds);
+          const resid = out[dnSession.outputNames[0]].data;
+
+          const outC = document.createElement('canvas');
+          outC.width = w; outC.height = h;
+          const ox = outC.getContext('2d');
+          const od = ox.createImageData(w, h);
+          const d = od.data;
+          for (let i = 0; i < w * h; i++) {
+            const yy = Y[i];
+            const clean = Math.min(1, Math.max(0, yy - resid[i]));
+            const k = yy > 1e-4 ? clean / yy : 1;
+            for (let ch = 0; ch < 3; ch++) d[i * 4 + ch] = Math.max(0, Math.min(255, px[i * 4 + ch] * k));
+            d[i * 4 + 3] = 255;
+          }
+          ox.putImageData(od, 0, 0);
+
+          let finalEl = outC;
+          if (scale < 1) {
+            const big = document.createElement('canvas');
+            big.width = sw; big.height = sh;
+            big.getContext('2d').drawImage(outC, 0, 0, sw, sh);
+            finalEl = big;
+          }
+
+          if (!state.preAIImage) state.preAIImage = srcEl;
+          uploadSourceImage(finalEl, `${state.imageName || 'image'} (AI denoised)`);
+          showToast('AI denoise applied');
+        } catch (err) {
+          console.error(err);
+          showToast(`AI denoise failed: ${err.message}`);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'AI Denoise (DnCNN)';
+        }
+      }
+
+      document.getElementById('btnAIDenoise').addEventListener('click', runAIDenoise);
+      document.getElementById('btnAIRevert').addEventListener('click', () => {
+        if (!state.preAIImage) { showToast('Nothing to revert'); return; }
+        uploadSourceImage(state.preAIImage, state.preAIImage.name || 'image');
+        state.preAIImage = null;
+        showToast('Reverted to original');
+      });
 
       function getActiveAdjustmentObject() {
         if (state.selectedMaskId) {
@@ -3480,6 +3745,18 @@
           return;
         }
 
+        // Pixel Glow paint mode: left-drag paints glow onto the image
+        if (state.glow.paint && e.button === 0) {
+          const uv = screenToUV(sx, sy);
+          if (uv.u >= 0 && uv.u <= 1 && uv.v >= 0 && uv.v <= 1) {
+            glowPainting = true;
+            glowLast = null;
+            viewportContainer.setPointerCapture(e.pointerId);
+            paintGlowStroke(uv.u, uv.v);
+            return;
+          }
+        }
+
         // Check Split Compare Handle Drag
         if (state.splitCompare && !state.holdOriginal) {
           const rect = glCanvas.getBoundingClientRect();
@@ -3545,6 +3822,12 @@
         const sx = e.clientX - vpRect.left;
         const sy = e.clientY - vpRect.top;
         state.pointerPosCanvas = { x: sx, y: sy };
+
+        if (glowPainting) {
+          const uv = screenToUV(sx, sy);
+          paintGlowStroke(uv.u, uv.v);
+          return;
+        }
 
         if (state.isPanning) {
           state.panX += e.clientX - state.lastPointer.x;
@@ -3632,6 +3915,8 @@
         state.activeDragHandle = null;
         state.isDrawingMask = false;
         lastBrushUV = null;
+        glowPainting = false;
+        glowLast = null;
         if (viewportContainer.hasPointerCapture && viewportContainer.hasPointerCapture(e.pointerId)) {
           viewportContainer.releasePointerCapture(e.pointerId);
         }
@@ -3855,7 +4140,7 @@
         document.getElementById('label-filterParam2').textContent = cat.param2Label;
         const g = state.global; state.selectedMaskId = null;
         g.temperature = Math.round(rnd(-40, 40)); g.tint = Math.round(rnd(-25, 25)); g.contrast = Math.round(rnd(-20, 40)); g.saturation = Math.round(rnd(-30, 35)); g.grain = Math.round(rnd(0, 45)); g.vignetteAmount = Math.round(rnd(-40, 10));
-        g.curvePoints = [0, 0.25 + rnd(-0.08, 0.08), 0.5 + rnd(-0.1, 0.1), 0.75 + rnd(-0.08, 0.08), 1];
+        g.curvePoints = Array.from({ length: 11 }, (_, i) => (i === 0 || i === 10) ? i / 10 : i / 10 + rnd(-0.04, 0.04));
         if (state.luts.length > 1) { const l = pickR(state.luts.slice(1)); state.activeLutId = l.id; uploadLUTToGPU(l); }
         syncToneCurveToGPU(); document.getElementById('toneCurveCanvas')._redraw(); syncSlidersToActiveTarget(); renderFilterGrid(); renderLUTList(); render();
         showToast(pickR(ARTISTS) + ' × ' + pickR(MATS) + ' · ' + pickR(MOODS) + '  [' + cat.items[vi] + ']');
