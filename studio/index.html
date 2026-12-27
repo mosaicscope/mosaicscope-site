@@ -3164,18 +3164,15 @@
           const rect = canvas.getBoundingClientRect();
           const mx = ((e.clientX - rect.left) / rect.width) * w;
           const my = ((e.clientY - rect.top) / rect.height) * h;
-          let best = -1;
-          let minDist = 24;
-          state.global.curvePoints.forEach((yVal, i) => {
-            const cx = (i / (state.global.curvePoints.length - 1)) * w;
-            const cy = h - yVal * h;
-            const d = Math.hypot(mx - cx, my - cy);
-            if (d < minDist) { minDist = d; best = i; }
-          });
-          if (best !== -1) {
-            draggingIdx = best;
-            canvas.setPointerCapture(e.pointerId);
-          }
+          // Grab the node in the nearest column, from anywhere in the graph (no hit radius).
+          const n = state.global.curvePoints.length;
+          const best = Math.max(0, Math.min(n - 1, Math.round((mx / w) * (n - 1))));
+          draggingIdx = best;
+          state.global.curvePoints[best] = 1.0 - Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+          canvas.setPointerCapture(e.pointerId);
+          syncToneCurveToGPU();
+          drawCurve();
+          render();
         });
 
         canvas.addEventListener('pointermove', (e) => {
