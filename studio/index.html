@@ -591,6 +591,12 @@
                 <input type="range" id="param-txtSize" class="studio-slider" min="1" max="30" step="0.5" value="6" />
                 <label class="text-[10px] text-zinc-400">Arc (text on a curve) <span id="val-txtArc">0</span></label>
                 <input type="range" id="param-txtArc" class="studio-slider" min="-100" max="100" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Word art preset (stays editable text)</label>
+                <div id="txtPresets" class="grid grid-cols-3 gap-1"></div>
+                <label class="text-[10px] text-zinc-400">Warp</label>
+                <div id="txtWarps" class="flex flex-wrap gap-1"></div>
+                <label class="text-[10px] text-zinc-400">Warp amount <span id="val-txtWarp">40</span></label>
+                <input type="range" id="param-txtWarp" class="studio-slider" min="0" max="100" step="1" value="40" />
                 <label class="text-[10px] text-zinc-400">Letters: click one, then style it</label>
                 <div id="txtLetters" class="flex flex-wrap gap-1"></div>
                 <div class="flex items-center gap-2">
@@ -3359,6 +3365,7 @@
         'Copperplate Gothic', 'Papyrus', 'Chiller', 'Stencil', 'Monotype Corsiva'
       ];
       let txCanvas = null;
+      let txScratch = null;    // scratch canvas for warping
       let txTex = null;
       let txDrag = null;       // { id, du, dv } while dragging a text box
       let txInput = null;      // the textarea used while typing into a box
@@ -3371,7 +3378,8 @@
         return {
           id: 'tx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
           text: '', x: u, y: v, size: 6, color: '#ffffff', font: 'Georgia',
-          bold: false, italic: false, arc: 0, styles: [], selChar: -1, _b: null
+          bold: false, italic: false, arc: 0, styles: [], selChar: -1, _b: null,
+          preset: 'none', warp: 'none', warpAmt: 40
         };
       }
 
@@ -3422,22 +3430,117 @@
             placed.push({ ...it, x: ccx + R * Math.sin(th), y: ccy - sign * R * Math.cos(th), rot: sign * th });
           });
         }
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        // Word art: the preset draws its back layers, then its face, all from the live text
+        const wa = WORD_ART[t.preset] || WORD_ART.none;
+        if (wa.back) wa.back(ctx, placed, t, px);
+        wa.face(ctx, placed, t, px);
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         placed.forEach(p => {
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.rot);
-          ctx.font = txFont(t, px, p.s);
-          ctx.fillStyle = (p.s && p.s.color) || t.color;
-          ctx.fillText(p.ch, 0, 0);
-          ctx.restore();
           x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
           x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
         });
-        const pad = px * 0.6;
+        const pad = px * (0.6 + wa.pad);
         return { x0: (x0 - pad) / W, y0: (y0 - pad) / H, x1: (x1 + pad) / W, y1: (y1 + pad) / H };
+      }
+
+      // Word art. Each preset is a stack of passes drawn per letter, so the text stays live and editable.
+      const txLetter = (p, base) => (p.s && p.s.color) || base;
+      const txGrad = (ctx, px, stops) => {
+        const g = ctx.createLinearGradient(0, -px * 0.5, 0, px * 0.5); // local space: each letter gets its own band
+        stops.forEach(([o, c]) => g.addColorStop(o, c));
+        return g;
+      };
+
+      // One pass over every letter: offsets, outline, fill and glow are all in fractions of the text size.
+      function txLayer(ctx, placed, t, px, o) {
+        placed.forEach(p => {
+          ctx.save();
+          ctx.translate(p.x + (o.dx || 0) * px, p.y + (o.dy || 0) * px);
+          ctx.rotate(p.rot);
+          ctx.font = txFont(t, px, p.s);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = px * o.blur; }
+          if (o.stroke) {
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = px * o.lw;
+            ctx.strokeStyle = typeof o.stroke === 'function' ? o.stroke(p, ctx) : o.stroke;
+            ctx.strokeText(p.ch, 0, 0);
+          }
+          if (o.fill) {
+            ctx.fillStyle = typeof o.fill === 'function' ? o.fill(p, ctx) : o.fill;
+            ctx.fillText(p.ch, 0, 0);
+          }
+          ctx.restore();
+        });
+      }
+
+      const WORD_ART = {
+        none: { label: 'Plain', css: 'color:#fff', pad: 0,
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { fill: (p) => txLetter(p, t.color) }) },
+        chrome: { label: 'Chrome', css: 'background:linear-gradient(#fff,#8a9bb0 48%,#1f2937 52%,#e5e7eb);-webkit-background-clip:text;background-clip:text;color:transparent', pad: 0.1,
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, {
+            stroke: '#0b1020', lw: 0.035,
+            fill: (p, x) => txLetter(p, txGrad(x, px, [[0, '#ffffff'], [0.45, '#8a9bb0'], [0.5, '#1f2937'], [0.55, '#d1d5db'], [1, '#64748b']]))
+          }) },
+        gold: { label: 'Gold', css: 'background:linear-gradient(#fff3b0,#f5c542 45%,#b8860b 55%,#ffe08a);-webkit-background-clip:text;background-clip:text;color:transparent', pad: 0.1,
+          back: (c, pl, t, px) => txLayer(c, pl, t, px, { dx: 0.02, dy: 0.03, fill: '#3b2500' }),
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, {
+            stroke: '#5c3a00', lw: 0.035,
+            fill: (p, x) => txLetter(p, txGrad(x, px, [[0, '#fff3b0'], [0.4, '#f5c542'], [0.55, '#b8860b'], [1, '#ffe08a']]))
+          }) },
+        neon: { label: 'Neon', css: 'color:#fff;text-shadow:0 0 6px #f0f,0 0 12px #f0f', pad: 0.5,
+          back: (c, pl, t, px) => {
+            txLayer(c, pl, t, px, { fill: t.color, glow: t.color, blur: 0.5 });
+            txLayer(c, pl, t, px, { fill: t.color, glow: t.color, blur: 0.18 });
+          },
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { fill: (p) => txLetter(p, '#ffffff'), stroke: t.color, lw: 0.03, glow: t.color, blur: 0.15 }) },
+        graffiti: { label: 'Graffiti', css: 'color:#fff;text-shadow:2px 2px 0 #000;font-weight:900', pad: 0.3,
+          back: (c, pl, t, px) => {
+            txLayer(c, pl, t, px, { dx: 0.05, dy: 0.05, fill: '#000' });
+            txLayer(c, pl, t, px, { stroke: '#000', lw: 0.14, fill: '#000' });
+          },
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { stroke: '#000', lw: 0.025, fill: (p) => txLetter(p, t.color) }) },
+        retro: { label: 'Retro', css: 'color:#fde68a;text-shadow:3px 3px 0 #c2410c,6px 6px 0 #7c2d12', pad: 0.2,
+          back: (c, pl, t, px) => { for (let i = 1; i <= 8; i++) txLayer(c, pl, t, px, { dx: i * 0.012, dy: i * 0.012, fill: '#7c2d12' }); },
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { stroke: '#2b0a00', lw: 0.02, fill: (p) => txLetter(p, t.color) }) },
+        block3d: { label: '3D block', css: 'color:#fff;text-shadow:1px 1px 0 #1e3a8a,2px 2px 0 #1e3a8a,3px 3px 0 #1e3a8a', pad: 0.2,
+          back: (c, pl, t, px) => { for (let i = 1; i <= 14; i++) txLayer(c, pl, t, px, { dx: i * 0.01, dy: i * 0.012, fill: '#0f172a' }); },
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { stroke: '#0f172a', lw: 0.01, fill: (p) => txLetter(p, t.color) }) },
+        bubble: { label: 'Bubble', css: 'color:#7dd3fc;text-shadow:0 0 4px #fff,0 0 2px #fff', pad: 0.2,
+          back: (c, pl, t, px) => txLayer(c, pl, t, px, { stroke: 'rgba(255,255,255,0.95)', lw: 0.14, fill: 'rgba(255,255,255,0.95)' }),
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { stroke: 'rgba(255,255,255,0.9)', lw: 0.03, fill: (p) => txLetter(p, t.color) }) },
+        glitch: { label: 'Glitch', css: 'color:#fff;text-shadow:-2px 0 #ff0040,2px 0 #00e5ff', pad: 0.1,
+          back: (c, pl, t, px) => {
+            txLayer(c, pl, t, px, { dx: -0.03, fill: '#ff0040' });
+            txLayer(c, pl, t, px, { dx: 0.03, fill: '#00e5ff' });
+          },
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { fill: (p) => txLetter(p, t.color) }) }
+      };
+
+      // Warp: draw the word art into a scratch canvas, then re-draw it one pixel column at a time, shifted or scaled.
+      function drawWarped(ctx, t, W, H) {
+        const sctx = txScratch.getContext('2d');
+        sctx.clearRect(0, 0, W, H);
+        const b = layoutAndDrawText(sctx, t, W, H);
+        if (!b) return null;
+        const x0 = Math.max(0, Math.floor(b.x0 * W)), x1 = Math.min(W, Math.ceil(b.x1 * W));
+        const y0 = Math.max(0, Math.floor(b.y0 * H)), y1 = Math.min(H, Math.ceil(b.y1 * H));
+        const rw = x1 - x0, rh = y1 - y0;
+        if (rw < 1 || rh < 1) return b;
+        const amt = (t.warpAmt || 0) / 100;
+        const cy = y0 + rh / 2;
+        for (let i = 0; i < rw; i++) {
+          const u = rw > 1 ? i / (rw - 1) : 0;
+          let dy = 0, s = 1;
+          if (t.warp === 'wave') dy = amt * rh * 0.3 * Math.sin(u * Math.PI * 3);
+          else if (t.warp === 'bulge') s = 1 + amt * 0.9 * (1 - Math.pow(2 * u - 1, 2));
+          else if (t.warp === 'perspective') s = 1 + amt * 0.6 * (1 - 2 * u);
+          const dh = rh * s;
+          ctx.drawImage(txScratch, x0 + i, y0, 1, rh, x0 + i, cy - dh / 2 + dy, 1, dh);
+        }
+        const grow = rh * amt * 0.8;
+        return { x0: b.x0, x1: b.x1, y0: (y0 - grow) / H, y1: (y1 + grow) / H };
       }
 
       function drawTexts() {
@@ -3445,7 +3548,9 @@
         const ctx = txCanvas.getContext('2d');
         const W = txCanvas.width, H = txCanvas.height;
         ctx.clearRect(0, 0, W, H);
-        state.texts.forEach(t => { t._b = layoutAndDrawText(ctx, t, W, H); });
+        state.texts.forEach(t => {
+          t._b = (t.warp && t.warp !== 'none') ? drawWarped(ctx, t, W, H) : layoutAndDrawText(ctx, t, W, H);
+        });
         uploadTextToGPU();
       }
 
@@ -3468,6 +3573,9 @@
         txCanvas = document.createElement('canvas');
         txCanvas.width = Math.max(1, Math.round(state.imgWidth * scale));
         txCanvas.height = Math.max(1, Math.round(state.imgHeight * scale));
+        txScratch = document.createElement('canvas');
+        txScratch.width = txCanvas.width;
+        txScratch.height = txCanvas.height;
         drawTexts();
       }
 
@@ -3585,6 +3693,10 @@
         txId('val-txtSize').textContent = t.size;
         txId('param-txtArc').value = t.arc;
         txId('val-txtArc').textContent = t.arc;
+        txId('param-txtWarp').value = t.warpAmt;
+        txId('val-txtWarp').textContent = t.warpAmt;
+        txId('txtPresets').querySelectorAll('button').forEach(b => b.classList.toggle('ring-2', b.dataset.preset === t.preset));
+        txId('txtWarps').querySelectorAll('button').forEach(b => b.classList.toggle('bg-blue-500/20', b.dataset.warp === t.warp));
         const sel = t.selChar >= 0 ? (t.styles[t.selChar] || {}) : null;
         txId('txtLetterColor').value = (sel && sel.color) || t.color;
         txId('txtLetterColor').disabled = t.selChar < 0;
@@ -3617,6 +3729,29 @@
         viewportContainer.style.cursor = state.textTool ? 'text' : 'default';
         updateTextPanel();
       });
+      // Build the word art preset and warp buttons once
+      (function buildWordArtButtons() {
+        const pw = txId('txtPresets');
+        Object.keys(WORD_ART).forEach(k => {
+          const b = document.createElement('button');
+          b.dataset.preset = k;
+          b.className = 'px-1 py-1 rounded border border-studio-border bg-black/30 truncate text-[12px] ring-blue-400';
+          b.setAttribute('style', WORD_ART[k].css + ';font-weight:700');
+          b.textContent = WORD_ART[k].label;
+          b.addEventListener('click', () => withSelectedText(t => { t.preset = k; }));
+          pw.appendChild(b);
+        });
+        const ww = txId('txtWarps');
+        [['none', 'None'], ['wave', 'Wave'], ['bulge', 'Bulge'], ['perspective', 'Perspective']].forEach(([k, label]) => {
+          const b = document.createElement('button');
+          b.dataset.warp = k;
+          b.className = 'px-2 py-1 rounded border border-studio-border text-[11px] text-zinc-300';
+          b.textContent = label;
+          b.addEventListener('click', () => withSelectedText(t => { t.warp = k; }));
+          ww.appendChild(b);
+        });
+      })();
+      txId('param-txtWarp').addEventListener('input', (e) => withSelectedText(t => { t.warpAmt = parseFloat(e.target.value); }));
       txId('btnTextDelete').addEventListener('click', deleteSelectedText);
       txId('txtFontSearch').addEventListener('input', buildFontList);
       txId('txtBold').addEventListener('click', () => withSelectedText(t => { t.bold = !t.bold; }));
