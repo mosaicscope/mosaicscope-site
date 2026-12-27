@@ -9,11 +9,11 @@
   <!-- three.js for 3D objects (stage 3). Loaded as modules; the editor waits for window.ThreeKit. -->
   <script type="importmap">
   { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-      "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/src/index.js",
-      "three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/src/index.js"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+      "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.17/src/index.js",
+      "three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.28/src/index.js"
   } }
   </script>
   <script type="module">
@@ -31,8 +31,13 @@
       } catch (e) { window.ThreeKitFontError = e; }
       window.ThreeKit = { THREE, GLTFLoader, OBJLoader, FBXLoader, TextGeometry, font };
     } catch (e) { window.ThreeKitError = e; }
-    // Path tracer (MIT, three-gpu-pathtracer 0.0.23 supports three >= 0.151). Loaded apart so a failure only disables path tracing.
-    try { window.ThreeKitPT = (await import('three-gpu-pathtracer')).WebGLPathTracer; }
+    // Path tracer (MIT). 0.0.28 is the last release with the WebGL engine; later ones are WebGPU only.
+    // Loaded apart so a failure only disables path tracing.
+    try {
+      const P = await import('three-gpu-pathtracer');
+      const { FullScreenQuad } = await import('three/addons/postprocessing/Pass.js');
+      window.ThreeKitPT = { WebGLPathTracer: P.WebGLPathTracer, PhysicalCamera: P.PhysicalCamera, DenoiseMaterial: P.DenoiseMaterial, FullScreenQuad };
+    }
     catch (e) { window.ThreeKitPTError = e; }
     window.dispatchEvent(new Event('threekit-ready'));
   </script>
@@ -668,7 +673,21 @@
                 <div id="obj3DTextOnly" class="space-y-2">
                   <label class="text-[10px] text-zinc-400">Extrude depth <span id="val-depth">0.2</span></label>
                   <input type="range" id="param-depth" class="studio-slider" min="0.02" max="0.6" step="0.01" value="0.2" />
-                  <input type="color" id="obj3DColor" value="#ffffff" class="h-6 w-8 bg-transparent cursor-pointer" />
+                </div>
+                <div class="flex items-center gap-2">
+                  <label class="text-[10px] text-zinc-400" for="sel3DMat">Material</label>
+                  <select id="sel3DMat" class="flex-1 text-[11px] bg-[#18181b] border border-studio-border rounded px-1 py-0.5 text-zinc-200">
+                    <option value="original">Original</option>
+                    <option value="matte">Matte</option>
+                    <option value="glossy">Glossy</option>
+                    <option value="metal">Metal</option>
+                    <option value="glass">Glass</option>
+                  </select>
+                  <input type="color" id="obj3DColor" aria-label="Object colour" value="#ffffff" class="h-6 w-8 bg-transparent cursor-pointer" />
+                </div>
+                <div id="obj3DRoughRow">
+                  <label class="text-[10px] text-zinc-400">Roughness <span id="val-rough3">0.2</span></label>
+                  <input type="range" id="param-rough3" class="studio-slider" min="0" max="1" step="0.01" value="0.2" />
                 </div>
                 <button id="btnDelete3D" class="text-[11px] text-zinc-400 hover:text-white">Remove selected 3D object</button>
               </div>
@@ -716,13 +735,31 @@
               <label class="text-zinc-300 block mb-1">Path tracing</label>
               <div class="flex flex-wrap items-center gap-2 mb-2">
                 <label class="text-[11px] text-zinc-300 flex items-center gap-1"><input type="checkbox" id="chkPT" /> Path trace 3D layer</label>
-                <select id="selPTQuality" class="text-[11px] bg-transparent border border-studio-border rounded px-1 py-0.5 text-zinc-200">
+                <select id="selPTQuality" aria-label="Path tracing quality" class="text-[11px] bg-[#18181b] border border-studio-border rounded px-1 py-0.5 text-zinc-200">
                   <option value="draft">Draft (32 samples)</option>
                   <option value="good">Good (128 samples)</option>
                   <option value="high">High (512 samples)</option>
                 </select>
               </div>
-              <p id="ptStatus" class="text-[10px] text-zinc-500">Off. The 3D layer uses the fast preview renderer. Path tracing only ray-traces 3D objects; the photo itself is not re-rendered.</p>
+              <p id="ptStatus" class="text-[10px] text-zinc-500 mb-2">Off. 3D objects use the fast preview.</p>
+              <div class="flex items-center gap-2 mb-2">
+                <label class="text-[10px] text-zinc-400" for="selEnv3D">Reflections</label>
+                <select id="selEnv3D" class="flex-1 text-[11px] bg-[#18181b] border border-studio-border rounded px-1 py-0.5 text-zinc-200">
+                  <option value="studio">Studio lights</option>
+                  <option value="photo">Your photo</option>
+                </select>
+              </div>
+              <div id="ptOptions" class="hidden space-y-2">
+                <label class="text-[10px] text-zinc-400">Light bounces <span id="val-ptBounces">5</span></label>
+                <input type="range" id="param-ptBounces" class="studio-slider" min="1" max="12" step="1" value="5" />
+                <label class="text-[10px] text-zinc-400">Shadow softness <span id="val-ptSoft">2</span></label>
+                <input type="range" id="param-ptSoft" class="studio-slider" min="0" max="6" step="0.1" value="2" />
+                <label class="text-[10px] text-zinc-400">Lens blur <span id="val-ptBlur">0</span></label>
+                <input type="range" id="param-ptBlur" class="studio-slider" min="0" max="100" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Focus, back to front <span id="val-ptFocus">0</span></label>
+                <input type="range" id="param-ptFocus" class="studio-slider" min="-1" max="1" step="0.01" value="0" />
+                <label class="text-[11px] text-zinc-300 flex items-center gap-1"><input type="checkbox" id="chkPTDenoise" checked /> Denoise when finished</label>
+              </div>
             </div>
 
             <!-- Auto-rig for unrigged models, and weight painting for skinned ones -->
@@ -743,7 +780,7 @@
                 <input type="range" id="param-brush" class="studio-slider" min="0.02" max="1" step="0.01" value="0.2" />
                 <label class="text-[10px] text-zinc-400">Strength <span id="val-paintStr">0.5</span></label>
                 <input type="range" id="param-paintStr" class="studio-slider" min="0.05" max="1" step="0.05" value="0.5" />
-                <p class="text-[10px] text-zinc-500">Paints the bone selected in the Rig list. Drag on the photo. Reset the rig first, so you paint the rest pose.</p>
+                <p class="text-[10px] text-zinc-500">Paints the bone selected in the Rig list. Drag on the model. Red follows the bone fully, blue not at all.</p>
               </div>
             </div>
 
@@ -3985,18 +4022,57 @@
         const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
         renderer.setClearColor(0x000000, 0);
         const scene = new T.Scene();
-        // Newer scene fields that the path tracer reads; three 0.160 leaves them undefined
-        scene.backgroundRotation = new T.Euler();
-        scene.backgroundBlurriness = 0;
-        scene.backgroundIntensity = 1;
-        scene.add(new T.AmbientLight(0xffffff, 0.7));
-        const key = new T.DirectionalLight(0xffffff, 1.4);
+        const key = new T.DirectionalLight(0xffffff, 1.3);
         key.position.set(2, 3, 4);
         scene.add(key);
         const camera = new T.PerspectiveCamera(35, 1, 0.01, 100);
         camera.position.set(0, 0, CAM_Z);
-        r3D = { canvas, renderer, scene, camera };
+        r3D = { canvas, renderer, scene, camera, key };
         return r3D;
+      }
+
+      // Lighting and reflections, shared by the preview and the path tracer: a small equirect
+      // image, either drawn studio softboxes or the user's photo (mirrored so it wraps).
+      let env3DMode = 'studio';
+      function updateEnv3D(R) {
+        const src = env3DMode === 'photo' ? state.image : 'studio';
+        if (R.envSrc === src) return;
+        const T = window.ThreeKit.THREE, w = 256, h = 128;
+        const out = new Uint16Array(w * h * 4), half = T.DataUtils.toHalfFloat, one = half(1);
+        let px = null;
+        if (src !== 'studio') {
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const x = c.getContext('2d');
+          x.drawImage(src, 0, 0, w / 2, h);
+          x.translate(w, 0); x.scale(-1, 1);
+          x.drawImage(src, 0, 0, w / 2, h);
+          px = x.getImageData(0, 0, w, h).data;
+        }
+        // Softboxes: [centre u, centre v, half width, half height, brightness], v = 0 is straight down
+        const boxes = [[0.12, 0.68, 0.07, 0.14, 4], [0.42, 0.62, 0.05, 0.18, 2.5], [0.75, 0.85, 0.16, 0.06, 3.5]];
+        const lin = (b) => { const s = b / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          if (px) {
+            const j = ((h - 1 - y) * w + x) * 4;
+            for (let k = 0; k < 3; k++) out[i + k] = half(lin(px[j + k]) * 1.5);
+          } else {
+            const u = (x + 0.5) / w, v = (y + 0.5) / h;
+            let l = 0.08 + 0.3 * v;
+            boxes.forEach(b => { if (Math.abs(u - b[0]) < b[2] && Math.abs(v - b[1]) < b[3]) l = b[4]; });
+            out[i] = out[i + 1] = out[i + 2] = half(l);
+          }
+          out[i + 3] = one;
+        }
+        const tex = new T.DataTexture(out, w, h, T.RGBAFormat, T.HalfFloatType);
+        tex.mapping = T.EquirectangularReflectionMapping;
+        tex.minFilter = tex.magFilter = T.LinearFilter;
+        tex.wrapS = T.RepeatWrapping;
+        tex.needsUpdate = true;
+        if (R.scene.environment) R.scene.environment.dispose();
+        R.scene.environment = tex;
+        R.envSrc = src;
       }
 
       // Draws every 3D object into the transparent layer and uploads it as texture unit 7
@@ -4014,18 +4090,57 @@
           e.root.scale.setScalar(e.base * e.s);
           e.root.position.set(e.px * CAM_HALF_H * aspect, e.py * CAM_HALF_H, 0);
         });
+        updateEnv3D(R);
+        const restore = paintOn ? showWeights() : null;
         R.renderer.render(R.scene, R.camera);
-        gl.activeTexture(gl.TEXTURE7);
-        if (!obj3DTex) obj3DTex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, obj3DTex);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, R.canvas);
+        if (restore) restore();
+        upload3DLayer(R.canvas);
         state.obj3DDirty = false;
         if (ptOn) ptStart();
+      }
+
+      // Material looks. 'original' keeps what the file came with.
+      const MAT_LOOKS = {
+        matte: { metalness: 0, roughness: 0.9 },
+        glossy: { metalness: 0, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 },
+        metal: { metalness: 1, roughness: 0.15 },
+        glass: { metalness: 0, roughness: 0, transmission: 1, ior: 1.5, thickness: 0.3 }
+      };
+      function applyLook(e) {
+        const T = window.ThreeKit.THREE;
+        e.root.traverse(o => {
+          if (!o.isMesh) return;
+          if (!o.userData.origMat) o.userData.origMat = o.material;
+          const orig = o.userData.origMat;
+          if (o.material !== orig) o.material.dispose();
+          if (!MAT_LOOKS[e.look]) { o.material = orig; return; }
+          const first = Array.isArray(orig) ? orig[0] : orig;
+          const m = new T.MeshPhysicalMaterial(Object.assign({}, MAT_LOOKS[e.look], { roughness: e.rough, side: first.side }));
+          if (e.color) m.color.set(e.color);
+          else if (first.color) m.color.copy(first.color);
+          o.material = m;
+        });
+      }
+
+      // OBJ and FBX files use older material types that ignore reflections, so convert them
+      function modernise(root) {
+        const T = window.ThreeKit.THREE, done = new Map();
+        const conv = (m) => {
+          if (!(m.isMeshPhongMaterial || m.isMeshLambertMaterial)) return m;
+          if (!done.has(m)) done.set(m, new T.MeshStandardMaterial({
+            name: m.name, color: m.color, map: m.map, normalMap: m.normalMap, alphaMap: m.alphaMap,
+            emissive: m.emissive, emissiveMap: m.emissiveMap, transparent: m.transparent, opacity: m.opacity,
+            side: m.side, vertexColors: m.vertexColors, flatShading: m.flatShading, metalness: 0,
+            roughness: m.isMeshPhongMaterial ? Math.min(1, Math.sqrt(2 / ((m.shininess || 0) + 2))) : 1
+          }));
+          return done.get(m);
+        };
+        root.traverse(o => {
+          if (!o.isMesh) return;
+          o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+          if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+          if (o.isSkinnedMesh) o.frustumCulled = false; // its bounds go stale once posed
+        });
       }
 
       // Wraps a loaded root in a holder that is centred and scaled to fit a unit box
@@ -4041,7 +4156,7 @@
         return Object.assign({
           id: 'o3' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
           name, kind, root: holder, base: 1 / maxDim,
-          rx: 0, ry: 0, rz: 0, s: 1, px: 0, py: 0
+          rx: 0, ry: 0, rz: 0, s: 1, px: 0, py: 0, look: 'original', rough: 0.2
         }, extra);
       }
 
@@ -4070,6 +4185,7 @@
         holder.remove(old);
         old.geometry.dispose();
         old.material.dispose();
+        applyLook(e);
       }
 
       function addEntry3D(e) {
@@ -4100,6 +4216,7 @@
             set3DStatus('Unsupported file. Use GLB, GLTF, OBJ or FBX.');
             return;
           }
+          modernise(root);
           addEntry3D(make3DEntry(file.name, 'model', root, {}));
           set3DStatus('Imported ' + file.name + '. Select it below to move or rotate it.');
         } catch (err) {
@@ -4122,6 +4239,9 @@
         if (!e) return;
         ensureRenderer3D().scene.remove(e.root);
         state.objs3D = state.objs3D.filter(x => x !== e);
+        Object.keys(state.anim.keys).forEach(tid => { if (tid.startsWith(e.id + '|')) delete state.anim.keys[tid]; });
+        refreshAnimUI();
+        ptCancel();
         state.sel3D = null;
         state.obj3DDirty = true;
         render();
@@ -4160,6 +4280,9 @@
         document.getElementById('param-depth').value = e.depth || 0.2;
         document.getElementById('val-depth').textContent = e.depth || 0.2;
         document.getElementById('obj3DColor').value = e.color || '#ffffff';
+        document.getElementById('sel3DMat').value = e.look;
+        set('param-rough3', e.rough);
+        document.getElementById('obj3DRoughRow').classList.toggle('hidden', e.look === 'original');
       }
 
       const bind3D = (id, valId, apply) => {
@@ -4181,8 +4304,17 @@
       });
       document.getElementById('obj3DColor').addEventListener('input', (ev) => update3D(e => {
         e.color = ev.target.value;
-        if (e.kind === 'text') e.root.children[0].material.color.set(e.color);
+        // An imported model keeps its own colours until a look is chosen
+        if (e.kind === 'model' && e.look === 'original') { e.look = 'matte'; e.rough = MAT_LOOKS.matte.roughness; }
+        if (e.kind === 'text') { const m = e.root.children[0]; (m.userData.origMat || m.material).color.set(e.color); }
+        applyLook(e);
       }));
+      document.getElementById('sel3DMat').addEventListener('change', (ev) => update3D(e => {
+        e.look = ev.target.value;
+        if (MAT_LOOKS[e.look]) e.rough = MAT_LOOKS[e.look].roughness;
+        applyLook(e);
+      }));
+      bind3D('param-rough3', 'val-rough3', (e, v) => { e.rough = v; applyLook(e); });
       document.getElementById('btnImport3D').addEventListener('click', () => document.getElementById('fileInput3D').click());
       document.getElementById('fileInput3D').addEventListener('change', (ev) => {
         const f = ev.target.files[0];
@@ -4196,7 +4328,7 @@
          RIG (stage 4): poses a model's existing skeleton. Forward kinematics
          rotates one bone; inverse kinematics (CCD) bends a short chain so its
          tip reaches a target; poses are saved per model name in localStorage.
-         Auto-rig for unrigged meshes and weight painting are NOT built yet.
+         IK and poses are written back as FK angles, so they can be keyframed.
       ------------------------------------------------------------------- */
       const rigEl = (id) => document.getElementById(id);
       const DEG = Math.PI / 180;
@@ -4220,6 +4352,14 @@
         const f = b.userData.fk;
         b.quaternion.copy(b.userData.rest).multiply(new T.Quaternion().setFromEuler(new T.Euler(f.x * DEG, f.y * DEG, f.z * DEG)));
         b.updateMatrixWorld(true);
+      }
+
+      // Reads a bone's current rotation back into its FK angles
+      function syncFK(b) {
+        const T = window.ThreeKit.THREE;
+        const q = b.userData.rest.clone().invert().multiply(b.quaternion);
+        const r = new T.Euler().setFromQuaternion(q);
+        b.userData.fk = { x: r.x / DEG, y: r.y / DEG, z: r.z / DEG };
       }
 
       function rigChanged() { state.obj3DDirty = true; render(); refreshRig(); }
@@ -4252,7 +4392,9 @@
             j.updateMatrixWorld(true);
           }
         }
-        rigEl('rigNote').textContent = 'IK solved over ' + chain.length + ' bone(s). Moving an FK slider on one of them takes over again.';
+        rigEl('rigNote').textContent = 'IK solved over ' + chain.length + ' bone(s).';
+        chain.forEach(syncFK);
+        if (state.anim.autokey) keySelected();
         rigChanged();
       }
 
@@ -4274,10 +4416,11 @@
         e.bones.forEach((b, i) => {
           if (e.poses[name][i]) {
             b.quaternion.fromArray(e.poses[name][i]);
-            b.userData.fk = { x: 0, y: 0, z: 0 };
+            syncFK(b);
             b.updateMatrixWorld(true);
           }
         });
+        if (state.anim.autokey) keySelected();
         rigChanged();
       }
 
@@ -4325,12 +4468,12 @@
           btn.className = 'w-full text-left text-[11px] px-2 py-0.5 rounded truncate ' +
             (i === rigBoneIdx ? 'bg-blue-500/20 text-white' : 'text-zinc-300 hover:bg-white/5');
           btn.textContent = b.name || ('Bone ' + (i + 1));
-          btn.addEventListener('click', () => { rigBoneIdx = i; refreshRig(); });
+          btn.addEventListener('click', () => { rigBoneIdx = i; if (paintOn) rigChanged(); else refreshRig(); });
           list.appendChild(btn);
         });
         const b = rigBone();
         ['X', 'Y', 'Z'].forEach(a => {
-          const v = b.userData.fk[a.toLowerCase()];
+          const v = Math.round(b.userData.fk[a.toLowerCase()]);
           rigEl('param-fk' + a).value = v;
           rigEl('val-fk' + a).textContent = v;
         });
@@ -4376,20 +4519,18 @@
       rigEl('btnSavePose').addEventListener('click', savePose);
 
       /* -------------------------------------------------------------------
-         PATH TRACING (stage 6). Uses three-gpu-pathtracer (MIT) on the 3D
-         layer only. Each sample adds light; the layer is refined every 8
-         samples. Alpha comes from a white-override coverage pass, so the
-         photo still shows around the objects. Limits: lights are
-         directional and area-like only; ambient light is ignored; a
-         constant grey environment stands in for a studio; OBJ/FBX materials
-         that are not physical are approximated; a new edit restarts the
-         run. Samples run in the browser, so large settings take a while.
+         PATH TRACING (stage 6). three-gpu-pathtracer (MIT) renders the 3D
+         layer with real reflections, refraction, soft shadows and lens
+         blur, refining it sample by sample. Any edit shows the fast preview
+         and restarts the run. The photo itself is a flat image, so objects
+         cannot cast shadows on it.
       ------------------------------------------------------------------- */
-      const PT_QUALITY = { draft: { samples: 32, px: 512 }, good: { samples: 128, px: 768 }, high: { samples: 512, px: 1024 } };
-      let ptOn = false, ptQuality = 'draft', ptJob = 0;
-      let ptColorCv = null, ptMaskCv = null, ptOutCv = null;
+      const PT_QUALITY = { draft: { samples: 32, px: 640, tiles: 1 }, good: { samples: 128, px: 1024, tiles: 2 }, high: { samples: 512, px: 1536, tiles: 2 } };
+      let ptOn = false, ptQuality = 'draft', ptJob = 0, ptRun = Promise.resolve(), ptPaused = false;
+      const ptOpt = { bounces: 5, soft: 2, blur: 0, focus: 0, denoise: true };
 
       function ptSetStatus(msg) { rigEl('ptStatus').textContent = msg; }
+      function ptCancel() { ptJob++; }
 
       function upload3DLayer(src) {
         gl.activeTexture(gl.TEXTURE7);
@@ -4403,106 +4544,119 @@
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
       }
 
-      function ptCanvas(w, h) {
-        const c = document.createElement('canvas');
-        c.width = w; c.height = h;
-        return c;
+      function ensurePathTracer(R) {
+        if (R.pt) return R.pt;
+        const K = window.ThreeKitPT;
+        const pt = new K.WebGLPathTracer(R.renderer);
+        // The defaults show the ordinary preview until enough samples exist. Turn that off so
+        // the canvas only ever holds traced samples.
+        pt.renderDelay = 0;
+        pt.minSamples = 1;
+        pt.fadeDuration = 0;
+        pt.rasterizeScene = false;
+        R.ptCam = new K.PhysicalCamera(35, 1, 0.01, 100);
+        R.ptCam.position.copy(R.camera.position);
+        R.denoiseQuad = new K.FullScreenQuad(new K.DenoiseMaterial());
+        R.pt = pt;
+        return pt;
       }
 
-      // Starts a new progressive path-trace run for the current 3D scene
+      // Hands the scene to the path tracer. The key light becomes a panel, whose size softens shadows.
+      function ptSetScene(R, pt) {
+        const T = window.ThreeKit.THREE;
+        let panel = null;
+        if (ptOpt.soft > 0) {
+          panel = new T.RectAreaLight(0xffffff, R.key.intensity * R.key.position.lengthSq() / (ptOpt.soft * ptOpt.soft), ptOpt.soft, ptOpt.soft);
+          panel.position.copy(R.key.position);
+          panel.lookAt(0, 0, 0);
+          R.scene.remove(R.key);
+          R.scene.add(panel);
+        }
+        try { pt.setScene(R.scene, R.ptCam); }
+        finally { if (panel) { R.scene.remove(panel); R.scene.add(R.key); } }
+      }
+
+      // Starts a new progressive run. ptRun settles when it finishes or is replaced.
       function ptStart() {
         const id = ++ptJob;
-        if (!ptOn || !window.ThreeKitPT) {
-          ptSetStatus(window.ThreeKitPTError ? 'Path tracing failed to load. It needs internet access.' : 'Path tracing is loading…');
+        if (ptPaused || paintOn || state.anim.playing) return;
+        if (!window.ThreeKitPT) {
+          ptSetStatus(window.ThreeKitPTError ? 'Path tracing failed to load. It needs internet access.' : 'Path tracing is still loading. Try again in a moment.');
           return;
         }
-        if (!state.objs3D.length) { ptSetStatus('Add a 3D object to path trace.'); return; }
-        const T = window.ThreeKit.THREE;
-        const R = ensureRenderer3D();
-        const q = PT_QUALITY[ptQuality];
-        const sc = Math.min(1, q.px / Math.max(state.imgWidth, state.imgHeight));
-        const pw = Math.max(1, Math.round(state.imgWidth * sc)), ph = Math.max(1, Math.round(state.imgHeight * sc));
-        if (!ptColorCv || ptColorCv.width !== pw || ptColorCv.height !== ph) {
-          ptColorCv = ptCanvas(pw, ph); ptMaskCv = ptCanvas(pw, ph); ptOutCv = ptCanvas(pw, ph);
-        }
-        const colorCtx = ptColorCv.getContext('2d', { willReadFrequently: true });
-        const maskCtx = ptMaskCv.getContext('2d', { willReadFrequently: true });
-        const outCtx = ptOutCv.getContext('2d');
-        R.renderer.setSize(pw, ph, false);
-        R.camera.aspect = pw / ph;
-        R.camera.updateProjectionMatrix();
-
-        // Coverage pass: every object white on black, so the layer alpha matches the objects
-        if (R.scene.environment && R.scene.environment.userData.ptEnv) R.scene.environment = null;
-        const prevOverride = R.scene.overrideMaterial;
-        R.scene.overrideMaterial = new T.MeshBasicMaterial({ color: 0xffffff });
-        R.scene.background = new T.Color(0x000000);
-        R.renderer.render(R.scene, R.camera);
-        maskCtx.drawImage(R.canvas, 0, 0, pw, ph);
-        R.scene.overrideMaterial = prevOverride;
-        R.scene.background = null;
-
-        // Constant grey environment so the path tracer has light from every direction
-        const env = new T.DataTexture(new Uint8Array([200, 200, 200, 255]), 1, 1);
-        env.mapping = T.EquirectangularReflectionMapping;
-        env.needsUpdate = true;
-        env.userData.ptEnv = true;
-        R.scene.environment = env;
-
-        // The path tracer's constructor builds its own Scene, so give every Scene the fields it reads
-        if (!T.Scene.prototype.backgroundRotation) {
-          T.Scene.prototype.backgroundRotation = new T.Euler();
-          T.Scene.prototype.backgroundBlurriness = 0;
-          T.Scene.prototype.backgroundIntensity = 1;
-          T.Scene.prototype.environmentRotation = new T.Euler();
-          T.Scene.prototype.environmentIntensity = 1;
-        }
-        if (!R.pt) {
-          try { R.pt = new window.ThreeKitPT(R.renderer); }
-          catch (e) { ptSetStatus('Path tracing could not start on this graphics card: ' + e.message); ptOn = false; return; }
-        }
-        R.pt.bounces = 4;
-        R.pt.setScene(R.scene, R.camera);
-        R.pt.reset();
-        ptSetStatus('Path tracing 0 of ' + q.samples + ' samples…');
-
-        (async () => {
-          for (let s = 1; s <= q.samples; s++) {
-            if (id !== ptJob || !ptOn) break;
-            R.pt.renderSample();
-            if (s % 8 === 0 || s === q.samples) {
-              colorCtx.drawImage(R.canvas, 0, 0, pw, ph);
-              const c = colorCtx.getImageData(0, 0, pw, ph), m = maskCtx.getImageData(0, 0, pw, ph);
-              for (let i = 0; i < c.data.length; i += 4) c.data[i + 3] = m.data[i];
-              outCtx.putImageData(c, 0, 0);
-              upload3DLayer(ptOutCv);
-              render();
-              ptSetStatus('Path tracing ' + s + ' of ' + q.samples + ' samples' + (s === q.samples ? ' (done)' : '…'));
-              await new Promise(r => setTimeout(r, 0));
-            }
-          }
-          if (id === ptJob && ptOn) ptSetStatus('Path tracing done. Change any object or setting to start again.');
-        })();
+        ptRun = ptTrace(id).catch(err => {
+          if (id === ptJob) ptSetStatus('Path tracing failed: ' + ((err && err.message) || err));
+        });
       }
 
+      async function ptTrace(id) {
+        const R = ensureRenderer3D(), q = PT_QUALITY[ptQuality];
+        ptSetStatus('Preparing…');
+        await new Promise(r => setTimeout(r, 60)); // lets a slider drag settle before the slow setup
+        if (id !== ptJob) return;
+        const pt = ensurePathTracer(R);
+        const sc = Math.min(1, q.px / Math.max(state.imgWidth, state.imgHeight));
+        const pw = Math.max(1, Math.round(state.imgWidth * sc)), ph = Math.max(1, Math.round(state.imgHeight * sc));
+        R.renderer.setSize(pw, ph, false);
+        R.ptCam.aspect = pw / ph;
+        R.ptCam.updateProjectionMatrix();
+        R.ptCam.bokehSize = ptOpt.blur * 3;       // millimetres; the object is about 1 metre wide
+        R.ptCam.focusDistance = CAM_Z - ptOpt.focus;
+        pt.bounces = ptOpt.bounces;
+        pt.transmissiveBounces = 10;
+        pt.filterGlossyFactor = 0.5; // calms bright speckles from rough reflections
+        pt.tiles.set(q.tiles, q.tiles);
+        ptSetScene(R, pt);
+        let shown = 0;
+        while (pt.samples < q.samples) {
+          pt.renderSample();
+          const s = Math.floor(pt.samples);
+          if (s >= 1 && (s >= shown + 8 || shown === 0)) {
+            shown = s;
+            upload3DLayer(R.canvas);
+            render();
+            ptSetStatus('Path tracing: ' + s + ' of ' + q.samples + ' samples…');
+          }
+          await new Promise(r => setTimeout(r, s ? 0 : 30));
+          if (id !== ptJob) return;
+        }
+        if (ptOpt.denoise) {
+          const d = R.denoiseQuad;
+          d.material.map = pt.target.texture;
+          d.material.sigma = 3;
+          d.material.kSigma = 1.5;
+          d.material.threshold = 0.2;
+          d.render(R.renderer);
+        }
+        upload3DLayer(R.canvas);
+        render();
+        ptSetStatus('Done: ' + q.samples + ' samples' + (ptOpt.denoise ? ', denoised.' : '.'));
+      }
+
+      const ptRefresh = () => { state.obj3DDirty = true; render(); };
       rigEl('chkPT').addEventListener('change', (ev) => {
         ptOn = ev.target.checked;
-        if (ptOn) { state.obj3DDirty = true; render(); }
-        else {
-          ptJob++;
-          if (r3D && r3D.scene.environment && r3D.scene.environment.userData.ptEnv) r3D.scene.environment = null;
-          ptSetStatus('Off. The 3D layer uses the fast preview renderer.');
-          state.obj3DDirty = true; render();
-        }
+        rigEl('ptOptions').classList.toggle('hidden', !ptOn);
+        ptCancel();
+        ptSetStatus(ptOn ? 'Add a 3D object to path trace.' : 'Off. 3D objects use the fast preview.');
+        ptRefresh();
       });
-      rigEl('selPTQuality').addEventListener('change', (ev) => { ptQuality = ev.target.value; if (ptOn) { state.obj3DDirty = true; render(); } });
+      rigEl('selPTQuality').addEventListener('change', (ev) => { ptQuality = ev.target.value; if (ptOn) ptRefresh(); });
+      rigEl('selEnv3D').addEventListener('change', (ev) => { env3DMode = ev.target.value; ptRefresh(); });
+      rigEl('chkPTDenoise').addEventListener('change', (ev) => { ptOpt.denoise = ev.target.checked; ptRefresh(); });
+      [['ptBounces', 'bounces'], ['ptSoft', 'soft'], ['ptBlur', 'blur'], ['ptFocus', 'focus']].forEach(([id, key]) => {
+        rigEl('param-' + id).addEventListener('input', (ev) => {
+          ptOpt[key] = parseFloat(ev.target.value);
+          rigEl('val-' + id).textContent = ev.target.value;
+          ptRefresh();
+        });
+      });
 
       /* -------------------------------------------------------------------
          AUTO-RIG and WEIGHT PAINT (stage 6). Auto-rig: a chain of bones
          along the longest axis, each vertex weighted to the two nearest
-         bones. Limit: bones are added under the model root, and each mesh
-         must sit directly under it. Weight paint: drag on the photo to add
-         or remove the selected bone's influence near the hit point.
+         bones. Weight paint: drag on the model to add or remove the selected
+         bone's influence near the hit point, shown as a heat map.
       ------------------------------------------------------------------- */
       let paintOn = false, paintAdd = true, paintDragging = false;
 
@@ -4515,8 +4669,15 @@
         const meshes = [];
         model.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) meshes.push(o); });
         if (!meshes.length) { rigEl('rigNote').textContent = 'No mesh found to rig.'; return; }
-        const bb = new T.Box3();
-        meshes.forEach(m => { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); });
+        // Work in the model's own space, so meshes with their own position or rotation line up
+        e.root.updateMatrixWorld(true);
+        const inv = model.matrixWorld.clone().invert(), p = new T.Vector3(), bb = new T.Box3();
+        const toModel = new Map(meshes.map(m => [m, inv.clone().multiply(m.matrixWorld)]));
+        meshes.forEach(m => {
+          const pos = m.geometry.attributes.position;
+          for (let v = 0; v < pos.count; v++) bb.expandByPoint(p.fromBufferAttribute(pos, v).applyMatrix4(toModel.get(m)));
+        });
+        const mid = bb.getCenter(new T.Vector3());
         const size = bb.getSize(new T.Vector3());
         const ax = ['x', 'y', 'z'][[size.x, size.y, size.z].indexOf(Math.max(size.x, size.y, size.z))];
         const lo = bb.min[ax], hi = bb.max[ax];
@@ -4525,18 +4686,17 @@
         for (let i = 0; i < n; i++) {
           const b = new T.Bone();
           b.name = 'Auto ' + (i + 1);
-          if (i === 0) { b.position[ax] = lo; model.add(b); }
+          if (i === 0) { b.position.copy(mid); b.position[ax] = lo; model.add(b); }
           else { b.position[ax] = step; bones[i - 1].add(b); }
           bones.push(b);
         }
         model.updateMatrixWorld(true);
         const skeleton = new T.Skeleton(bones);
-        const axIdx = { x: 0, y: 1, z: 2 }[ax];
         meshes.forEach(m => {
-          const g = m.geometry, pos = g.attributes.position, cnt = pos.count;
+          const g = m.geometry.clone(), pos = g.attributes.position, cnt = pos.count;
           const idx = new Uint16Array(cnt * 4), wts = new Float32Array(cnt * 4);
           for (let v = 0; v < cnt; v++) {
-            const c = pos.getComponent(v, axIdx);
+            const c = p.fromBufferAttribute(pos, v).applyMatrix4(toModel.get(m))[ax];
             let f = (c - lo) / step;
             f = Math.max(0, Math.min(n - 1 - 1e-6, f));
             const k = Math.floor(f), t = f - k;
@@ -4547,8 +4707,14 @@
           g.setAttribute('skinWeight', new T.Float32BufferAttribute(wts, 4));
           const sm = new T.SkinnedMesh(g, m.material);
           sm.name = m.name;
+          sm.userData = m.userData;
+          sm.frustumCulled = false;
+          sm.position.copy(m.position);
+          sm.quaternion.copy(m.quaternion);
+          sm.scale.copy(m.scale);
           m.parent.add(sm);
           m.parent.remove(m);
+          m.children.slice().forEach(c => sm.add(c));
           sm.updateMatrixWorld(true);
           sm.bind(skeleton);
         });
@@ -4563,8 +4729,8 @@
       }
 
       // Adds (or removes) influence of bone bi on vertex v, keeping the four weights summing to 1
-      function paintVertex(I, W, v, bi, delta) {
-        const base = v * 4;
+      function paintVertex(I, W, bi, delta) {
+        const base = 0;
         let slot = -1;
         for (let k = 0; k < 4; k++) if (I[base + k] === bi && W[base + k] > 0) { slot = k; break; }
         if (slot < 0) {
@@ -4586,35 +4752,79 @@
         }
       }
 
-      // Paints the selected bone at a point on the photo (uv in 0..1)
+      function skinnedMeshes(e) {
+        const out = [];
+        e.root.traverse(o => { if (o.isSkinnedMesh) out.push(o); });
+        return out;
+      }
+
+      // Swaps in a heat map of the selected bone's weights; returns a function that puts things back
+      function showWeights() {
+        const T = window.ThreeKit.THREE;
+        const e = rigEntry(), bone = rigBone();
+        if (!e || !bone) return null;
+        const undo = skinnedMeshes(e).map(sm => {
+          const g = sm.geometry, bi = sm.skeleton.bones.indexOf(bone);
+          const I = g.attributes.skinIndex, W = g.attributes.skinWeight;
+          const col = new Float32Array(I.count * 3), c = new T.Color();
+          for (let v = 0; v < I.count; v++) {
+            let w = 0;
+            for (let k = 0; k < 4; k++) if (I.getComponent(v, k) === bi) w += W.getComponent(v, k);
+            c.setHSL((1 - Math.min(1, w)) * 0.66, 0.9, 0.5).toArray(col, v * 3);
+          }
+          const oldMat = sm.material, oldCol = g.attributes.color;
+          const heat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+          g.setAttribute('color', new T.BufferAttribute(col, 3));
+          sm.material = Array.isArray(oldMat) ? oldMat.map(() => heat) : heat;
+          return () => {
+            sm.material = oldMat;
+            if (oldCol) g.setAttribute('color', oldCol); else g.deleteAttribute('color');
+            heat.dispose();
+          };
+        });
+        return () => undo.forEach(f => f());
+      }
+
+      // Paints the selected bone at a point on the photo (uv in 0..1). Brush size is in scene
+      // units, where a model at scale 1 is 1 unit long.
       function paintAt(uv) {
         const T = window.ThreeKit.THREE;
         const R = ensureRenderer3D();
         const e = rigEntry(), bone = rigBone();
         if (!e || !bone) return;
-        const bi = e.bones.indexOf(bone);
+        e.root.updateMatrixWorld(true);
+        const meshes = skinnedMeshes(e);
+        meshes.forEach(sm => { sm.skeleton.update(); sm.computeBoundingSphere(); sm.computeBoundingBox(); }); // follow the current pose
         const rc = new T.Raycaster();
         rc.setFromCamera(new T.Vector2(uv.u * 2 - 1, 1 - uv.v * 2), R.camera);
-        const meshes = [];
-        e.root.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
         const hits = rc.intersectObjects(meshes, false);
         if (!hits.length) return;
-        const sm = hits[0].object;
-        const hitLocal = sm.worldToLocal(hits[0].point.clone());
-        const geo = sm.geometry, pos = geo.attributes.position;
-        const I = geo.attributes.skinIndex.array, W = geo.attributes.skinWeight.array;
+        const at = hits[0].point;
         const rad = parseFloat(rigEl('param-brush').value);
         const strength = parseFloat(rigEl('param-paintStr').value);
-        const p = new T.Vector3();
-        for (let v = 0; v < pos.count; v++) {
-          sm.boneTransform(v, p);
-          const d = p.distanceTo(hitLocal);
-          if (d > rad) continue;
-          const amount = strength * (1 - d / rad);
-          paintVertex(I, W, v, bi, paintAdd ? amount : -amount);
-        }
-        geo.attributes.skinIndex.needsUpdate = true;
-        geo.attributes.skinWeight.needsUpdate = true;
+        const p = new T.Vector3(), I = [0, 0, 0, 0], W = [0, 0, 0, 0];
+        meshes.forEach(sm => {
+          const bi = sm.skeleton.bones.indexOf(bone);
+          if (bi < 0) return;
+          const g = sm.geometry;
+          // Files may pack weights as bytes, which is too coarse to paint
+          if (!(g.attributes.skinWeight.array instanceof Float32Array) || g.attributes.skinWeight.isInterleavedBufferAttribute) {
+            const src = g.attributes.skinWeight, f = new Float32Array(src.count * 4);
+            for (let v = 0; v < src.count; v++) for (let k = 0; k < 4; k++) f[v * 4 + k] = src.getComponent(v, k);
+            g.setAttribute('skinWeight', new T.BufferAttribute(f, 4));
+          }
+          const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+          for (let v = 0; v < si.count; v++) {
+            const d = sm.getVertexPosition(v, p).applyMatrix4(sm.matrixWorld).distanceTo(at);
+            if (d > rad) continue;
+            for (let k = 0; k < 4; k++) { I[k] = si.getComponent(v, k); W[k] = sw.getComponent(v, k); }
+            paintVertex(I, W, bi, (paintAdd ? 1 : -1) * strength * (1 - d / rad));
+            si.setXYZW(v, I[0], I[1], I[2], I[3]);
+            sw.setXYZW(v, W[0], W[1], W[2], W[3]);
+          }
+          (si.isInterleavedBufferAttribute ? si.data : si).needsUpdate = true;
+          sw.needsUpdate = true;
+        });
         state.obj3DDirty = true;
         render();
       }
@@ -4626,6 +4836,7 @@
         ev.currentTarget.textContent = 'Paint weights: ' + (paintOn ? 'On' : 'Off');
         ev.currentTarget.classList.toggle('bg-blue-500/20', paintOn);
         viewportContainer.style.cursor = paintOn ? 'crosshair' : 'default';
+        rigChanged();
       });
       rigEl('btnPaintMode').addEventListener('click', (ev) => {
         paintAdd = !paintAdd;
@@ -4696,14 +4907,25 @@
         else { arr.push({ f, v, ease: true }); arr.sort((a, b) => a.f - b.f); }
       }
 
-      // Keys every transform of the selected object, and its selected bone's FK angles
+      // Keys every transform of the selected object, and the FK angles of its posed bones
       function keySelected() {
         const e = sel3D();
         if (!e) return;
         ANIM_PROPS.forEach(p => setKeyAt(e.id + '|' + p, e[p]));
         if (e.kind === 'model' && e.bones) {
-          const b = rigBone();
-          if (b) ['x', 'y', 'z'].forEach(a => setKeyAt(e.id + '|b' + e.bones.indexOf(b) + '|' + a, b.userData.fk[a]));
+          // The selected bone, every bone that is posed, and any bone already animated
+          const sel = rigBone();
+          const first = state.anim.keys[e.id + '|rx'][0].f; // the object's earliest key
+          e.bones.forEach((b, i) => {
+            const id = e.id + '|b' + i + '|', f = b.userData.fk;
+            if (b === sel || Math.abs(f.x) + Math.abs(f.y) + Math.abs(f.z) > 0.01 || state.anim.keys[id + 'x']) {
+              ['x', 'y', 'z'].forEach(a => {
+                // A bone first posed now was at rest at the object's earlier keys, so say so
+                if (!state.anim.keys[id + a] && first < state.anim.frame) state.anim.keys[id + a] = [{ f: first, v: 0, ease: true }];
+                setKeyAt(id + a, f[a]);
+              });
+            }
+          });
         }
         refreshAnimUI();
       }
@@ -4724,6 +4946,7 @@
         const h = Math.max(40, ids.length * rowH + 12);
         cv.width = w;
         cv.height = h;
+        cv.style.height = h + 'px';
         const ctx = cv.getContext('2d');
         ctx.clearRect(0, 0, w, h);
         const xOf = (f) => labelW + (f / Math.max(1, state.anim.frames - 1)) * (w - labelW - 6);
@@ -4863,6 +5086,7 @@
         for (let f = 0; f < n; f++) {
           applyFrame(f);
           render();
+          if (ptOn && state.objs3D.length) await ptRun;
           const blob = await new Promise(res => glCanvas.toBlob(res, 'image/png'));
           files.push({ name: 'frame_' + String(f).padStart(4, '0') + '.png', data: new Uint8Array(await blob.arrayBuffer()) });
           rigEl('animStatus').textContent = 'Rendering frame ' + (f + 1) + ' of ' + n + '…';
@@ -4882,6 +5106,7 @@
         const chunks = [];
         rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
         rec.onstop = () => {
+          ptPaused = false;
           const type = (rec.mimeType || mime || 'video/webm');
           downloadBlob(new Blob(chunks, { type }), 'mosaic-animation.' + (type.startsWith('video/mp4') ? 'mp4' : 'webm'));
           showFrame(0);
@@ -4892,6 +5117,7 @@
         const n = state.anim.frames, stepMs = 1000 / state.anim.fps;
         let f = 0;
         rigEl('animStatus').textContent = 'Recording ' + n + ' frames…';
+        ptPaused = true; // video records in real time, so it uses the fast preview
         const timer = setInterval(() => {
           showFrame(f);
           f++;
