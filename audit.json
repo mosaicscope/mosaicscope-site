@@ -1,18 +1,18 @@
 {
- "at": 1797795240005,
+ "at": 1798401552580,
  "url": "https://mosaicscope.pages.dev/",
  "scores": {
-  "performance": 0.54,
+  "performance": 0.58,
   "accessibility": 0.96,
   "bestPractices": 0.79,
   "seo": 1
  },
  "metrics": {
-  "lcpMs": 4617.853,
-  "cls": 0.134,
-  "tbtMs": 978.504,
-  "fcpMs": 1789.625,
-  "bytes": 2507643
+  "lcpMs": 4984.147,
+  "cls": 0.035,
+  "tbtMs": 912,
+  "fcpMs": 1849.724,
+  "bytes": 2502940
  },
  "failing": [
   "third-party-cookies",
