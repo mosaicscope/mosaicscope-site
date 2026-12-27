@@ -10,7 +10,10 @@
   <script type="importmap">
   { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/src/index.js",
+      "three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/src/index.js"
   } }
   </script>
   <script type="module">
@@ -28,6 +31,9 @@
       } catch (e) { window.ThreeKitFontError = e; }
       window.ThreeKit = { THREE, GLTFLoader, OBJLoader, FBXLoader, TextGeometry, font };
     } catch (e) { window.ThreeKitError = e; }
+    // Path tracer (MIT, three-gpu-pathtracer 0.0.23 supports three >= 0.151). Loaded apart so a failure only disables path tracing.
+    try { window.ThreeKitPT = (await import('three-gpu-pathtracer')).WebGLPathTracer; }
+    catch (e) { window.ThreeKitPTError = e; }
     window.dispatchEvent(new Event('threekit-ready'));
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -703,6 +709,20 @@
                 <div id="poseList" class="space-y-0.5"></div>
                 <p id="rigNote" class="text-[10px] text-zinc-500"></p>
               </div>
+            </div>
+
+            <!-- Path tracing: ray-traced 3D layer, refined over several samples -->
+            <div class="global-only-control">
+              <label class="text-zinc-300 block mb-1">Path tracing</label>
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <label class="text-[11px] text-zinc-300 flex items-center gap-1"><input type="checkbox" id="chkPT" /> Path trace 3D layer</label>
+                <select id="selPTQuality" class="text-[11px] bg-transparent border border-studio-border rounded px-1 py-0.5 text-zinc-200">
+                  <option value="draft">Draft (32 samples)</option>
+                  <option value="good">Good (128 samples)</option>
+                  <option value="high">High (512 samples)</option>
+                </select>
+              </div>
+              <p id="ptStatus" class="text-[10px] text-zinc-500">Off. The 3D layer uses the fast preview renderer. Path tracing only ray-traces 3D objects; the photo itself is not re-rendered.</p>
             </div>
 
             <!-- Auto-rig for unrigged models, and weight painting for skinned ones -->
@@ -3965,6 +3985,10 @@
         const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
         renderer.setClearColor(0x000000, 0);
         const scene = new T.Scene();
+        // Newer scene fields that the path tracer reads; three 0.160 leaves them undefined
+        scene.backgroundRotation = new T.Euler();
+        scene.backgroundBlurriness = 0;
+        scene.backgroundIntensity = 1;
         scene.add(new T.AmbientLight(0xffffff, 0.7));
         const key = new T.DirectionalLight(0xffffff, 1.4);
         key.position.set(2, 3, 4);
@@ -4001,6 +4025,7 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, R.canvas);
         state.obj3DDirty = false;
+        if (ptOn) ptStart();
       }
 
       // Wraps a loaded root in a holder that is centred and scaled to fit a unit box
@@ -4349,6 +4374,128 @@
       rigEl('btnResetRig').addEventListener('click', resetRig);
       rigEl('btnCheckRig').addEventListener('click', checkHumanoid);
       rigEl('btnSavePose').addEventListener('click', savePose);
+
+      /* -------------------------------------------------------------------
+         PATH TRACING (stage 6). Uses three-gpu-pathtracer (MIT) on the 3D
+         layer only. Each sample adds light; the layer is refined every 8
+         samples. Alpha comes from a white-override coverage pass, so the
+         photo still shows around the objects. Limits: lights are
+         directional and area-like only; ambient light is ignored; a
+         constant grey environment stands in for a studio; OBJ/FBX materials
+         that are not physical are approximated; a new edit restarts the
+         run. Samples run in the browser, so large settings take a while.
+      ------------------------------------------------------------------- */
+      const PT_QUALITY = { draft: { samples: 32, px: 512 }, good: { samples: 128, px: 768 }, high: { samples: 512, px: 1024 } };
+      let ptOn = false, ptQuality = 'draft', ptJob = 0;
+      let ptColorCv = null, ptMaskCv = null, ptOutCv = null;
+
+      function ptSetStatus(msg) { rigEl('ptStatus').textContent = msg; }
+
+      function upload3DLayer(src) {
+        gl.activeTexture(gl.TEXTURE7);
+        if (!obj3DTex) obj3DTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, obj3DTex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      }
+
+      function ptCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        return c;
+      }
+
+      // Starts a new progressive path-trace run for the current 3D scene
+      function ptStart() {
+        const id = ++ptJob;
+        if (!ptOn || !window.ThreeKitPT) {
+          ptSetStatus(window.ThreeKitPTError ? 'Path tracing failed to load. It needs internet access.' : 'Path tracing is loading…');
+          return;
+        }
+        if (!state.objs3D.length) { ptSetStatus('Add a 3D object to path trace.'); return; }
+        const T = window.ThreeKit.THREE;
+        const R = ensureRenderer3D();
+        const q = PT_QUALITY[ptQuality];
+        const sc = Math.min(1, q.px / Math.max(state.imgWidth, state.imgHeight));
+        const pw = Math.max(1, Math.round(state.imgWidth * sc)), ph = Math.max(1, Math.round(state.imgHeight * sc));
+        if (!ptColorCv || ptColorCv.width !== pw || ptColorCv.height !== ph) {
+          ptColorCv = ptCanvas(pw, ph); ptMaskCv = ptCanvas(pw, ph); ptOutCv = ptCanvas(pw, ph);
+        }
+        const colorCtx = ptColorCv.getContext('2d', { willReadFrequently: true });
+        const maskCtx = ptMaskCv.getContext('2d', { willReadFrequently: true });
+        const outCtx = ptOutCv.getContext('2d');
+        R.renderer.setSize(pw, ph, false);
+        R.camera.aspect = pw / ph;
+        R.camera.updateProjectionMatrix();
+
+        // Coverage pass: every object white on black, so the layer alpha matches the objects
+        if (R.scene.environment && R.scene.environment.userData.ptEnv) R.scene.environment = null;
+        const prevOverride = R.scene.overrideMaterial;
+        R.scene.overrideMaterial = new T.MeshBasicMaterial({ color: 0xffffff });
+        R.scene.background = new T.Color(0x000000);
+        R.renderer.render(R.scene, R.camera);
+        maskCtx.drawImage(R.canvas, 0, 0, pw, ph);
+        R.scene.overrideMaterial = prevOverride;
+        R.scene.background = null;
+
+        // Constant grey environment so the path tracer has light from every direction
+        const env = new T.DataTexture(new Uint8Array([200, 200, 200, 255]), 1, 1);
+        env.mapping = T.EquirectangularReflectionMapping;
+        env.needsUpdate = true;
+        env.userData.ptEnv = true;
+        R.scene.environment = env;
+
+        // The path tracer's constructor builds its own Scene, so give every Scene the fields it reads
+        if (!T.Scene.prototype.backgroundRotation) {
+          T.Scene.prototype.backgroundRotation = new T.Euler();
+          T.Scene.prototype.backgroundBlurriness = 0;
+          T.Scene.prototype.backgroundIntensity = 1;
+          T.Scene.prototype.environmentRotation = new T.Euler();
+          T.Scene.prototype.environmentIntensity = 1;
+        }
+        if (!R.pt) {
+          try { R.pt = new window.ThreeKitPT(R.renderer); }
+          catch (e) { ptSetStatus('Path tracing could not start on this graphics card: ' + e.message); ptOn = false; return; }
+        }
+        R.pt.bounces = 4;
+        R.pt.setScene(R.scene, R.camera);
+        R.pt.reset();
+        ptSetStatus('Path tracing 0 of ' + q.samples + ' samples…');
+
+        (async () => {
+          for (let s = 1; s <= q.samples; s++) {
+            if (id !== ptJob || !ptOn) break;
+            R.pt.renderSample();
+            if (s % 8 === 0 || s === q.samples) {
+              colorCtx.drawImage(R.canvas, 0, 0, pw, ph);
+              const c = colorCtx.getImageData(0, 0, pw, ph), m = maskCtx.getImageData(0, 0, pw, ph);
+              for (let i = 0; i < c.data.length; i += 4) c.data[i + 3] = m.data[i];
+              outCtx.putImageData(c, 0, 0);
+              upload3DLayer(ptOutCv);
+              render();
+              ptSetStatus('Path tracing ' + s + ' of ' + q.samples + ' samples' + (s === q.samples ? ' (done)' : '…'));
+              await new Promise(r => setTimeout(r, 0));
+            }
+          }
+          if (id === ptJob && ptOn) ptSetStatus('Path tracing done. Change any object or setting to start again.');
+        })();
+      }
+
+      rigEl('chkPT').addEventListener('change', (ev) => {
+        ptOn = ev.target.checked;
+        if (ptOn) { state.obj3DDirty = true; render(); }
+        else {
+          ptJob++;
+          if (r3D && r3D.scene.environment && r3D.scene.environment.userData.ptEnv) r3D.scene.environment = null;
+          ptSetStatus('Off. The 3D layer uses the fast preview renderer.');
+          state.obj3DDirty = true; render();
+        }
+      });
+      rigEl('selPTQuality').addEventListener('change', (ev) => { ptQuality = ev.target.value; if (ptOn) { state.obj3DDirty = true; render(); } });
 
       /* -------------------------------------------------------------------
          AUTO-RIG and WEIGHT PAINT (stage 6). Auto-rig: a chain of bones
