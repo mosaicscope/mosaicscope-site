@@ -10,6 +10,7 @@ import { setMosaicData, MOSAIC } from "./content/mosaicscope";
 import { loadBuzz } from "./content/buzz";
 import "./ui/theme.css";
 import "./ui/fullscreen.css";
+import "./ui/hud.css";
 import { mountFullscreen } from "./ui/Fullscreen";
 mountFullscreen();
 

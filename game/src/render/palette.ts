@@ -11,7 +11,7 @@ export const CYAN = "#3dd6ff";
 export const GROUND: Record<number, [string, string]> = {
   0: ["#1f3d1c", "#24481f"],   // grass
   1: ["#2b2521", "#2d2723"],   // pave
-  2: ["#5a3d24", "#614428"],   // path
+  2: ["#3f3832", "#443c35"],   // path
   3: ["#33252c", "#36272f"],   // studio floor
   4: ["#1b3a5c", "#1f4670"],   // court
   5: ["#0a3d5c", "#0d4d72"],   // water

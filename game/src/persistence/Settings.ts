@@ -16,6 +16,16 @@ export interface Settings {
   density: number;         // background crowd count
   showNames: boolean;
   streetZoom?:number;
+  /** Third-person camera distance (1 = default). */
+  followZoom: number;
+  lookSpeed: number;       // 0.4..2, drag-to-look
+  invertLook: boolean;
+  hud: "full" | "light" | "clean"; // how much stays on screen while you play
+  hudFade: boolean;        // dim the corners while you are moving
+  minimap: boolean;
+  lefty: boolean;          // touch: stick on the right, buttons on the left
+  touchOpacity: number;    // 0.35..1
+  recent: string[];        // last menu commands, newest first
   tutorialDone: boolean;
   keys: Record<string, string>;
   /** Optional model brains for the Mosaics, keyed by backend id. Keys/tokens stay in this browser only. */
@@ -31,7 +41,7 @@ export const DEFAULT_KEYS: Record<string, string> = {
 
 export const DEFAULT_SETTINGS: Settings = {
   palette: "standard", autoPause: true, gamepad: true,
-  quality: "auto", volume: 0.6, sound: false, sfx: false, sfxVolume: 0.8, fakeBlood: true, reducedMotion: null, textScale: 1, gentle: false, density: 150, showNames: true, tutorialDone: false, keys: { ...DEFAULT_KEYS }, brains: {},
+  quality: "auto", volume: 0.6, sound: false, sfx: false, sfxVolume: 0.8, fakeBlood: true, reducedMotion: null, textScale: 1, gentle: false, density: 150, showNames: true, followZoom: 1, lookSpeed: 1, invertLook: false, hud: "full", hudFade: true, minimap: true, lefty: false, touchOpacity: 0.85, recent: [], tutorialDone: false, keys: { ...DEFAULT_KEYS }, brains: {},
 };
 
 /** Load settings defensively: any missing or wrong-typed field falls back to its default. */
@@ -55,6 +65,11 @@ export function loadSettings(store: StorageProvider): Settings {
     if (typeof d.fakeBlood === "boolean") s.fakeBlood = d.fakeBlood;
     if (typeof d.density === "number" && d.density >= 0 && d.density <= 5000) s.density = Math.round(d.density);
     if(typeof d.streetZoom==="number"&&Number.isFinite(d.streetZoom)&&d.streetZoom>=.55&&d.streetZoom<=7)s.streetZoom=d.streetZoom;
+    const within = (v: unknown, lo: number, hi: number, set: (n: number) => void) => { if (typeof v === "number" && v >= lo && v <= hi) set(v); };
+    within(d.followZoom, 0.6, 2.4, n => { s.followZoom = n; }); within(d.lookSpeed, 0.4, 2, n => { s.lookSpeed = n; }); within(d.touchOpacity, 0.35, 1, n => { s.touchOpacity = n; });
+    for (const k of ["invertLook", "hudFade", "minimap", "lefty"] as const) if (typeof d[k] === "boolean") s[k] = d[k];
+    if (["full", "light", "clean"].includes(d.hud)) s.hud = d.hud;
+    s.recent = Array.isArray(d.recent) ? d.recent.filter((x: unknown): x is string => typeof x === "string" && x.length < 80).slice(0, 4) : [];
     if (typeof d.showNames === "boolean") s.showNames = d.showNames;
     if (typeof d.tutorialDone === "boolean") s.tutorialDone = d.tutorialDone;
     if (d.brains && typeof d.brains === "object") for (const id of BRAIN_IDS) {

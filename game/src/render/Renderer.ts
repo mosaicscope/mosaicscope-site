@@ -1,3 +1,5 @@
+import { StreetMarkers } from "./StreetMarkers";
+import { renderDpr, MIN_SCALE } from "./Resolution";
 import {DrivingView} from './DrivingView';
 import {waterCurrent,waterDepth} from '../sim/WaterPhysics';
 import {VehicleIndex} from '../sim/VehicleIndex';
@@ -163,12 +165,30 @@ export class Renderer {
     if (this.decals.length > 220) this.decals.shift();
   }
 
+  /** 0.6..1: lowered by the frame-time governor before any artwork is given up. */
+  resolution = 1;
+  private lastQuality: Quality = 1;
+  setResolution(scale: number): void { const next = Math.max(MIN_SCALE, Math.min(1, scale)); if (next === this.resolution) return; this.resolution = next; this.resize(this.lastQuality); }
+  /** Camera gestures reach whichever view is showing. */
+  lookBy(dx: number, dy: number): void { if (this.perspectiveActive) this.drivingView.look(dx * this.lookSpeed, dy * this.lookSpeed * (this.invertLook ? -1 : 1), this.sim.player.inCar < 0); else this.cam.panBy(dx, dy); }
+  /** Drag-to-look speed; negative tilt = inverted. */
+  lookSpeed = 1; invertLook = false;
+  private streetMarkers = new StreetMarkers();
+  /** Collectibles and the guide beam, over whichever camera just drew. */
+  overlay(reduceMotion: boolean): void {
+    if (this.street2D || this.sim.player.inside >= 0) return;
+    this.g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.streetMarkers.draw(this.g, this.sim, (x, y, z) => this.worldToScreen(x, y, z), this.perspectiveActive ? (x, y) => this.drivingView.inFront(x, y) && this.sim.world.lineOfSight(this.sim.player.x, this.sim.player.y, x, y) : () => true, this.cam.viewW, this.cam.viewH, this.time, reduceMotion);
+  }
+  get perspectiveZoom(): number { return this.drivingView.zoom; }
+  setPerspectiveZoom(pull: number): void { this.drivingView.setZoom(pull); }
+  recentre(): void { this.drivingView.recentre(this.sim.player.inCar < 0 ? this.sim.player.facing : undefined); }
+
   resize(quality: Quality): void {
+    this.lastQuality = quality;
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
     const native = window.devicePixelRatio || 1;
-    // Never render below device pixels: a sub-native canvas is upscaled by the browser and reads as blur on the ground and figures.
-    // Lower tiers cap the pixel count instead (fill-rate is the real cost on weak machines); ultra stays at full native sharpness.
-    this.dpr = quality === 0 ? Math.min(1, native) : quality === 1 ? Math.min(1.25, native) : quality === 2 ? Math.min(1.5, native) : Math.min(2,native);
+    this.dpr = renderDpr(w, h, native, quality, this.resolution); // see Resolution.ts: sharpness and artwork are budgeted separately
     setPanelResolution(this.dpr);
     this.canvas.width = Math.round(w * this.dpr); this.canvas.height = Math.round(h * this.dpr);
     this.cam.resize(w, h);
@@ -776,6 +796,7 @@ export class Renderer {
     const sim=this.sim,g=this.g,p=sim.player,vehicle=p.inCar>=0?sim.vehicles[p.inCar]:undefined,x=vehicle?.x??p.x,y=vehicle?.y??p.y,w=this.cam.viewW,h=this.cam.viewH,bounds=new ScreenBounds(w,h,8);
     const ids:number[]=[];sim.charHash.query(x,y,7.2,ids);const nearby=ids.map(id=>sim.chars[id]).filter(c=>c&&c.bubble&&c.bubble.until>sim.tick&&c.inside<0&&c.inCar<0&&(c.id===p.id||Math.hypot(c.x-x,c.y-y)<(c.talkWith>=0?4.2:2.4)+(c.bubble.kind==='shout'?3:0))).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));
     g.save();g.setTransform(this.dpr,0,0,this.dpr,0,0);g.font='600 13px ui-rounded, system-ui, sans-serif';g.textBaseline='alphabetic';let shown=0;
+    if(!vehicle){const top=this.drivingView.project(x,y,1.05),foot=this.drivingView.project(x,y,0),tall=foot.y-top.y;bounds.reserve({x:top.x-tall*.18,y:top.y,w:tall*.36,h:tall*.6});} // nobody's speech covers your own face
     for(const c of nearby){if(shown>=2||!c.bubble)break;const at=this.drivingView.project(c.x,c.y,1.6*c.look.scale+c.z);if(at.x<0||at.x>w||at.y<0||at.y>h)continue;const lines=wrap(g,c.bubble.text,w<520?124:168),bw=Math.min(w<520?150:196,Math.max(...lines.map(t=>g.measureText(t).width)))+20,bh=lines.length*16+12,box=bounds.place(at.x-bw/2,at.y-bh-14,bw,bh);if(!box)continue;shown++;g.globalAlpha=Math.min(1,Math.max(0,(c.bubble.until-sim.tick)/20));g.fillStyle=c.bubble.kind==='shout'?'#914f45':'#fff8ee';g.strokeStyle=c.look.color;g.lineWidth=2;roundRect(g,box.x,box.y,bw,bh,12);g.fill();g.stroke();g.fillStyle=c.bubble.kind==='shout'?'#fff':'#2a2430';lines.forEach((line,i)=>g.fillText(line,box.x+10,box.y+19+i*16,bw-20));}
     g.restore();
   }

@@ -1,3 +1,4 @@
+import { worldIndex } from "../world/WorldIndex";
 import type { Simulation } from "../sim/Simulation";
 import type { Camera } from "./Camera";
 import { TICKS_PER_HOUR } from "../sim/Environment";
@@ -39,12 +40,30 @@ export function beatPulse(time: number): number {
 
 export class NightFX {
   private pt = { x: 0, y: 0 };
+  private pool: HTMLCanvasElement | null = null;
+
+  /** One warm sodium pool on the ground under every street lamp in view, on every quality tier (one small shared sprite). */
+  private lampPools(g: CanvasRenderingContext2D, sim: Simulation, cam: Camera, night: number, x0: number, y0: number, x1: number, y1: number): void {
+    if (!sim.env.power || typeof document === "undefined") return;
+    if (!this.pool) {
+      const cv = this.pool = document.createElement("canvas"); cv.width = cv.height = 128; const c = cv.getContext("2d")!, grd = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grd.addColorStop(0, "rgba(246,182,84,.62)"); grd.addColorStop(0.4, "rgba(232,150,64,.26)"); grd.addColorStop(1, "rgba(214,120,44,0)"); c.fillStyle = grd; c.fillRect(0, 0, 128, 128);
+    }
+    const r = 125 * cam.zoom; g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = Math.min(1, night) * 0.6;
+    for (const id of worldIndex(sim.world).pois.query(x0, y0, x1, y1)) {
+      const p = sim.world.pois[id]; if (p?.kind !== "lamp" || !p.on) continue;
+      cam.toScreen(p.x + 0.3, p.y - 0.3, 0, this.pt); if (this.pt.x < -r || this.pt.y < -r || this.pt.x > cam.viewW + r || this.pt.y > cam.viewH + r) continue;
+      g.drawImage(this.pool, this.pt.x - r, this.pt.y - r / 2, r * 2, r);
+    }
+    g.restore();
+  }
 
   draw(g: CanvasRenderingContext2D, sim: Simulation, cam: Camera, time: number, quality: number, reduceMotion: boolean,
     _minX: number, _maxX: number, _minY: number, _maxY: number): void {
-    if (quality === 0) return;
     const night = nightness(sim.daylight);
     if (night < 0.05) return;
+    this.lampPools(g, sim, cam, night, _minX, _minY, _maxX, _maxY);
+    if (quality === 0) return;
     const z = cam.zoom;
     const day = Math.floor(sim.tick / (TICKS_PER_HOUR * 24));
     const fog = fogDensity(day, night);

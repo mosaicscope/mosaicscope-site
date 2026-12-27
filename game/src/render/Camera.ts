@@ -16,7 +16,8 @@ export class Camera {
   private c: Pt = { x: 0, y: 0 };
 
   private automaticFraming=true;
-  resize(w: number, h: number): void { this.viewW = w; this.viewH = h;if(this.automaticFraming)this.frameStreet(); }
+  private sized=false;
+  resize(w: number, h: number): void { if (this.sized && w === this.viewW && h === this.viewH) return; /* a sharpness change is not a new screen: keep any close-up */ this.sized = true; this.viewW = w; this.viewH = h;if(this.automaticFraming)this.frameStreet(); }
   /** Readable starting scale. Manual zoom survives viewport changes. */
   frameStreet():void {this.automaticFraming=true;this.zoom=this.targetZoom=clamp(Math.min(this.viewW,this.viewH)/330,2.2,2.4);}
 
