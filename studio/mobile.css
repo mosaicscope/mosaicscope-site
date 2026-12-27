@@ -29,6 +29,13 @@
   .ms-aside input[type="range"] { height: 32px; }
   .ms-aside input[type="range"]::-webkit-slider-thumb { width: 22px !important; height: 22px !important; }
   .ms-aside input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
+  /* character dock: sits above the thumb bar */
+  .cs-open .ms-ws, .cs-open .ms-ws.ms-open { padding-bottom: 0; }
+  #csDock { margin-bottom: 56px; }
+  #csDock button, #csDock select, #csDock input[type="number"], #csDock input:not([type]) { min-height: 36px; }
+  #csDock input[type="range"] { height: 28px; background: transparent; }
+  #csDock input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #2c2c34; }
+  #csDock input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
   #toastBanner { top: 8px; max-width: 92vw; }
   #exportModal > div { width: 100% !important; max-width: 96vw !important; max-height: 92dvh; overflow-y: auto; }
 }

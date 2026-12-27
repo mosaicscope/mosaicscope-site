@@ -167,6 +167,7 @@
       </button>
 
       <a href="3d.html" class="px-2.5 py-1.5 rounded-md bg-studio-surface hover:bg-zinc-700 border border-studio-border text-zinc-200 font-medium flex items-center gap-1.5 transition" title="Open the 3D studio">3D</a>
+      <button id="btnCharacter" class="px-2.5 py-1.5 rounded-md bg-studio-surface hover:bg-zinc-700 border border-studio-border text-zinc-200 font-medium transition" title="Rig, pose, add faces and animate">Animate</button>
       <input type="file" id="fileInputImage" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/tiff" class="hidden" />
       <input type="file" id="fileInputLut" accept=".cube,.3dl,.look,.xmp,.txt" class="hidden" />
     </div>
@@ -736,7 +737,7 @@
               <div class="flex flex-wrap items-center gap-2 mb-2">
                 <label class="text-[11px] text-zinc-300 flex items-center gap-1"><input type="checkbox" id="chkPT" /> Path trace 3D layer</label>
                 <select id="selPTQuality" aria-label="Path tracing quality" class="text-[11px] bg-[#18181b] border border-studio-border rounded px-1 py-0.5 text-zinc-200">
-                  <option value="draft">Draft (32 samples)</option>
+                  <option value="draft">Draft (48 samples)</option>
                   <option value="good">Good (128 samples)</option>
                   <option value="high">High (512 samples)</option>
                 </select>
@@ -766,10 +767,10 @@
             <div class="global-only-control">
               <label class="text-zinc-300 block mb-1">Auto-rig and weight paint</label>
               <div id="autoRigBox" class="hidden space-y-2">
-                <p class="text-[10px] text-zinc-500">This model has no skeleton. Auto-rig adds a chain of bones along its longest axis and weights each vertex to the nearest bones. It is a basic stick rig, not a humanoid rig.</p>
+                <p class="text-[10px] text-zinc-500">This model has no skeleton. For a person, use Animate at the top. This adds a simple bone chain along the longest side, good for tails, snakes and tentacles.</p>
                 <label class="text-[10px] text-zinc-400">Bones <span id="val-arBones">4</span></label>
                 <input type="range" id="param-arBones" class="studio-slider" min="2" max="8" step="1" value="4" />
-                <button id="btnAutoRig" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Auto-rig this model</button>
+                <button id="btnAutoRig" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Add bone chain</button>
               </div>
               <div id="paintBox" class="hidden space-y-2">
                 <div class="flex flex-wrap gap-2">
@@ -784,32 +785,10 @@
               </div>
             </div>
 
-            <!-- Animation: keyframes for 3D transforms and bone rotation, playback, export -->
+            <!-- Animation lives in the dock (character.js) -->
             <div class="global-only-control">
               <label class="text-zinc-300 block mb-1">Animation</label>
-              <div class="flex flex-wrap items-center gap-2 mb-2">
-                <button id="btnPlay" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Play</button>
-                <button id="btnStopAnim" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Stop</button>
-                <button id="btnKeySel" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Key selected</button>
-                <label class="text-[11px] text-zinc-300 flex items-center gap-1"><input type="checkbox" id="chkAutokey" /> Auto-key</label>
-              </div>
-              <label class="text-[10px] text-zinc-400">Frame <span id="val-frame">0</span> of <span id="val-frames">72</span></label>
-              <input type="range" id="param-frame" class="studio-slider" min="0" max="71" step="1" value="0" />
-              <div class="flex items-center gap-3 mb-2 text-[10px] text-zinc-400">
-                <label>FPS <input type="number" id="animFps" value="24" min="1" max="60" class="w-14 bg-transparent border border-studio-border rounded px-1 text-zinc-200" /></label>
-                <label>Frames <input type="number" id="animFrames" value="72" min="2" max="600" class="w-16 bg-transparent border border-studio-border rounded px-1 text-zinc-200" /></label>
-              </div>
-              <div class="flex flex-wrap gap-2 mb-2">
-                <button id="btnPresetSpin" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Preset: spin</button>
-                <button id="btnPresetBounce" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Preset: bounce</button>
-                <button id="btnClearKeys" class="text-[11px] text-zinc-400 hover:text-white">Clear keys for selected</button>
-              </div>
-              <canvas id="dopeCanvas" class="w-full h-24 bg-[#0c0c0e] rounded border border-studio-border cursor-pointer"></canvas>
-              <div class="flex flex-wrap gap-2 mt-2">
-                <button id="btnExportPNG" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Export PNG frames (zip)</button>
-                <button id="btnExportVideo" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Record video</button>
-              </div>
-              <p id="animStatus" class="text-[10px] text-zinc-500 mt-2">Keys hold each value. Easing is ease-in-out from each key. Not built yet: onion skin, GIF, graph editor, camera and light animation, text reveal, walk cycle, motion copy.</p>
+              <button id="btnOpenDock" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Open the animation timeline</button>
             </div>
 
             <!-- Pixel Glow: paint glowing colour onto specific pixels -->
@@ -885,6 +864,9 @@
     </aside>
   </div>
 
+  <!-- Character and animation dock: built by character.js -->
+  <section id="csDock" aria-label="Character and animation" class="hidden shrink-0 bg-studio-panel border-t border-studio-border"></section>
+
   <!-- EXPORT MODAL (6K NATIVE RESOLUTION & ZERO-LOSS PIPELINE) -->
   <div id="exportModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-studio-panel border border-studio-border rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4">
@@ -958,6 +940,7 @@
   <!-- ===================================================================== -->
   <!-- APPLICATION LOGIC: WEBGL2 ENGINE, 140 SHADER PRESETS, LUTS & 6K EXPORT -->
   <!-- ===================================================================== -->
+  <script src="character.js"></script>
   <script>
     (() => {
       'use strict';
@@ -1056,8 +1039,11 @@
         texts: [], selectedTextId: null, textTool: false,
         // 3D objects: imported models and extruded text. Rendered by three.js into a transparent layer.
         objs3D: [], sel3D: null, obj3DDirty: true,
-        // Animation: keys[trackId] = [{f, v, ease}]. Track ids: "<objId>|rx" or "<objId>|b<bone>|x"
-        anim: { fps: 24, frames: 72, frame: 0, playing: false, autokey: false, keys: {} },
+        // Animation: keys[trackId] = [{f, v, ease}]. See character.js for the track names.
+        anim: { fps: 24, frames: 72, frame: 0, playing: false, autokey: true, onion: false, exporting: false, keys: {} },
+        cam3: { az: 0, tilt: 0, zoom: 1, x: 0, y: 0, roll: 0 },
+        light3: { az: 26.6, el: 33.9, int: 1.3 },
+        shadow3: { on: 'off', strength: 60, pos: -0.5, tilt: 0 },
         preAIImage: null,
         pointerPosCanvas: { x: -999, y: -999 },
 
@@ -3207,7 +3193,8 @@
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
         drawViewportOverlays();
-        scheduleHistogramUpdate();
+        if (!state.anim.exporting) CS.drawOverlay();
+        if (!state.anim.playing && !state.anim.exporting) scheduleHistogramUpdate();
       }
 
       // Convert normalized image UV (0..1) to overlayCanvas screen pixels
@@ -3596,7 +3583,7 @@
           id: 'tx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
           text: '', x: u, y: v, size: 6, color: '#ffffff', font: 'Georgia',
           bold: false, italic: false, arc: 0, styles: [], selChar: -1, _b: null,
-          preset: 'none', warp: 'none', warpAmt: 40
+          preset: 'none', warp: 'none', warpAmt: 40, reveal: 100, opacity: 100
         };
       }
 
@@ -3649,8 +3636,13 @@
         }
         // Word art: the preset draws its back layers, then its face, all from the live text
         const wa = WORD_ART[t.preset] || WORD_ART.none;
-        if (wa.back) wa.back(ctx, placed, t, px);
-        wa.face(ctx, placed, t, px);
+        // Typewriter reveal hides letters but keeps the layout, so nothing shifts as they appear
+        const shown = placed.slice(0, Math.round(placed.length * (t.reveal === undefined ? 100 : t.reveal) / 100));
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, (t.opacity === undefined ? 100 : t.opacity) / 100));
+        if (wa.back) wa.back(ctx, shown, t, px);
+        wa.face(ctx, shown, t, px);
+        ctx.restore();
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         placed.forEach(p => {
           x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
@@ -4021,13 +4013,23 @@
         const canvas = document.createElement('canvas');
         const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
         renderer.setClearColor(0x000000, 0);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = T.PCFShadowMap;
         const scene = new T.Scene();
         const key = new T.DirectionalLight(0xffffff, 1.3);
-        key.position.set(2, 3, 4);
+        key.castShadow = true;
+        key.shadow.mapSize.set(2048, 2048);
+        key.shadow.bias = -0.0005;
+        Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.1, far: 14 });
         scene.add(key);
+        // Invisible surface that only shows shadows, so objects can cast them onto the photo
+        const catcher = new T.Mesh(new T.PlaneGeometry(40, 40), new T.ShadowMaterial({ opacity: 0.6 }));
+        catcher.receiveShadow = true;
+        catcher.visible = false;
+        scene.add(catcher);
         const camera = new T.PerspectiveCamera(35, 1, 0.01, 100);
         camera.position.set(0, 0, CAM_Z);
-        r3D = { canvas, renderer, scene, camera, key };
+        r3D = { canvas, renderer, scene, camera, key, catcher };
         return r3D;
       }
 
@@ -4075,6 +4077,32 @@
         R.envSrc = src;
       }
 
+      // Puts every object, the camera, the light and the shadow surface where the state says
+      function place3D(R, aspect) {
+        const D = Math.PI / 180;
+        state.objs3D.forEach(e => {
+          e.root.rotation.set(e.rx * D, e.ry * D, e.rz * D);
+          e.root.scale.setScalar(e.base * e.s);
+          e.root.position.set(e.px * CAM_HALF_H * aspect, e.py * CAM_HALF_H, 0);
+          e.root.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.decal; });
+        });
+        const c = state.cam3, r = CAM_Z / Math.max(0.1, c.zoom), a = c.az * D, t = Math.max(-89, Math.min(89, c.tilt)) * D;
+        R.camera.position.set(c.x + Math.sin(a) * Math.cos(t) * r, c.y + Math.sin(t) * r, Math.cos(a) * Math.cos(t) * r);
+        R.camera.up.set(0, 1, 0);
+        R.camera.lookAt(c.x, c.y, 0);
+        R.camera.rotateZ(c.roll * D);
+        R.camera.updateMatrixWorld(true);
+        const l = state.light3, la = l.az * D, le = l.el * D;
+        R.key.position.set(Math.sin(la) * Math.cos(le), Math.sin(le), Math.cos(la) * Math.cos(le)).multiplyScalar(5.385);
+        R.key.intensity = l.int;
+        R.key.shadow.radius = 1 + ptOpt.soft * 2;
+        const s = state.shadow3;
+        R.catcher.visible = s.on !== 'off';
+        R.catcher.material.opacity = s.strength / 100;
+        if (s.on === 'floor') { R.catcher.position.set(0, s.pos, 0); R.catcher.rotation.set(-Math.PI / 2 + s.tilt * D, 0, 0); }
+        else { R.catcher.position.set(0, 0, s.pos); R.catcher.rotation.set(0, s.tilt * D, 0); }
+      }
+
       // Draws every 3D object into the transparent layer and uploads it as texture unit 7
       function render3D() {
         if (!window.ThreeKit || !state.imgWidth) return;
@@ -4084,15 +4112,14 @@
         R.renderer.setSize(W, H, false);
         R.camera.aspect = W / H;
         R.camera.updateProjectionMatrix();
-        const D = Math.PI / 180, aspect = W / H;
-        state.objs3D.forEach(e => {
-          e.root.rotation.set(e.rx * D, e.ry * D, e.rz * D);
-          e.root.scale.setScalar(e.base * e.s);
-          e.root.position.set(e.px * CAM_HALF_H * aspect, e.py * CAM_HALF_H, 0);
-        });
+        place3D(R, W / H);
         updateEnv3D(R);
         const restore = paintOn ? showWeights() : null;
+        R.renderer.clear();
+        R.renderer.autoClear = false;
+        CS.drawOnionSkin(R, W / H);
         R.renderer.render(R.scene, R.camera);
+        R.renderer.autoClear = true;
         if (restore) restore();
         upload3DLayer(R.canvas);
         state.obj3DDirty = false;
@@ -4109,7 +4136,7 @@
       function applyLook(e) {
         const T = window.ThreeKit.THREE;
         e.root.traverse(o => {
-          if (!o.isMesh) return;
+          if (!o.isMesh || o.userData.decal) return;
           if (!o.userData.origMat) o.userData.origMat = o.material;
           const orig = o.userData.origMat;
           if (o.material !== orig) o.material.dispose();
@@ -4208,6 +4235,7 @@
           if (ext === 'glb' || ext === 'gltf') {
             const gltf = await new Promise((res, rej) => new T.GLTFLoader().parse(buf, '', res, rej));
             root = gltf.scene;
+            root.animations = gltf.animations;
           } else if (ext === 'obj') {
             root = new T.OBJLoader().parse(new TextDecoder().decode(buf));
           } else if (ext === 'fbx') {
@@ -4240,7 +4268,6 @@
         ensureRenderer3D().scene.remove(e.root);
         state.objs3D = state.objs3D.filter(x => x !== e);
         Object.keys(state.anim.keys).forEach(tid => { if (tid.startsWith(e.id + '|')) delete state.anim.keys[tid]; });
-        refreshAnimUI();
         ptCancel();
         state.sel3D = null;
         state.obj3DDirty = true;
@@ -4252,7 +4279,7 @@
         const e = sel3D();
         if (!e) return;
         fn(e);
-        if (state.anim.autokey) keySelected();
+        CS.record();
         state.obj3DDirty = true;
         render();
         refresh3DPanel();
@@ -4272,6 +4299,7 @@
         });
         const e = sel3D();
         document.getElementById('obj3DPanel').classList.toggle('hidden', !e);
+        CS.refresh();
         if (!e) return;
         const set = (id, v) => { document.getElementById(id).value = v; document.getElementById(id.replace('param-', 'val-')).textContent = v; };
         set('param-rotX', e.rx); set('param-rotY', e.ry); set('param-rotZ', e.rz);
@@ -4347,22 +4375,36 @@
       }
       const rigBone = () => { const e = rigEntry(); return e ? (e.bones[rigBoneIdx] || e.bones[0]) : null; };
 
+      // FK angles are a rotation vector (axis times degrees). One axis at a time it matches a plain
+      // X, Y or Z turn, and it blends between keys without the flips that Euler angles suffer.
       function applyFK(b) {
-        const T = window.ThreeKit.THREE;
-        const f = b.userData.fk;
-        b.quaternion.copy(b.userData.rest).multiply(new T.Quaternion().setFromEuler(new T.Euler(f.x * DEG, f.y * DEG, f.z * DEG)));
+        const T = window.ThreeKit.THREE, f = b.userData.fk;
+        const a = Math.hypot(f.x, f.y, f.z), q = new T.Quaternion();
+        if (a > 1e-6) q.setFromAxisAngle(new T.Vector3(f.x / a, f.y / a, f.z / a), a * DEG);
+        b.quaternion.copy(b.userData.rest).multiply(q);
         b.updateMatrixWorld(true);
       }
 
       // Reads a bone's current rotation back into its FK angles
       function syncFK(b) {
         const T = window.ThreeKit.THREE;
-        const q = b.userData.rest.clone().invert().multiply(b.quaternion);
-        const r = new T.Euler().setFromQuaternion(q);
-        b.userData.fk = { x: r.x / DEG, y: r.y / DEG, z: r.z / DEG };
+        const q = b.userData.rest.clone().invert().multiply(b.quaternion).normalize();
+        if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+        const p = b.userData.fk, was = new T.Vector3(p.x, p.y, p.z);
+        const s = Math.hypot(q.x, q.y, q.z), a = 2 * Math.atan2(s, q.w) / DEG;
+        let v = new T.Vector3();
+        if (s > 1e-7) v.set(q.x, q.y, q.z).divideScalar(s);
+        else if (was.length() > 180) v.copy(was).normalize();
+        // The same turn can be written many ways; stay on the one nearest the last value
+        let best = null;
+        [a, a - 360, a + 360, a - 720, a + 720].forEach(k => {
+          const c = v.clone().multiplyScalar(k);
+          if (!best || c.distanceToSquared(was) < best.distanceToSquared(was) - 1e-6) best = c;
+        });
+        b.userData.fk = { x: best.x, y: best.y, z: best.z };
       }
 
-      function rigChanged() { state.obj3DDirty = true; render(); refreshRig(); }
+      function rigChanged() { CS.record(); state.obj3DDirty = true; render(); refreshRig(); }
 
       // CCD: walk up the chain, turning each bone so the tip swings toward the target
       function solveIK() {
@@ -4394,7 +4436,6 @@
         }
         rigEl('rigNote').textContent = 'IK solved over ' + chain.length + ' bone(s).';
         chain.forEach(syncFK);
-        if (state.anim.autokey) keySelected();
         rigChanged();
       }
 
@@ -4420,13 +4461,14 @@
             b.updateMatrixWorld(true);
           }
         });
-        if (state.anim.autokey) keySelected();
         rigChanged();
       }
 
       function resetRig() {
         const e = rigEntry();
         if (!e) return;
+        if (e.hip) e.hip = { x: 0, y: 0, z: 0 };
+        CS.applyHip(e);
         e.bones.forEach(b => { b.quaternion.copy(b.userData.rest); b.userData.fk = { x: 0, y: 0, z: 0 }; b.updateMatrixWorld(true); });
         rigChanged();
       }
@@ -4508,7 +4550,6 @@
           if (!b) return;
           b.userData.fk[a.toLowerCase()] = v;
           applyFK(b);
-          if (state.anim.autokey) keySelected();
           rigChanged();
         });
       });
@@ -4522,10 +4563,10 @@
          PATH TRACING (stage 6). three-gpu-pathtracer (MIT) renders the 3D
          layer with real reflections, refraction, soft shadows and lens
          blur, refining it sample by sample. Any edit shows the fast preview
-         and restarts the run. The photo itself is a flat image, so objects
-         cannot cast shadows on it.
+         and restarts the run. Shadows on the photo come from an invisible
+         floor or wall (see traceShadow).
       ------------------------------------------------------------------- */
-      const PT_QUALITY = { draft: { samples: 32, px: 640, tiles: 1 }, good: { samples: 128, px: 1024, tiles: 2 }, high: { samples: 512, px: 1536, tiles: 2 } };
+      const PT_QUALITY = { draft: { samples: 48, px: 640, tiles: 1 }, good: { samples: 128, px: 1024, tiles: 2 }, high: { samples: 512, px: 1536, tiles: 2 } };
       let ptOn = false, ptQuality = 'draft', ptJob = 0, ptRun = Promise.resolve(), ptPaused = false;
       const ptOpt = { bounces: 5, soft: 2, blur: 0, focus: 0, denoise: true };
 
@@ -4555,16 +4596,77 @@
         pt.fadeDuration = 0;
         pt.rasterizeScene = false;
         R.ptCam = new K.PhysicalCamera(35, 1, 0.01, 100);
-        R.ptCam.position.copy(R.camera.position);
-        R.denoiseQuad = new K.FullScreenQuad(new K.DenoiseMaterial());
+        R.denoiseQuad = new K.FullScreenQuad(makeDenoiser());
         R.pt = pt;
         return pt;
+      }
+
+      // Denoiser guided by the noise-free preview: it smooths traced light freely, but never across an
+      // edge or a texture detail that the preview can see.
+      function makeDenoiser() {
+        const T = window.ThreeKit.THREE;
+        return new T.ShaderMaterial({
+          depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false,
+          uniforms: { map: { value: null }, guide: { value: null }, px: { value: new T.Vector2() }, radius: { value: 6 } },
+          vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+          fragmentShader: `
+            uniform sampler2D map; uniform sampler2D guide; uniform vec2 px; uniform float radius; varying vec2 vUv;
+            vec3 g(vec2 p) { vec4 c = texture2D(guide, p); return sqrt(max(c.rgb, 0.0)) + vec3(1.0 - c.a) * 2.0; }
+            vec3 t(vec2 p) { vec4 c = texture2D(map, p); return min(c.rgb, vec3(4.0)); }
+            void main() {
+              vec4 here = texture2D(map, vUv);
+              vec3 g0 = g(vUv), c0 = vec3(0.0); float n = 0.0;
+              for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+                vec2 p = vUv + vec2(x, y) * px; vec3 d = g(p) - g0;
+                float w = exp(-dot(d, d) * 300.0) * texture2D(map, p).a; c0 += t(p) * w; n += w;
+              }
+              c0 = n > 0.0 ? c0 / n : here.rgb;
+              vec3 sum = vec3(0.0); float tot = 0.0;
+              int r = int(radius); float s2 = radius * radius * 0.5;
+              for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {
+                vec2 o = vec2(x, y), p = vUv + o * px; vec3 c = t(p), d = g(p) - g0, e = (c - c0) / (c0 + 0.15);
+                float w = exp(-dot(o, o) / s2 - dot(d, d) * 300.0 - dot(e, e) * 2.5) * texture2D(map, p).a;
+                sum += c * w; tot += w;
+              }
+              gl_FragColor = vec4(tot > 1e-4 ? sum / tot : here.rgb, here.a);
+              #include <colorspace_fragment>
+              gl_FragColor.rgb *= gl_FragColor.a;
+            }`
+        });
+      }
+
+      // Soft shadows for the photo. The light is sampled at many points across its panel and the
+      // results are averaged, which is what a real light of that size does.
+      function traceShadow(R, w, h) {
+        if (state.shadow3.on === 'off') return null;
+        const T = window.ThreeKit.THREE, N = ptOpt.soft > 0 ? 24 : 1;
+        const out = document.createElement('canvas');
+        out.width = w; out.height = h;
+        const x = out.getContext('2d');
+        const hide = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), undo = [];
+        state.objs3D.forEach(e => e.root.traverse(o => { if (o.isMesh) { undo.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(() => hide) : hide; } }));
+        const at = R.key.position.clone(), rad = R.key.shadow.radius;
+        const side = new T.Vector3(0, 1, 0).cross(at).normalize(), up = at.clone().cross(side).normalize();
+        R.key.shadow.radius = 2;
+        x.globalCompositeOperation = 'lighter';
+        x.globalAlpha = 1 / N;
+        for (let i = 0; i < N; i++) {
+          const r = Math.sqrt((i + 0.5) / N) * ptOpt.soft / 2, a = i * 2.39996;
+          R.key.position.copy(at).addScaledVector(side, N > 1 ? r * Math.cos(a) : 0).addScaledVector(up, N > 1 ? r * Math.sin(a) : 0);
+          R.renderer.render(R.scene, R.ptCam);
+          x.drawImage(R.canvas, 0, 0);
+        }
+        R.key.position.copy(at);
+        R.key.shadow.radius = rad;
+        undo.forEach(([o, m]) => { o.material = m; });
+        return out;
       }
 
       // Hands the scene to the path tracer. The key light becomes a panel, whose size softens shadows.
       function ptSetScene(R, pt) {
         const T = window.ThreeKit.THREE;
         let panel = null;
+        R.scene.remove(R.catcher);
         if (ptOpt.soft > 0) {
           panel = new T.RectAreaLight(0xffffff, R.key.intensity * R.key.position.lengthSq() / (ptOpt.soft * ptOpt.soft), ptOpt.soft, ptOpt.soft);
           panel.position.copy(R.key.position);
@@ -4573,7 +4675,7 @@
           R.scene.add(panel);
         }
         try { pt.setScene(R.scene, R.ptCam); }
-        finally { if (panel) { R.scene.remove(panel); R.scene.add(R.key); } }
+        finally { R.scene.add(R.catcher); if (panel) { R.scene.remove(panel); R.scene.add(R.key); } }
       }
 
       // Starts a new progressive run. ptRun settles when it finishes or is replaced.
@@ -4600,36 +4702,56 @@
         R.renderer.setSize(pw, ph, false);
         R.ptCam.aspect = pw / ph;
         R.ptCam.updateProjectionMatrix();
+        R.ptCam.position.copy(R.camera.position);
+        R.ptCam.quaternion.copy(R.camera.quaternion);
+        R.ptCam.updateMatrixWorld(true);
         R.ptCam.bokehSize = ptOpt.blur * 3;       // millimetres; the object is about 1 metre wide
-        R.ptCam.focusDistance = CAM_Z - ptOpt.focus;
+        R.ptCam.focusDistance = Math.max(0.05, CAM_Z / Math.max(0.1, state.cam3.zoom) - ptOpt.focus);
         pt.bounces = ptOpt.bounces;
         pt.transmissiveBounces = 10;
         pt.filterGlossyFactor = 0.5; // calms bright speckles from rough reflections
         pt.tiles.set(q.tiles, q.tiles);
+        const shadow = traceShadow(R, pw, ph);
         ptSetScene(R, pt);
+        const mix = document.createElement('canvas');
+        mix.width = pw; mix.height = ph;
+        const mixCtx = mix.getContext('2d');
+        const show = () => {
+          mixCtx.clearRect(0, 0, pw, ph);
+          if (shadow) mixCtx.drawImage(shadow, 0, 0);
+          mixCtx.drawImage(R.canvas, 0, 0);
+          upload3DLayer(mix);
+          render();
+        };
         let shown = 0;
         while (pt.samples < q.samples) {
           pt.renderSample();
           const s = Math.floor(pt.samples);
           if (s >= 1 && (s >= shown + 8 || shown === 0)) {
             shown = s;
-            upload3DLayer(R.canvas);
-            render();
+            if (!state.anim.exporting) show();
             ptSetStatus('Path tracing: ' + s + ' of ' + q.samples + ' samples…');
           }
           await new Promise(r => setTimeout(r, s ? 0 : 30));
           if (id !== ptJob) return;
         }
         if (ptOpt.denoise) {
-          const d = R.denoiseQuad;
-          d.material.map = pt.target.texture;
-          d.material.sigma = 3;
-          d.material.kSigma = 1.5;
-          d.material.threshold = 0.2;
+          const T = window.ThreeKit.THREE, d = R.denoiseQuad;
+          if (!R.guide) R.guide = new T.WebGLRenderTarget(pw, ph, { type: T.HalfFloatType });
+          R.guide.setSize(pw, ph);
+          const cv = R.catcher.visible;
+          R.catcher.visible = false;
+          R.renderer.setRenderTarget(R.guide);
+          R.renderer.render(R.scene, R.ptCam);
+          R.renderer.setRenderTarget(null);
+          R.catcher.visible = cv;
+          d.material.uniforms.map.value = pt.target.texture;
+          d.material.uniforms.guide.value = R.guide.texture;
+          d.material.uniforms.px.value.set(1 / pw, 1 / ph);
+          d.material.uniforms.radius.value = q.samples > 300 ? 3 : q.samples > 100 ? 5 : 7;
           d.render(R.renderer);
         }
-        upload3DLayer(R.canvas);
-        render();
+        show();
         ptSetStatus('Done: ' + q.samples + ' samples' + (ptOpt.denoise ? ', denoised.' : '.'));
       }
 
@@ -4754,7 +4876,7 @@
 
       function skinnedMeshes(e) {
         const out = [];
-        e.root.traverse(o => { if (o.isSkinnedMesh) out.push(o); });
+        e.root.traverse(o => { if (o.isSkinnedMesh && !o.userData.decal) out.push(o); });
         return out;
       }
 
@@ -4846,187 +4968,14 @@
       rigEl('param-paintStr').addEventListener('input', (ev) => { rigEl('val-paintStr').textContent = ev.target.value; });
 
       /* -------------------------------------------------------------------
-         ANIMATION (stage 5): keyframes for 3D object transforms and bone
-         rotation. Values are eased between keys. Playback drives the same
-         render path as the sliders. Export: PNG frames in a zip, or a
-         browser video recording (WebM, or MP4 where supported).
+         CHARACTER AND ANIMATION: rigging, posing, faces, motions, timeline and
+         clip export live in character.js. This hands it what it needs.
       ------------------------------------------------------------------- */
-      const ANIM_PROPS = ['rx', 'ry', 'rz', 's', 'px', 'py'];
-      let animRaf = 0, animLast = 0, animAcc = 0;
-
       function initBones(e) {
         e.bones = [];
         e.root.traverse(o => { if (o.isBone) e.bones.push(o); });
         e.bones.forEach(b => { b.userData.rest = b.quaternion.clone(); b.userData.fk = { x: 0, y: 0, z: 0 }; });
         e.poses = loadPoseStore()[e.name] || {};
-      }
-
-      function evalTrack(keys, f) {
-        if (f <= keys[0].f) return keys[0].v;
-        const last = keys[keys.length - 1];
-        if (f >= last.f) return last.v;
-        for (let i = 0; i < keys.length - 1; i++) {
-          const a = keys[i], b = keys[i + 1];
-          if (f >= a.f && f <= b.f) {
-            let t = (f - a.f) / (b.f - a.f);
-            if (a.ease) t = t * t * (3 - 2 * t);
-            return a.v + (b.v - a.v) * t;
-          }
-        }
-        return last.v;
-      }
-
-      // Writes every animated value for frame f into the scene
-      function applyFrame(f) {
-        state.anim.frame = f;
-        Object.keys(state.anim.keys).forEach(tid => {
-          const keys = state.anim.keys[tid];
-          if (!keys.length) return;
-          const v = evalTrack(keys, f);
-          const parts = tid.split('|');
-          const e = state.objs3D.find(x => x.id === parts[0]);
-          if (!e) return;
-          if (/^b\d+$/.test(parts[1])) {
-            if (!e.bones) initBones(e);
-            const b = e.bones[+parts[1].slice(1)];
-            if (!b) return;
-            b.userData.fk[parts[2]] = v;
-            applyFK(b);
-          } else {
-            e[parts[1]] = v;
-          }
-        });
-        state.obj3DDirty = true;
-      }
-
-      function setKeyAt(tid, v) {
-        const arr = state.anim.keys[tid] || (state.anim.keys[tid] = []);
-        const f = state.anim.frame;
-        const existing = arr.find(k => k.f === f);
-        if (existing) existing.v = v;
-        else { arr.push({ f, v, ease: true }); arr.sort((a, b) => a.f - b.f); }
-      }
-
-      // Keys every transform of the selected object, and the FK angles of its posed bones
-      function keySelected() {
-        const e = sel3D();
-        if (!e) return;
-        ANIM_PROPS.forEach(p => setKeyAt(e.id + '|' + p, e[p]));
-        if (e.kind === 'model' && e.bones) {
-          // The selected bone, every bone that is posed, and any bone already animated
-          const sel = rigBone();
-          const first = state.anim.keys[e.id + '|rx'][0].f; // the object's earliest key
-          e.bones.forEach((b, i) => {
-            const id = e.id + '|b' + i + '|', f = b.userData.fk;
-            if (b === sel || Math.abs(f.x) + Math.abs(f.y) + Math.abs(f.z) > 0.01 || state.anim.keys[id + 'x']) {
-              ['x', 'y', 'z'].forEach(a => {
-                // A bone first posed now was at rest at the object's earlier keys, so say so
-                if (!state.anim.keys[id + a] && first < state.anim.frame) state.anim.keys[id + a] = [{ f: first, v: 0, ease: true }];
-                setKeyAt(id + a, f[a]);
-              });
-            }
-          });
-        }
-        refreshAnimUI();
-      }
-
-      function trackLabel(tid) {
-        const parts = tid.split('|');
-        const e = state.objs3D.find(x => x.id === parts[0]);
-        const name = e ? e.name : '?';
-        return name.slice(0, 10) + ' ' + (/^b\d+$/.test(parts[1]) ? (e && e.bones && e.bones[+parts[1].slice(1)] ? e.bones[+parts[1].slice(1)].name : 'bone') + '.' + parts[2] : parts[1]);
-      }
-
-      function drawDopeSheet() {
-        const cv = rigEl('dopeCanvas');
-        if (!cv) return;
-        const ids = Object.keys(state.anim.keys).filter(k => state.anim.keys[k].length);
-        const rowH = 16, labelW = 110;
-        const w = cv.clientWidth || 300;
-        const h = Math.max(40, ids.length * rowH + 12);
-        cv.width = w;
-        cv.height = h;
-        cv.style.height = h + 'px';
-        const ctx = cv.getContext('2d');
-        ctx.clearRect(0, 0, w, h);
-        const xOf = (f) => labelW + (f / Math.max(1, state.anim.frames - 1)) * (w - labelW - 6);
-        ctx.font = '10px sans-serif';
-        ids.forEach((tid, i) => {
-          const y = 8 + i * rowH + rowH / 2;
-          ctx.fillStyle = '#a1a1aa';
-          ctx.fillText(trackLabel(tid).slice(0, 18), 4, y + 3);
-          ctx.strokeStyle = '#27272a';
-          ctx.beginPath(); ctx.moveTo(labelW, y); ctx.lineTo(w - 6, y); ctx.stroke();
-          ctx.fillStyle = '#60a5fa';
-          state.anim.keys[tid].forEach(k => {
-            const x = xOf(k.f);
-            ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
-          });
-        });
-        ctx.strokeStyle = '#f87171';
-        ctx.beginPath(); ctx.moveTo(xOf(state.anim.frame), 0); ctx.lineTo(xOf(state.anim.frame), h); ctx.stroke();
-      }
-
-      function refreshAnimUI() {
-        rigEl('val-frame').textContent = state.anim.frame;
-        rigEl('val-frames').textContent = state.anim.frames;
-        rigEl('param-frame').max = state.anim.frames - 1;
-        rigEl('param-frame').value = state.anim.frame;
-        rigEl('btnPlay').textContent = state.anim.playing ? 'Pause' : 'Play';
-        drawDopeSheet();
-      }
-
-      function showFrame(f) {
-        applyFrame(f);
-        render();
-        refreshAnimUI();
-      }
-
-      function animTick(ts) {
-        if (!state.anim.playing) return;
-        if (!animLast) animLast = ts;
-        animAcc += ts - animLast;
-        animLast = ts;
-        const step = 1000 / state.anim.fps;
-        if (animAcc >= step) {
-          animAcc -= step;
-          showFrame((state.anim.frame + 1) % state.anim.frames);
-        }
-        animRaf = requestAnimationFrame(animTick);
-      }
-
-      function setPlaying(on) {
-        state.anim.playing = on;
-        if (on) { animLast = 0; animAcc = 0; animRaf = requestAnimationFrame(animTick); }
-        else { cancelAnimationFrame(animRaf); refresh3DPanel(); }
-        refreshAnimUI();
-      }
-
-      function presetSpin() {
-        const e = sel3D();
-        if (!e) { rigEl('animStatus').textContent = 'Select a 3D object first.'; return; }
-        const n = state.anim.frames;
-        state.anim.keys[e.id + '|ry'] = [{ f: 0, v: e.ry, ease: false }, { f: n - 1, v: e.ry + 360, ease: false }];
-        showFrame(state.anim.frame);
-      }
-
-      function presetBounce() {
-        const e = sel3D();
-        if (!e) { rigEl('animStatus').textContent = 'Select a 3D object first.'; return; }
-        const n = state.anim.frames, y0 = e.py, drop = y0 - 0.3;
-        state.anim.keys[e.id + '|py'] = [
-          { f: 0, v: y0, ease: true }, { f: Math.round(n / 4), v: drop, ease: true },
-          { f: Math.round(n / 2), v: y0, ease: true }, { f: Math.round(3 * n / 4), v: drop, ease: true },
-          { f: n - 1, v: y0, ease: true }
-        ];
-        showFrame(state.anim.frame);
-      }
-
-      function clearKeysForSelected() {
-        const e = sel3D();
-        if (!e) return;
-        Object.keys(state.anim.keys).forEach(tid => { if (tid.startsWith(e.id + '|')) delete state.anim.keys[tid]; });
-        refreshAnimUI();
       }
 
       function downloadBlob(blob, name) {
@@ -5079,75 +5028,17 @@
         return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
       }
 
-      async function exportPNGFrames() {
-        if (!state.image) { rigEl('animStatus').textContent = 'Open a photo first.'; return; }
-        setPlaying(false);
-        const files = [], n = state.anim.frames;
-        for (let f = 0; f < n; f++) {
-          applyFrame(f);
-          render();
-          if (ptOn && state.objs3D.length) await ptRun;
-          const blob = await new Promise(res => glCanvas.toBlob(res, 'image/png'));
-          files.push({ name: 'frame_' + String(f).padStart(4, '0') + '.png', data: new Uint8Array(await blob.arrayBuffer()) });
-          rigEl('animStatus').textContent = 'Rendering frame ' + (f + 1) + ' of ' + n + '…';
-        }
-        showFrame(0);
-        refresh3DPanel();
-        downloadBlob(buildZip(files), 'mosaic-frames.zip');
-        rigEl('animStatus').textContent = 'Exported ' + n + ' PNG frames as a zip.';
-      }
-
-      function recordVideo() {
-        if (!window.MediaRecorder || !glCanvas.captureStream) { rigEl('animStatus').textContent = 'This browser cannot record video.'; return; }
-        if (!state.image) { rigEl('animStatus').textContent = 'Open a photo first.'; return; }
-        setPlaying(false);
-        const mime = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
-        const rec = new MediaRecorder(glCanvas.captureStream(state.anim.fps), mime ? { mimeType: mime } : undefined);
-        const chunks = [];
-        rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-        rec.onstop = () => {
-          ptPaused = false;
-          const type = (rec.mimeType || mime || 'video/webm');
-          downloadBlob(new Blob(chunks, { type }), 'mosaic-animation.' + (type.startsWith('video/mp4') ? 'mp4' : 'webm'));
-          showFrame(0);
-          refresh3DPanel();
-          rigEl('animStatus').textContent = 'Recording saved.';
-        };
-        rec.start();
-        const n = state.anim.frames, stepMs = 1000 / state.anim.fps;
-        let f = 0;
-        rigEl('animStatus').textContent = 'Recording ' + n + ' frames…';
-        ptPaused = true; // video records in real time, so it uses the fast preview
-        const timer = setInterval(() => {
-          showFrame(f);
-          f++;
-          if (f >= n) { clearInterval(timer); setTimeout(() => rec.stop(), stepMs); }
-        }, stepMs);
-      }
-
-      rigEl('btnPlay').addEventListener('click', () => setPlaying(!state.anim.playing));
-      rigEl('btnStopAnim').addEventListener('click', () => { setPlaying(false); showFrame(0); refresh3DPanel(); });
-      rigEl('btnKeySel').addEventListener('click', keySelected);
-      rigEl('chkAutokey').addEventListener('change', (ev) => { state.anim.autokey = ev.target.checked; });
-      rigEl('param-frame').addEventListener('input', (ev) => showFrame(parseInt(ev.target.value, 10)));
-      rigEl('animFps').addEventListener('input', (ev) => { state.anim.fps = Math.max(1, Math.min(60, parseInt(ev.target.value, 10) || 24)); });
-      rigEl('animFrames').addEventListener('input', (ev) => {
-        state.anim.frames = Math.max(2, Math.min(600, parseInt(ev.target.value, 10) || 72));
-        if (state.anim.frame >= state.anim.frames) state.anim.frame = state.anim.frames - 1;
-        refreshAnimUI();
+      const CS = window.StudioCharacter({
+        state, render, refresh3DPanel, sel3D, initBones, applyFK, syncFK, applyLook, rigChanged, skinnedMeshes,
+        ensureRenderer3D, place3D, threeReady, uvToScreen, viewportContainer, glCanvas, updateCanvasLayout,
+        drawTexts, updateTextPanel, selectedText, downloadBlob, buildZip, import3DFile,
+        showToast: (m) => showToast(m),
+        getBone: rigBone,
+        setBone: (b) => { const e = rigEntry(); if (e) { rigBoneIdx = Math.max(0, e.bones.indexOf(b)); refreshRig(); } },
+        resetRig,
+        tracing: { get on() { return ptOn; }, get run() { return ptRun; } }
       });
-      rigEl('btnPresetSpin').addEventListener('click', presetSpin);
-      rigEl('btnPresetBounce').addEventListener('click', presetBounce);
-      rigEl('btnClearKeys').addEventListener('click', clearKeysForSelected);
-      rigEl('btnExportPNG').addEventListener('click', exportPNGFrames);
-      rigEl('btnExportVideo').addEventListener('click', recordVideo);
-      rigEl('dopeCanvas').addEventListener('click', (ev) => {
-        const cv = rigEl('dopeCanvas');
-        const r = cv.getBoundingClientRect();
-        const labelW = 110, x = ev.clientX - r.left;
-        const f = Math.round(((x - labelW) / Math.max(1, r.width - labelW - 6)) * (state.anim.frames - 1));
-        showFrame(Math.max(0, Math.min(state.anim.frames - 1, f)));
-      });
+      rigEl('btnOpenDock').addEventListener('click', () => CS.open(true));
 
       /* -------------------------------------------------------------------
          AI DENOISE: DnCNN (grayscale, MIT) run with ONNX Runtime Web on the
