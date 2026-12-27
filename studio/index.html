@@ -668,6 +668,43 @@
               </div>
             </div>
 
+            <!-- Rig: bones, forward kinematics, inverse kinematics, saved poses -->
+            <div class="global-only-control">
+              <div class="flex justify-between mb-1">
+                <label class="text-zinc-300">Rig</label>
+              </div>
+              <p id="rigStatus" class="text-[10px] text-zinc-500 mb-2">Select an imported model that has a skeleton.</p>
+              <div id="rigBody" class="hidden space-y-2">
+                <label class="text-[10px] text-zinc-400">Bones (click one to pose it)</label>
+                <div id="rigBones" class="max-h-32 overflow-y-auto space-y-0.5"></div>
+                <label class="text-[10px] text-zinc-400">Forward kinematics: rotate the selected bone</label>
+                <label class="text-[10px] text-zinc-400">X <span id="val-fkX">0</span>°</label>
+                <input type="range" id="param-fkX" class="studio-slider" min="-180" max="180" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Y <span id="val-fkY">0</span>°</label>
+                <input type="range" id="param-fkY" class="studio-slider" min="-180" max="180" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Z <span id="val-fkZ">0</span>°</label>
+                <input type="range" id="param-fkZ" class="studio-slider" min="-180" max="180" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Inverse kinematics: chain length <span id="val-ikLen">2</span></label>
+                <input type="range" id="param-ikLen" class="studio-slider" min="1" max="4" step="1" value="2" />
+                <label class="text-[10px] text-zinc-400">Target offset from the selected bone's tip</label>
+                <input type="range" id="param-tgX" class="studio-slider" min="-1" max="1" step="0.01" value="0" />
+                <input type="range" id="param-tgY" class="studio-slider" min="-1" max="1" step="0.01" value="0" />
+                <input type="range" id="param-tgZ" class="studio-slider" min="-1" max="1" step="0.01" value="0" />
+                <div class="flex flex-wrap gap-2">
+                  <button id="btnSolveIK" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Solve IK to target</button>
+                  <button id="btnResetRig" class="text-[11px] text-zinc-400 hover:text-white">Reset rig</button>
+                  <button id="btnCheckRig" class="text-[11px] text-zinc-400 hover:text-white">Check humanoid bones</button>
+                </div>
+                <label class="text-[10px] text-zinc-400">Poses</label>
+                <div class="flex items-center gap-1">
+                  <input type="text" id="poseName" placeholder="Pose name" class="flex-1 text-[11px] bg-transparent border border-studio-border rounded px-2 py-1 text-zinc-200" />
+                  <button id="btnSavePose" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Save pose</button>
+                </div>
+                <div id="poseList" class="space-y-0.5"></div>
+                <p id="rigNote" class="text-[10px] text-zinc-500"></p>
+              </div>
+            </div>
+
             <!-- Pixel Glow: paint glowing colour onto specific pixels -->
             <div class="global-only-control">
               <div class="flex justify-between mb-1">
@@ -4024,6 +4061,7 @@
       }
 
       function refresh3DPanel() {
+        refreshRig();
         const list = document.getElementById('obj3DList');
         list.textContent = '';
         state.objs3D.forEach(e => {
@@ -4075,6 +4113,190 @@
       });
       document.getElementById('btnExtrudeText').addEventListener('click', extrudeSelectedText);
       document.getElementById('btnDelete3D').addEventListener('click', remove3D);
+
+      /* -------------------------------------------------------------------
+         RIG (stage 4): poses a model's existing skeleton. Forward kinematics
+         rotates one bone; inverse kinematics (CCD) bends a short chain so its
+         tip reaches a target; poses are saved per model name in localStorage.
+         Auto-rig for unrigged meshes and weight painting are NOT built yet.
+      ------------------------------------------------------------------- */
+      const rigEl = (id) => document.getElementById(id);
+      const DEG = Math.PI / 180;
+      const POSE_KEY = 'mosaicStudio.poses';
+      let rigBoneIdx = 0;
+
+      function loadPoseStore() { try { return JSON.parse(localStorage.getItem(POSE_KEY) || '{}'); } catch (err) { return {}; } }
+      function savePoseStore(store) { try { localStorage.setItem(POSE_KEY, JSON.stringify(store)); } catch (err) { /* storage full or blocked */ } }
+
+      // The selected model's bones, set up on first use. Each bone keeps its rest pose and FK angles.
+      function rigEntry() {
+        const e = sel3D();
+        if (!e || e.kind !== 'model') return null;
+        if (!e.bones) {
+          e.bones = [];
+          e.root.traverse(o => { if (o.isBone) e.bones.push(o); });
+          e.bones.forEach(b => { b.userData.rest = b.quaternion.clone(); b.userData.fk = { x: 0, y: 0, z: 0 }; });
+          e.poses = loadPoseStore()[e.name] || {};
+        }
+        return e.bones.length ? e : null;
+      }
+      const rigBone = () => { const e = rigEntry(); return e ? (e.bones[rigBoneIdx] || e.bones[0]) : null; };
+
+      function applyFK(b) {
+        const T = window.ThreeKit.THREE;
+        const f = b.userData.fk;
+        b.quaternion.copy(b.userData.rest).multiply(new T.Quaternion().setFromEuler(new T.Euler(f.x * DEG, f.y * DEG, f.z * DEG)));
+        b.updateMatrixWorld(true);
+      }
+
+      function rigChanged() { state.obj3DDirty = true; render(); refreshRig(); }
+
+      // CCD: walk up the chain, turning each bone so the tip swings toward the target
+      function solveIK() {
+        const T = window.ThreeKit.THREE;
+        const e = rigEntry(), bone = rigBone();
+        if (!e || !bone) return;
+        const len = parseInt(rigEl('param-ikLen').value, 10);
+        const chain = [];
+        let p = bone.parent;
+        while (p && p.isBone && chain.length < len) { chain.push(p); p = p.parent; }
+        if (!chain.length) { rigEl('rigNote').textContent = 'Pick a bone that has a parent bone to solve IK.'; return; }
+        e.root.updateMatrixWorld(true);
+        const tip = new T.Vector3().setFromMatrixPosition(bone.matrixWorld);
+        const target = tip.clone().add(new T.Vector3(
+          parseFloat(rigEl('param-tgX').value), parseFloat(rigEl('param-tgY').value), parseFloat(rigEl('param-tgZ').value)));
+        for (let it = 0; it < 16; it++) {
+          for (const j of chain) {
+            j.updateMatrixWorld(true);
+            const pos = new T.Vector3().setFromMatrixPosition(j.matrixWorld);
+            const toTip = new T.Vector3().setFromMatrixPosition(bone.matrixWorld).sub(pos).normalize();
+            const toTgt = target.clone().sub(pos).normalize();
+            if (toTip.lengthSq() < 1e-8 || toTgt.lengthSq() < 1e-8) continue;
+            const dq = new T.Quaternion().setFromUnitVectors(toTip, toTgt);
+            const parentW = new T.Quaternion(); j.parent.getWorldQuaternion(parentW);
+            const boneW = new T.Quaternion(); j.getWorldQuaternion(boneW);
+            j.quaternion.copy(parentW.clone().invert().multiply(dq.multiply(boneW)));
+            j.updateMatrixWorld(true);
+          }
+        }
+        rigEl('rigNote').textContent = 'IK solved over ' + chain.length + ' bone(s). Moving an FK slider on one of them takes over again.';
+        rigChanged();
+      }
+
+      function savePose() {
+        const e = rigEntry();
+        if (!e) return;
+        const name = rigEl('poseName').value.trim() || ('Pose ' + (Object.keys(e.poses).length + 1));
+        e.poses[name] = e.bones.map(b => b.quaternion.toArray());
+        const store = loadPoseStore();
+        store[e.name] = Object.assign({}, store[e.name], { [name]: e.poses[name] });
+        savePoseStore(store);
+        rigEl('poseName').value = '';
+        refreshRig();
+      }
+
+      function applyPose(name) {
+        const e = rigEntry();
+        if (!e || !e.poses[name]) return;
+        e.bones.forEach((b, i) => {
+          if (e.poses[name][i]) {
+            b.quaternion.fromArray(e.poses[name][i]);
+            b.userData.fk = { x: 0, y: 0, z: 0 };
+            b.updateMatrixWorld(true);
+          }
+        });
+        rigChanged();
+      }
+
+      function resetRig() {
+        const e = rigEntry();
+        if (!e) return;
+        e.bones.forEach(b => { b.quaternion.copy(b.userData.rest); b.userData.fk = { x: 0, y: 0, z: 0 }; b.updateMatrixWorld(true); });
+        rigChanged();
+      }
+
+      // Reports which humanoid roles the bone names suggest. It does not rig anything.
+      function checkHumanoid() {
+        const e = rigEntry();
+        if (!e) return;
+        const roles = {
+          'Hips': /hips|pelvis/i, 'Spine': /spine|chest|torso/i, 'Head': /head/i,
+          'Upper arm': /upper.?arm|shoulder/i, 'Forearm': /fore.?arm|lower.?arm/i, 'Hand': /hand/i,
+          'Thigh': /thigh|upper.?leg/i, 'Shin': /shin|calf|lower.?leg/i, 'Foot': /foot/i
+        };
+        const found = [], missing = [];
+        Object.keys(roles).forEach(r => (e.bones.some(b => roles[r].test(b.name)) ? found : missing).push(r));
+        rigEl('rigNote').textContent = 'Recognised: ' + (found.join(', ') || 'none') + '. Not found: ' + (missing.join(', ') || 'none') + '.';
+      }
+
+      function refreshRig() {
+        const sel = sel3D();
+        const body = rigEl('rigBody');
+        const e = rigEntry();
+        if (!e) {
+          body.classList.add('hidden');
+          rigEl('rigStatus').textContent = sel && sel.kind === 'model'
+            ? 'This model has no skeleton, so it cannot be posed. Use a rigged GLB, GLTF or FBX file.'
+            : 'Select an imported model that has a skeleton.';
+          return;
+        }
+        body.classList.remove('hidden');
+        rigEl('rigStatus').textContent = e.bones.length + ' bones in ' + e.name + '.';
+        const list = rigEl('rigBones');
+        list.textContent = '';
+        e.bones.forEach((b, i) => {
+          const btn = document.createElement('button');
+          btn.className = 'w-full text-left text-[11px] px-2 py-0.5 rounded truncate ' +
+            (i === rigBoneIdx ? 'bg-blue-500/20 text-white' : 'text-zinc-300 hover:bg-white/5');
+          btn.textContent = b.name || ('Bone ' + (i + 1));
+          btn.addEventListener('click', () => { rigBoneIdx = i; refreshRig(); });
+          list.appendChild(btn);
+        });
+        const b = rigBone();
+        ['X', 'Y', 'Z'].forEach(a => {
+          const v = b.userData.fk[a.toLowerCase()];
+          rigEl('param-fk' + a).value = v;
+          rigEl('val-fk' + a).textContent = v;
+        });
+        const plist = rigEl('poseList');
+        plist.textContent = '';
+        Object.keys(e.poses).forEach(name => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-1';
+          const ap = document.createElement('button');
+          ap.className = 'flex-1 text-left text-[11px] px-2 py-0.5 rounded hover:bg-white/5 text-zinc-300 truncate';
+          ap.textContent = name;
+          ap.addEventListener('click', () => applyPose(name));
+          const del = document.createElement('button');
+          del.className = 'text-[11px] text-zinc-500 hover:text-white';
+          del.textContent = 'Delete';
+          del.addEventListener('click', () => {
+            delete e.poses[name];
+            const st = loadPoseStore();
+            if (st[e.name]) delete st[e.name][name];
+            savePoseStore(st);
+            refreshRig();
+          });
+          row.append(ap, del);
+          plist.appendChild(row);
+        });
+      }
+
+      ['X', 'Y', 'Z'].forEach(a => {
+        rigEl('param-fk' + a).addEventListener('input', (ev) => {
+          const v = parseFloat(ev.target.value);
+          const b = rigBone();
+          if (!b) return;
+          b.userData.fk[a.toLowerCase()] = v;
+          applyFK(b);
+          rigChanged();
+        });
+      });
+      rigEl('param-ikLen').addEventListener('input', (ev) => { rigEl('val-ikLen').textContent = ev.target.value; });
+      rigEl('btnSolveIK').addEventListener('click', solveIK);
+      rigEl('btnResetRig').addEventListener('click', resetRig);
+      rigEl('btnCheckRig').addEventListener('click', checkHumanoid);
+      rigEl('btnSavePose').addEventListener('click', savePose);
 
       /* -------------------------------------------------------------------
          AI DENOISE: DnCNN (grayscale, MIT) run with ONNX Runtime Web on the
