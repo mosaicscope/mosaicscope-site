@@ -99,7 +99,7 @@ const redraw = () => { rebuild(); render(); };
 function status() {
   const on = feed.sources.filter((s) => switchedOn(s.id)), up = on.filter((s) => s.ok).length;
   $("live-dot").classList.toggle("is-down", failed);
-  for (const b of $("views").children) b.lastChild.textContent = countOf(b.dataset.view) || "";
+  for (const b of $("views").children) { const id = b.dataset.view; b.lastChild.textContent = countOf(id) || ""; b.hidden = !["top", "following", "new", "alert", "world", "ai", "saved", view].includes(id) && !(prefs.topics[id] > 0); }
   $("offer").hidden = !ai.supported || prefs.noAi || !!prefs.ai.length;
   $("live").textContent = failed ? (feed.updated ? `Offline, stories from ${ago(feed.updated)}` : "Can't reach the news")
     : feed.updated ? `${up} of ${on.length} websites live, updated ${ago(feed.updated)}` : "Loading";
@@ -111,7 +111,10 @@ function status() {
 // One whole sentence saying what happened. Cut-off teasers are dropped: the headline already says it better than half a sentence.
 function gist(s) {
   const t = (s.text || "").replace(/\s+/g, " ").trim(), first = t.match(/^.{25,}?(?<!\b(?:[A-Z]|Mr|Mrs|Ms|Dr|St|vs|No|Gen|Sen))[.!?]["”’]?(?=\s+["“A-Z0-9]|$)/)?.[0] || "";
-  return first.length <= 220 && !/(…|\.\.\.)["”’]?$/.test(first) && first.replace(/\W/g, "").toLowerCase() !== s.title.replace(/\W/g, "").toLowerCase() ? first : "";
+  if (/(…|\.\.\.)["”’]?$/.test(first) || first.replace(/\W/g, "").toLowerCase() === s.title.replace(/\W/g, "").toLowerCase()) return "";
+  if (first.length <= 90) return first;
+  const part = first.match(/^.{35,89}?(?=, (?:but|and|while|which|who|as|after|where)\b|;| but | while | after )/)?.[0];      // a long one is cut at a natural break
+  return part ? `${part}.` : "";
 }
 
 // The websites you chose yourself, newest first. "New" means since the last time you looked.
@@ -148,7 +151,6 @@ const picture = (src, lazy) => el("img", { src, alt: "", loading: lazy ? "lazy" 
 function card(s, i) {
   const li = el("li", { className: "row" }, el("div", {},
     el("p", { className: "meta" }, el("b", { textContent: nameOf(s.source) }), el("span", { textContent: when(s) }),
-      s.outlets.length > 1 ? el("span", { className: "badge", textContent: `${s.outlets.length} websites` }) : null,
       s.urgent ? el("span", { className: "badge", textContent: "Emergency" }) : null, fresh.has(s.id) ? el("span", { className: "badge", textContent: "New" }) : null),
     el("h3", {}, el("button", { type: "button", textContent: s.title, onclick: () => select(s) })),
     gist(s) ? el("p", { className: "row__text", textContent: gist(s) }) : null));
@@ -408,8 +410,8 @@ function drawReader(keepPlace = false) {
     image && prefs.pics ? picture(image) : null,
     el("p", { className: "meta" }, el("b", { textContent: nameOf(s.source) }), el("span", { textContent: when(s) }), topics ? el("span", { textContent: topics }) : null),
     el("h2", { className: "line", textContent: s.title }),
-    el("div", { className: "acts" }, key("Listen", () => play([s], 0, { full: true })), s.whole || page?.note ? null : key("Just the facts", () => showFacts(s, false)), s.id.startsWith("text ") ? null : key("Ask about it", () => helper.guide(s)), page || job?.busy || s.whole ? null : key("Scan full page", () => { scan(s); drawReader(); }),
-      key(isSaved(s) ? "Saved" : "Save", () => toggleSave(s), isSaved(s)), key("More like this", () => like(s)), key("Not interested", () => dislike(s))),
+    el("div", { className: "acts" }, key("Listen", () => play([s], 0, { full: true })), s.whole || page?.note ? null : key("Just the facts", () => showFacts(s, false)), 
+      key(isSaved(s) ? "Saved" : "Save", () => toggleSave(s), isSaved(s)), Object.assign(key("•••", (e) => e.target.parentElement.classList.toggle("is-open")), { className: "key more-acts", ariaLabel: "More actions" }), key("More like this", () => like(s)), key("Not interested", () => dislike(s)), s.id.startsWith("text ") ? null : key("Ask about it", () => helper.guide(s)), page || job?.busy || s.whole ? null : key("Scan full page", () => { scan(s); drawReader(); })),
     bar, job?.info ? el("section", { className: "facts" }, el("h3", { textContent: "The information" }), ...job.info.split(/\n+/).map((t) => el("p", {}, ...spans(t))), el("p", { className: "who", textContent: "Written by Google Gemini from a live search. It can be wrong, so check the sources." }), el("ul", { className: "others" }, ...job.infoFrom.map((x) => el("li", {}, link(x.url, x.title))))) : null,
     job?.digest?.facts.length ? factsBox(job.digest) : null,
     copy.length ? el("div", { className: "copy" }, ...copy) : null,

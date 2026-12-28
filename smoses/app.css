@@ -285,3 +285,19 @@ input[type="time"] { min-height: 42px; padding: 6px 10px; border-radius: var(--r
 .row__text, .row.is-lead .row__text { display: block; -webkit-line-clamp: none; overflow: visible; }
 .tools:not(.is-open) :is(#scan, #cam, #find-out, #find-book) { display: none; }
 .row.is-lead h3 { font-size: 1.35rem; line-height: 1.22; }
+
+/* compact: smaller type and only what you need on screen */
+html { font-size: 14px; }
+.mast__nav { display: none; }
+.mast__one { display: block; }
+.mast__in { padding: 8px 16px; }
+.mast h1 { font-size: 1.5rem; }
+.key { min-height: 34px; padding: 6px 12px; }
+.views button { padding: 8px 10px 6px; }
+.views i { display: none; }
+.floor { padding-top: 12px; }
+.offer { display: none; }
+.row { padding: 9px 4px; gap: 2px; }
+.row h3, .row.is-lead h3 { font-size: 1.05rem; line-height: 1.25; margin: 2px 0; }
+.row__text, .row.is-lead .row__text { font-size: .9rem; }
+.acts:not(.is-open) .more-acts ~ .key { display: none; }
