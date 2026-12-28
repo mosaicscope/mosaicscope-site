@@ -1,4 +1,5 @@
 // Smoses: loads the news, keeps it fresh, scans pages without their ads, reads it out and does what you say.
+import { check, terms, suggestions } from "./watch.js";
 import { TOPICS, words, ago, briefing, buildStories, canonical, cluster, emptyPrefs, freshStories, frontPage, current as stillOn, learn, topicsOf } from "./engine.js";
 import { AI_VOICES, AiVoices, PACK_UNIT, STUDIO_UNIT, castFor, isAi, unitOf } from "./ai-voice.js";
 import { Account } from "./account.js";
@@ -81,6 +82,7 @@ async function refresh(byHand = false) {
     if (byHand) await tell(arrived.length ? `${arrived.length} new ${arrived.length === 1 ? "story" : "stories"}.` : "You're up to date.", voice);
     log(`Checked ${sources.filter((s) => switchedOn(s.id) && s.ok).length} websites. ${arrived.length ? `${arrived.length} new ${arrived.length === 1 ? "story" : "stories"}` : "Nothing new"}.`);
     if (arrived.length) announce(arrived);
+    lookOut();
   } catch {
     failed = true; log("Couldn't reach the news. I'll try again in two minutes.", "bad");
     if (byHand) tell("I couldn't reach the news. I'll keep trying.", voice);
@@ -99,12 +101,27 @@ const redraw = () => { rebuild(); render(); };
 function status() {
   const on = feed.sources.filter((s) => switchedOn(s.id)), up = on.filter((s) => s.ok).length;
   $("live-dot").classList.toggle("is-down", failed);
-  for (const b of $("views").children) { const id = b.dataset.view; b.lastChild.textContent = countOf(id) || ""; b.hidden = !["top", "following", "new", "alert", "world", "ai", "saved", view].includes(id) && !(prefs.topics[id] > 0); }
+  for (const b of $("views").children) { const id = b.dataset.view; b.lastChild.textContent = countOf(id) || ""; b.hidden = !["top", "following", "found", "new", "alert", "world", "ai", "saved", view].includes(id) && !(prefs.topics[id] > 0); }
   $("offer").hidden = !ai.supported || prefs.noAi || !!prefs.ai.length;
   $("live").textContent = failed ? (feed.updated ? `Offline, stories from ${ago(feed.updated)}` : "Can't reach the news")
     : feed.updated ? `${up} of ${on.length} websites live, updated ${ago(feed.updated)}` : "Loading";
   $("fresh").hidden = !waiting;
   $("fresh").textContent = `Show ${waiting} new ${waiting === 1 ? "story" : "stories"}`;
+}
+
+/* ---------- the watch list ---------- */
+let watching = false;
+async function lookOut() {
+  if (watching) return;
+  watching = true;
+  const news = await check(prefs, stories, api).catch(() => []);
+  watching = false;
+  savePrefs(); mark(); if (view === "found") render();
+  if (!news.length) return;
+  log(`Found ${news.length} new on your watch list`);
+  if (prefs.watchTell === false || isQuiet(new Date(), prefs.quietFrom, prefs.quietTo)) return;
+  if (globalThis.Notification?.permission === "granted") try { new Notification(`Smoses: ${news[0].term}`, { body: news[0].title, tag: "smoses-watch" }); } catch { /* some phones only allow this from the home screen app */ }
+  announcements.push(...news.slice(0, 3)); speakAnnouncements();
 }
 
 /* ---------- the list ---------- */
@@ -127,12 +144,13 @@ function visible() {
   let list = view === "saved" ? prefs.saved : stories;
   if (view === "new") list = [...stories].sort((a, b) => b.time - a.time);
   else if (view === "top") list = frontPage(stories);
+  else if (view === "found") list = prefs.found || [];
   else if (view === "following") list = showOld ? mineOnly() : unseen();
   else if (view !== "saved") list = stories.filter((s) => s.topics.includes(view));
   if (words.length) list = list.filter((s) => { const t = `${s.title} ${s.text} ${s.outlets.map(nameOf).join(" ")}`.toLowerCase(); return words.every((w) => t.includes(w)); });
   return list;
 }
-const countOf = (id) => (id === "top" || id === "new" ? 0 : id === "following" ? unseen().length : id === "saved" ? prefs.saved.length : stories.filter((s) => s.topics.includes(id)).length);
+const countOf = (id) => (id === "top" || id === "new" ? 0 : id === "following" ? unseen().length : id === "found" ? (prefs.found || []).length : id === "saved" ? prefs.saved.length : stories.filter((s) => s.topics.includes(id)).length);
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -171,6 +189,7 @@ function render() {
   $("empty").hidden = list.length > 0;
   $("empty").textContent = feed.sources.length && !feed.sources.some((s) => switchedOn(s.id)) ? "Every website is switched off. Turn some on under Websites."
     : !feed.items.length ? (failed ? "The news can't be reached right now. This page keeps trying." : "Collecting the latest stories…")
+    : view === "found" && !query ? "Name things to watch for under Settings, then Topics."
     : view === "following" && !query ? (prefs.sites.length ? "Nothing new since you last looked." : "Add a website above and only its newest stories show here.")
     : query ? `Nothing about “${query}” right now.` : view === "saved" ? "Nothing saved yet. Press Save on a story to keep it here." : "No stories here right now.";
   for (const b of $("views").children) b.setAttribute("aria-pressed", String(b.dataset.view === view));
@@ -668,7 +687,7 @@ function obey(c, said) {
     default: return player.on ? undefined : tell(`I heard “${said}”, but I don't know that one. Try “help”.`);
   }
 }
-const label = (id) => ({ top: "Top stories", new: "Newest", saved: "Saved", following: "My sites" })[id] || TOPICS.find((t) => t.id === id)?.name || id;
+const label = (id) => ({ top: "Top stories", new: "Newest", saved: "Saved", following: "My sites", found: "Watching" })[id] || TOPICS.find((t) => t.id === id)?.name || id;
 function setRate(r) { prefs.rate = speaker.rate = Math.round(Math.max(0.7, Math.min(1.8, r)) * 10) / 10; $("set-rate").value = prefs.rate; $("rate-label").textContent = `${prefs.rate}×`; savePrefs(); }
 function setPitch(p) { prefs.pitch = speaker.pitch = Math.round(p * 10) / 10; $("set-pitch").value = prefs.pitch; $("pitch-label").textContent = prefs.pitch === 1 ? "normal" : prefs.pitch < 1 ? "lower" : "higher"; savePrefs(); }
 
@@ -682,9 +701,20 @@ function choices(name, options, now, pickOne) {
   }));
   return box;
 }
+function drawWatch() {
+  $("set-watch").value = prefs.watchFor || ""; $("set-watch-web").checked = prefs.watchWeb !== false; $("set-watch-tell").checked = prefs.watchTell !== false;
+  const ideas = suggestions(prefs, stories);
+  $("suggest").replaceChildren(...(ideas.length ? ["You keep opening these: ", ...ideas.map((w) => key(`+ ${w}`, () => setWatch([...terms(prefs), w].join(", "))))] : []));
+}
+function setWatch(text) {
+  prefs.watchFor = text; savePrefs(); drawWatch();
+  if (prefs.watchTell !== false && globalThis.Notification?.permission === "default") Notification.requestPermission();
+  lookOut();
+}
 function openSettings(tab) {
   $("set-topics").replaceChildren(...TOPICS.map((t) => el("div", { className: "taste" }, el("span", { textContent: t.name }),
     choices(t.name, [["Mute", -3], ["Normal", 0], ["Follow", 2]], prefs.topics[t.id] || 0, (v) => { prefs.topics[t.id] = v; savePrefs(); redraw(); }))));
+  drawWatch();
   $("set-muted").value = prefs.muted.join(", "); $("set-names").value = prefs.names.join(", ");
   $("set-scan").checked = prefs.scan; $("set-junk").checked = !prefs.junk; $("set-free").checked = prefs.freeOnly; $("set-pics").checked = prefs.pics;
   $("bookmarklet").href = `javascript:(()=>{const a=[...document.querySelectorAll('article,main')].sort((a,b)=>b.innerText.length-a.innerText.length)[0]||document.body;window.open(${JSON.stringify(new URL("./#read=", location.href.split(/[?#]/)[0]).href)}+encodeURIComponent(JSON.stringify({t:document.title,u:location.href,x:a.innerText.slice(0,80000)})),'smoses')})()`;
@@ -899,7 +929,7 @@ $("google-off").onclick = () => { prefs.google = ""; savePrefs(); $("google-note
 }
 $("older").onclick = () => { showOld = !showOld; render(); };
 $("follow-form").onsubmit = async (e) => { e.preventDefault(); const at = $("follow-url").value.trim(); if (!at) return; $("follow-note").textContent = "Adding"; await addSite(at); $("follow-note").textContent = $("add-note").textContent; $("follow-url").value = ""; showOld = true; await refresh(); render(); };
-$("views").replaceChildren(...["top", "following", "new", ...TOPICS.map((t) => t.id), "saved"].map((id) => {
+$("views").replaceChildren(...["top", "following", "found", "new", ...TOPICS.map((t) => t.id), "saved"].map((id) => {
   const b = el("button", { type: "button", onclick: () => show(id) }, el("span", { textContent: label(id) }), el("i"));
   b.dataset.view = id; return b;
 }));
@@ -950,6 +980,9 @@ $("set-free").onchange = (e) => { prefs.freeOnly = e.target.checked; savePrefs()
 $("set-pics").onchange = (e) => { prefs.pics = e.target.checked; savePrefs(); render(); };
 $("set-rate").oninput = (e) => setRate(Number(e.target.value));
 $("set-pitch").oninput = (e) => setPitch(Number(e.target.value));
+$("set-watch").onchange = (e) => setWatch(e.target.value);
+$("set-watch-web").onchange = (e) => { prefs.watchWeb = e.target.checked; savePrefs(); };
+$("set-watch-tell").onchange = (e) => { prefs.watchTell = e.target.checked; savePrefs(); setWatch(prefs.watchFor || ""); };
 $("reset").onclick = () => { Object.assign(prefs, { learned: {}, words: {}, hidden: [] }); savePrefs(); redraw(); tell("Forgotten. Starting fresh."); $("settings").close(); };
 if (speaker.supported) speechSynthesis.addEventListener?.("voiceschanged", () => $("settings").open && drawVoices());
 addEventListener("pagehide", () => speaker.stop());

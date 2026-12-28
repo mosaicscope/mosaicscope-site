@@ -40,7 +40,7 @@ export function readFeed(xml) {
       posted: Date.parse(tag("pubDate")) || null, ends: Date.parse(meta("expiry")) || null,
       votes: (Number(meta("votes-pos")) || 0) - (Number(meta("votes-neg")) || 0),
     };
-  }).filter((d) => d.title && d.url.startsWith("https://"));
+  }).filter((d) => d.title && d.url.startsWith("https://") && !/\b(sponsored|promoted|advertisement|paid partnership)\b/i.test(d.title));
 }
 
 /** The price record for one shop: every product, on sale or not, as [lowest charged, highest charged, first day seen].
@@ -57,8 +57,10 @@ export function note(book, seen, now = Date.now()) {
 
 /** Is the shop's "was" price real? Judged only from prices Smoses has seen charged. */
 export function verdict(d, now = Date.now()) {
-  if (!d.was || d.via) return null;
+  if (!d.was) return null;
   const prices = (d.hist || []).map((h) => h[1]);
+  // a shop page or a forum post only ever claims a "was" price; Smoses believes none of it until its own watching confirms it
+  if (d.via && !prices.length) return { kind: "unchecked", label: "Not checked yet", text: `Smoses hasn't watched this long enough to know if the claimed $${d.was} “was” price is real` };
   const [low, high, since] = d.book || [Math.min(d.price, ...prices), Math.max(d.price, ...prices), day(d.first || now)];
   const days = Math.max(0, Math.floor((now - Date.parse(since)) / 864e5));
   if (high >= d.was * 0.95) return { kind: "real", label: "Real discount", text: `It really did sell at $${high} while Smoses was watching` };
@@ -108,7 +110,7 @@ export function rate(d, now = Date.now()) {
   if (check) {
     why.unshift(check.text);
     if (check.kind === "real") score += 10;
-    if (check.kind === "unchecked") score = Math.min(score, 70);
+    if (check.kind === "unchecked") score = Math.min(score, 55);
     if (check.kind === "inflated") score = Math.min(score, 50);
     if (check.kind === "fake") score = Math.min(score, 25);
   }

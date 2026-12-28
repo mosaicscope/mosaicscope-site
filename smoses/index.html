@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Public+Sans:wght@400;500;600;700;800&family=Atkinson+Hyperlegible:wght@400;700&family=Nunito:wght@500;600&display=swap">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="touch.css">
 </head>
 <body>
 <a class="skip" href="#stories">Skip to the stories</a>
@@ -49,7 +50,7 @@
       <a class="key" href="planet/">Globe</a>
       <button class="key" id="more-tools" type="button" aria-expanded="false">More</button>
       <form id="scan"><label for="scan-url">Scan a page</label><input id="scan-url" type="text" inputmode="url" placeholder="Paste a web address" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="key" type="submit">Scan</button></form>
-      <form id="search" role="search"><label for="q">Ask me</label><input id="q" type="search" placeholder="A question, a word, a sum, a claim to check" autocomplete="off" spellcheck="true" enterkeyhint="send"><button class="key key--live" type="submit">Ask</button><button class="key" id="find-out" type="submit">Research</button><button class="key" id="find-book" type="submit">Books</button></form>
+      <form id="search" role="search"><label for="q">Ask me</label><input id="q" type="search" placeholder="Ask me anything" autocomplete="off" spellcheck="true" enterkeyhint="send"><button class="key key--live" type="submit">Ask</button><button class="key" id="find-out" type="submit">Research</button><button class="key" id="find-book" type="submit">Books</button></form>
     </div>
     <div id="follow" class="follow" hidden>
       <form id="follow-form"><label for="follow-url">Follow a website</label><input id="follow-url" type="text" inputmode="url" placeholder="example.co.nz" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="key key--live" type="submit">Follow</button></form>
@@ -108,6 +109,11 @@
     <p>Follow what you care about and it moves up. Mute the rest and it sinks.</p>
     <div id="set-topics"></div>
     <label class="stack"><span>Hide stories that mention</span><input id="set-muted" type="text" placeholder="crypto, wordle" autocomplete="off"></label>
+    <h3>Watch for</h3>
+    <label class="stack"><span>Tell me when any of these turns up</span><input id="set-watch" type="text" placeholder="Rocket Lab, RTX, Christchurch" autocomplete="off"></label>
+    <p id="suggest"></p>
+    <label class="pick"><input type="checkbox" id="set-watch-web"> Search worldwide news too, not only my websites</label>
+    <label class="pick"><input type="checkbox" id="set-watch-tell"> Alert me while Smoses is open</label>
     <button class="key" id="reset" type="button">Forget what it learned about me</button>
   </div>
 

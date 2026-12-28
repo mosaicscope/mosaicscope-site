@@ -1,0 +1,33 @@
+/* Phones and touch screens: thumb-sized buttons, no zooming when you tap a box, nothing under the notch or home bar. */
+@media (pointer: coarse), (max-width: 600px) {
+  html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+  .key, select, .pick, .views button, .seg button { min-height: 44px; }
+  input:not([type="checkbox"]):not([type="range"]), select, textarea { font-size: 16px; min-height: 44px; }
+  .row h3 button { display: block; width: 100%; text-align: left; padding: 3px 0; }
+  .row { padding: 12px 4px; }
+  .mast { padding-top: env(safe-area-inset-top); }
+  .console { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) {
+  .mast__in, .floor, .deals__main { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .tools:not(.deals__main .tools) > .key { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; justify-content: center; text-align: center; white-space: nowrap; }
+  #search { flex-wrap: wrap; }
+  #search label, #scan label, #follow-form label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #search input, #scan input { flex: 1 1 0; min-width: 0; width: auto; }
+  #search .key, #scan .key { width: auto; }
+  .acts { display: flex; gap: 8px; }
+  .acts > .key { flex: 1 1 auto; }
+
+  /* deals: search on top, three menus in a row, switches under them */
+  .deals__main { padding-top: 10px; }
+  .deals__main .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .deals__main #filter { grid-column: 1 / -1; display: block; }
+  .deals__main #filter label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .deals__main #filter input { width: 100%; }
+  .deals__main .pick:has(select) { font-size: 0; }
+  .deals__main .pick select { width: 100%; min-width: 0; }
+  .deals__main .pick:has(input) { grid-column: span 1; font-size: .85rem; }
+  .deals__main #alerts { grid-column: span 3; }
+  .deal h2 { font-size: 1rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+}
+@media (max-width: 600px) { .deals__main .pick select { font-size: 16px; } }

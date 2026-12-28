@@ -23,8 +23,8 @@ export const PLACES = {
     read: (d) => (d.hits || []).filter((h) => h.points > 5).map((h) => ({ title: plain(h.title), url: `https://news.ycombinator.com/item?id=${e(h.objectID)}`, points: Number(h.points) || 0, time: (Number(h.created_at_i) || 0) * 1000 })) },
 };
 
-export async function research(q, books = false) {
-  const ids = books ? ["library", "gutenberg"] : Object.keys(PLACES);
+export async function research(q, books = false, only = "") {
+  const ids = books ? ["library", "gutenberg"] : only === "news" ? ["news", "talk"] : Object.keys(PLACES);
   const got = await Promise.allSettled(ids.map(async (id) => {
     const r = await fetch(PLACES[id].url(q), { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(12000), cf: { cacheTtl: 600, cacheEverything: true } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -41,5 +41,5 @@ export async function onRequestGet({ request }) {
   if (request.headers.get("Sec-Fetch-Site") !== "same-origin") return send({ error: "Open this from Smoses." }, 403);
   const p = new URL(request.url).searchParams, q = (p.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 150);
   if (q.length < 2) return send({ error: "Type something to look up." }, 400);
-  return send(await research(q, p.get("books") === "1"));
+  return send(await research(q, p.get("books") === "1", p.get("only") || ""));
 }
