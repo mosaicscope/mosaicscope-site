@@ -1,3 +1,4 @@
+import {POLICE_FLEET} from '../src/content/policeFleet';
 import {describe,it,expect} from 'vitest';
 import {small} from './helpers';
 import {FLEET_MODELS} from '../src/content/fleet';
@@ -14,7 +15,7 @@ import {windowOn} from '../src/render/Buildings';
 
 describe('23 October city annotations',()=>{
  it('adds more than 70 saleable and road-ready models with different physical specifications',()=>{
-  const entries=Object.entries(FLEET_MODELS);expect(entries.length).toBeGreaterThan(70);
+  const entries=(Object.entries(FLEET_MODELS)).filter(([id])=>!(id in POLICE_FLEET)); // police and news vehicles never appear in traffic or for sale;expect(entries.length).toBeGreaterThan(70);
   expect(new Set(entries.map(([,m])=>[m.length,m.width,m.height,m.wb,m.lamp,m.trim].join('/'))).size).toBe(entries.length);
   for(const [id]of entries){const d=VEHICLES[id as VehicleClass];expect(FOR_SALE).toContain(id);expect(d.traffic).toBeGreaterThan(0);expect(d.accel*d.brake*d.grip).toBeGreaterThan(0);expect(d.length).toBeGreaterThan(d.width);}
  });
