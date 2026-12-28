@@ -66,7 +66,7 @@ window.StudioMovie = function (api) {
     'Fade out': (x, w, h, q, f, t) => { x.globalAlpha = t; x.fillStyle = '#000'; x.fillRect(0, 0, w, h); },
     Flash: (x, w, h, q, f, t) => { x.globalAlpha = 1 - t; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); },
     Wipe: (x, w, h, q, f, t) => { const a = t * 2.6 - 0.8; x.fillStyle = '#d7263d'; x.beginPath(); x.moveTo((a - 0.5) * w, 0); x.lineTo((a + 0.35) * w, 0); x.lineTo((a + 0.15) * w, h); x.lineTo((a - 0.7) * w, h); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo((a + 0.38) * w, 0); x.lineTo((a + 0.43) * w, 0); x.lineTo((a + 0.23) * w, h); x.lineTo((a + 0.18) * w, h); x.fill(); },
-    'Iris out': (x, w, h, q, f, t) => { const r = Math.hypot(w, h) / 2 * Math.max(0, 1 - t * 1.05); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); x.arc(w / 2, h * 0.45, r, 0, 7, true); x.fill('evenodd'); },
+    'Iris out': (x, w, h, q, f, t) => { const r = Math.hypot(w, h) / 2 * Math.max(0, 1 - t * 1.05); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); x.moveTo(w / 2 + r, h * 0.45); x.arc(w / 2, h * 0.45, r, 0, Math.PI * 2, true); x.fill('evenodd'); },
     'Speed lines': (x, w, h, q, f) => { x.fillStyle = 'rgba(255,255,255,0.85)'; const s = Math.floor(f / 2); for (let i = 0; i < 70; i++) { const a = i / 70 * 6.283 + hash(i + s) * 0.08, r = Math.min(w, h) * (0.42 + 0.25 * hash(i * 3 + s)), R = Math.hypot(w, h), d = 0.004 + 0.012 * hash(i + s * 7); x.beginPath(); x.moveTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); x.lineTo(w / 2 + Math.cos(a - d) * R, h / 2 + Math.sin(a - d) * R); x.lineTo(w / 2 + Math.cos(a + d) * R, h / 2 + Math.sin(a + d) * R); x.fill(); } },
     Rain: (x, w, h, q, f) => { x.strokeStyle = 'rgba(205,222,255,0.5)'; x.lineWidth = Math.max(1, h * 0.002); x.beginPath(); for (let i = 0; i < 240; i++) { const v = 0.05 + 0.03 * hash(i + 9), y = ((hash(i) + (f - q.f0) * v) % 1.1) * h, a = ((hash(i + 500) * 1.2 - (f - q.f0) * v * 0.12) % 1.2 + 1.2) % 1.2 * w; x.moveTo(a, y); x.lineTo(a - h * 0.006, y + h * 0.055); } x.stroke(); },
     Confetti: (x, w, h, q, f) => { for (let i = 0; i < 130; i++) { const v = 0.006 + 0.007 * hash(i + 3), y = ((f - q.f0) * v - hash(i + 60) * 0.7) * h * 1.2; if (y < -20 || y > h) continue; x.save(); x.translate(hash(i) * w + Math.sin(f * 0.1 + i) * w * 0.015, y); x.rotate(f * 0.12 * (hash(i) - 0.5) * 4 + i); x.scale(1, Math.cos(f * 0.25 + i)); x.fillStyle = ['#ff4b33', '#ffd91f', '#2fc4ff', '#5fe36c', '#ff5fc8'][i % 5]; x.fillRect(-h * 0.009, -h * 0.006, h * 0.018, h * 0.012); x.restore(); } }
@@ -266,7 +266,7 @@ window.StudioMovie = function (api) {
   function closeUp(e, i) { const w = world(e); return { az: (i % 2 ? -1 : 1) * (6 + 6 * hash(i)), tilt: [0, -7, 5][i % 3], zoom: clamp((e.head ? 1.35 : 1.7) / Math.max(0.2, e.s), 0.8, 4), x: w.x, y: w.y - 0.02, z: 0, roll: i % 4 === 3 ? 6 : 0 }; }
   function say(K, e, text, f0, feel, max) {
     const last = K.speak(e, text, f0, max || MAXF), F = FEEL[feel] || {};
-    (e.talks || (e.talks = [])).push([f0, last, /\?\s*$/.test(text)]);
+    e.talks = [...(e.talks || []), [f0, last, /\?\s*$/.test(text)]];
     ['smile', 'sneer'].forEach(k => { const id = e.id + '|f|' + k, arr = anim.keys[id] || []; K.putKey(id, Math.max(0, f0 - 3), arr.length ? arr[arr.length - 1].v : 0, 'smooth'); K.putKey(id, f0 + 4, F[k] || 0, 'smooth'); K.putKey(id, last, F[k] || 0, 'smooth'); });
     if (F.brow) (anim.keys[e.id + '|f|brow'] || []).forEach(k => { if (k.f >= f0 && k.f <= last) k.v = clamp(k.v + F.brow, -100, 100); });
     // Heads are never still while they talk
@@ -327,13 +327,17 @@ window.StudioMovie = function (api) {
   }
 
   /* ---------------------------------------------------------------- PANEL (drawn by the Animate tool) */
+  let saved = 'null';
   let rec = null, open = new Set(['Ready-made scenes']);
   function tab(p, K) {
     const { el, btn, row, note: hint, head, grid, slider, check, pick, FIELD, MAIN } = K, m = M();
+    saved = JSON.stringify(m);
+    // One undo step for each change made in this panel
+    const step = () => { const now = JSON.stringify(state.movie || null); if (now !== saved) { K.mark(saved); saved = now; } };
     const sec = (title, ...kids) => { const d = el('details', 'sec'), s = el('summary'), b = el('div', 'sec-body'); s.append(el('h3', '', title)); d.open = open.has(title); d.addEventListener('toggle', () => { if (d.open) open.add(title); else open.delete(title); }); b.append(...kids); d.append(s, b); p.append(d); };
     const chips = (label, names, on, fn) => { const r = row(...names.map(n => { const b = btn(n, () => fn(n)); if (on !== null) b.setAttribute('aria-pressed', on === n); return b; })); r.setAttribute('role', 'group'); r.setAttribute('aria-label', label); return r; };
-    const redraw = () => { draw(); K.redraw(); api.changed(); }, sel = api.sel3D(), talker = sel && (sel.head || sel.parts || sel.face) ? sel : null;
-    const field = (label, v, fn, type) => { const i = el(type === 'area' ? 'textarea' : 'input', FIELD); if (type === 'area') i.rows = 2; else if (type) { i.type = type; i.step = '0.1'; i.min = 0; } i.value = v; i.setAttribute('aria-label', label); i.addEventListener('change', () => { fn(i.value); draw(); api.changed(); }); return i; };
+    const redraw = () => { step(); draw(); K.redraw(); api.changed(); }, sel = api.sel3D(), talker = sel && (sel.head || sel.parts || sel.face) ? sel : null;
+    const field = (label, v, fn, type) => { const i = el(type === 'area' ? 'textarea' : 'input', FIELD); if (type === 'area') i.rows = 2; else if (type) { i.type = type; i.step = '0.1'; i.min = 0; } i.value = v; i.setAttribute('aria-label', label); i.addEventListener('change', () => { fn(i.value); step(); draw(); api.changed(); }); return i; };
     const sel1 = (label, list, v, fn) => { const s = el('select', FIELD); list.forEach(([a, t]) => { const o = el('option', '', t); o.value = a; s.append(o); }); s.value = v; s.addEventListener('change', () => { fn(s.value); redraw(); }); const l = el('label', 'fld', label + ' '); l.append(s); return l; };
 
     sec('Ready-made scenes', hint('Pick one to get two actors, lines, camera cuts, music and titles. Heads you made yourself are kept as actors.'), chips('Ready-made scenes', Object.keys(IDEAS), null, n => makeIdea(n, K)));
@@ -368,7 +372,7 @@ window.StudioMovie = function (api) {
     sec('Titles and effects', text, small, chips('Titles', ['Big title', 'Name tag', 'Credits'], null, n => put(n)), head('Comic hits'), chips('Comic hits', ['POW!', 'BOOM!', 'WHAT?!', 'LOL', 'OOPS!', 'YES!'], null, n => put('Sticker', n)), head('Effects'), chips('Effects', ['Fade in', 'Fade out', 'Flash', 'Wipe', 'Iris out', 'Speed lines', 'Rain', 'Confetti'], null, n => put(n)), row(check('Cinema bars', m.bars, v => { m.bars = v; redraw(); }), check('Old film', m.film, v => { m.film = v; redraw(); })), ...(m.items.length ? [head('On the timeline'), items] : []));
 
     const v = talker ? [head('Voice of ' + talker.name), chips('Voice', Object.keys(VOICES), talker.voice || 'Normal', n => { talker.voice = n; redraw(); }), slider('Pitch', 70, 320, 5, () => talker.voicePitch || 140, x => { talker.voicePitch = x; })] : [hint('Select a head to choose its voice.')];
-    const own = async (f) => { try { voice = await audio().decodeAudioData(await f.arrayBuffer()); m.voiceAt = anim.frame; grow(anim.frame + voice.duration * anim.fps); if (talker) { K.mark(); lipsync(K, talker); (talker.talks || []).length = 0; } K.done((talker ? talker.name + ' now says your recording.' : 'Sound added. Select a head, then press “Move the lips”.') + ' ' + voice.duration.toFixed(1) + ' seconds.'); api.changed(); } catch (e) { K.say('That sound could not be read.'); } };
+    const own = async (f) => { try { voice = await audio().decodeAudioData(await f.arrayBuffer()); m.voiceAt = anim.frame; grow(anim.frame + voice.duration * anim.fps); if (talker) { K.mark(); lipsync(K, talker); talker.talks = []; } K.done((talker ? talker.name + ' now says your recording.' : 'Sound added. Select a head, then press “Move the lips”.') + ' ' + voice.duration.toFixed(1) + ' seconds.'); api.changed(); } catch (e) { K.say('That sound could not be read.'); } };
     const record = async () => {
       if (rec) { rec.stop(); return; }
       let s;
@@ -383,5 +387,5 @@ window.StudioMovie = function (api) {
     sec('Camera and length', row(btn('Direct it for me', () => direct(K), MAIN)), hint('Cuts between close-ups and wide shots, following who is talking.'), head('Length'), chips('Length', ['3 s', '10 s', '20 s', '30 s', '60 s'], Math.round(anim.frames / anim.fps) + ' s', n => { anim.frames = Math.min(MAXF, parseInt(n, 10) * anim.fps); if (anim.frame >= anim.frames) K.showFrame(anim.frames - 1); K.refresh(); }));
     p.append(row(btn('Save the movie', () => K.tab('export'), MAIN), btn('Start over', () => { K.mark(); state.movie = null; state.objs3D.forEach(e => { delete e.talks; }); Object.keys(anim.keys).forEach(id => { if (id.startsWith('cam|')) delete anim.keys[id]; }); redraw(); })));
   }
-  return { paint, draw, tab, playing, track, encode, audioCodec, hasSound, spoke: (e, a, b, q) => { e.talks = (e.talks || []).filter(l => l[1] < a || l[0] > b); e.talks.push([a, b, q]); }, data: () => state.movie, restore: (d) => { state.movie = d; draw(); }, makeIdea };
+  return { paint, draw, tab, playing, track, encode, audioCodec, hasSound, spoke: (e, a, b, q) => { e.talks = (e.talks || []).filter(l => l[1] < a || l[0] > b); e.talks.push([a, b, q]); }, data: () => state.movie, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
 };

@@ -6351,6 +6351,7 @@
           document.querySelector('#btnOpenExport .long').textContent = name === 'magazine' ? ' pages' : ' photo';
           if (name === 'filters') redrawPreviews();
           commitHistory();
+          syncHistoryButtons();
           selectMask(mask);
         }
         window.dispatchEvent(new Event('resize'));

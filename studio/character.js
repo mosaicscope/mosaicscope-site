@@ -196,10 +196,12 @@ window.StudioCharacter = function (api) {
 
   /* ---------------------------------------------------------------- UNDO */
   const past = [];
-  function mark() {
+  // What a movie changes on its actors, so undo can put it back
+  const ACTOR = ['name', 'head', 'parts', 'cast', 'soft', 'talks', 'voice', 'voicePitch'];
+  function mark(movie) {
     const vals = {};
     allIds().forEach(id => { vals[id] = get(id); });
-    past.push({ keys: JSON.stringify(anim.keys), vals, frame: anim.frame, frames: anim.frames });
+    past.push({ keys: JSON.stringify(anim.keys), vals, frame: anim.frame, frames: anim.frames, movie: typeof movie === 'string' ? movie : JSON.stringify(api.movie().data() || null), actors: JSON.stringify(state.objs3D.filter(e => e.head).map(e => [e.id, ...ACTOR.map(k => e[k] === undefined ? null : e[k])])) });
     if (past.length > 40) past.shift();
   }
   function undo() {
@@ -207,6 +209,8 @@ window.StudioCharacter = function (api) {
     if (!u) { say('Nothing to undo.'); return; }
     anim.keys = JSON.parse(u.keys);
     anim.frame = u.frame; anim.frames = u.frames;
+    api.movie().restore(JSON.parse(u.movie));
+    JSON.parse(u.actors).forEach(([id, ...v]) => { const e = state.objs3D.find(o => o.id === id); if (!e) return; ACTOR.forEach((k, i) => { e[k] = v[i] === null ? undefined : v[i]; }); e.partsFor = null; });
     selKeys = [];
     setMany(u.vals);
     syncSnap();
