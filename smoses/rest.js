@@ -11,7 +11,7 @@ const ring = (part, inner, small = "") => `<svg viewBox="0 0 64 64" aria-hidden=
 export class Rest {
   /** info() gives { fresh, urgent, mic, up, of }; the rest are things to do. */
   constructor({ prefs, info, onWake, onAsk, onOpen, onClose }) {
-    Object.assign(this, { prefs, info, onWake, onAsk, onOpen, onClose }); this.box = $("rest"); this.scene = new Scene($("rest-scene")); this.sky = null;
+    Object.assign(this, { prefs, info, onWake, onAsk, onOpen, onClose }); this.box = $("rest"); this.scene = new Scene($("rest-scene")); this.scene.quality = prefs.quality || "balanced"; this.sky = null;
     this.scene.onLost = () => this.box.classList.add("is-plain");
     this.box.addEventListener("pointermove", (e) => this.scene.point(e.clientX / innerWidth, e.clientY / innerHeight));
     this.box.addEventListener("click", (e) => { if (e.target.closest("button, input, form, a")) return; if (this.awake) this.close(); else this.wake(); });

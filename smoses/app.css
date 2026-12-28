@@ -4,7 +4,7 @@
   --floor: #15181c; --plate: #20252b; --plate-2: #2a3037; --edge: rgba(255,255,255,.09); --cut: rgba(0,0,0,.55);
   --text: #edf1f5; --soft: #a4aeb9; --live: #4db5ff; --on-live: #04141f; --bad: #ff8a7a;
   --steel-ink: #15191d;
-  --mx: 30vw; --my: -80px; --glint: radial-gradient(circle 240px at var(--mx) var(--my), rgba(214,238,255,.95), rgba(120,196,255,.34) 34%, transparent 70%) fixed;
+  
   --alu: linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,.08) 34%, rgba(20,28,36,.2) 68%, rgba(255,255,255,.18)), url(textures/aluminium.webp) 0 0 / 512px 256px;
   --key: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.12) 47%, rgba(20,28,36,.13) 53%, rgba(255,255,255,.2)), url(textures/aluminium.webp) 0 0 / 384px 192px;
   --gun: linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.28)), url(textures/gunmetal.webp) 0 0 / 512px 256px;
@@ -136,13 +136,13 @@ aside { position: sticky; top: 68px; }
 .seg button { border: 0; background: none; color: #b9c2cb; border-radius: 4px; padding: 8px 12px; font-size: .875rem; font-weight: 600; white-space: nowrap; }
 .seg button[aria-pressed="true"] { background: var(--key); color: var(--steel-ink); box-shadow: inset 0 1px 0 #fff; }
 
-/* chrome that catches the light: one light follows the pointer across every metal surface at once */
+/* chrome that catches the light: one soft highlight layer follows the pointer. It moves by transform, which the screen composites
+   cheaply, so the page itself never has to repaint when the pointer moves. */
+.glint { position: fixed; left: 0; top: 0; width: 460px; height: 460px; margin: -230px 0 0 -230px; border-radius: 50%; pointer-events: none; z-index: 1; opacity: 0; transform: translate3d(30vw, -200px, 0); background: radial-gradient(circle, rgba(214,238,255,.34), rgba(120,196,255,.12) 38%, transparent 70%); mix-blend-mode: screen; will-change: transform; }
+.has-light .glint { opacity: 1; }
+@media (hover: none), (pointer: coarse) { .glint { display: none; } }
 @media (hover: hover) and (pointer: fine) {
-  .has-light .key:not(.key--live, [aria-pressed="true"], .voicecard) { background: var(--glint), var(--key); }
-  .has-light .mast, .has-light .console, .has-light .dialog__top { background: var(--glint), var(--alu); }
-  .has-light .knob:not(.is-on, [aria-pressed="true"]) { background: var(--glint), var(--spun); }
-  .has-light #reader, .has-light .offer { border: 1px solid transparent; background: linear-gradient(180deg, #14181c, #0f1215) padding-box, var(--glint) border-box, linear-gradient(#000, #000) border-box; background-attachment: scroll, fixed, scroll; }
-}
+      }
 /* light can't reach into corners: soft contact shadows under everything that sits on the floor */
 .row img, .offer, #reader { box-shadow: 0 0 0 1px #2c333a, 0 2px 3px rgba(0,0,0,.6), 0 10px 26px -4px rgba(0,0,0,.65); }
 [data-font="easy"] body, [data-font="easy"] button, [data-font="easy"] input { font-family: "Atkinson Hyperlegible", "Public Sans", sans-serif; letter-spacing: .006em; }

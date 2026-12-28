@@ -303,7 +303,7 @@ const SHOW = `#version 300 es
 precision highp float; out vec4 o; uniform sampler2D now; uniform vec2 size;
 void main() { vec2 e = 1. / size, u = gl_FragCoord.xy * e; vec3 c = texture(now, u).rgb, b = (texture(now, u + vec2(e.x, 0.)).rgb + texture(now, u - vec2(e.x, 0.)).rgb + texture(now, u + vec2(0., e.y)).rgb + texture(now, u - vec2(0., e.y)).rgb) * .25; o = vec4(c + clamp((c - b) * .35, -.04, .04) + fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5) / 255. - .002, 1.); }`;
 export class Scene {
-  constructor(canvas) { this.canvas = canvas; this.scale = 1; this.light = [-0.7, 0.8]; this.aim = [-0.7, 0.8]; this.still = false; this.slow = 0; this.on = false; }
+  constructor(canvas) { this.canvas = canvas; this.scale = 1; this.light = [-0.7, 0.8]; this.aim = [-0.7, 0.8]; this.still = false; this.slow = 0; this.on = false; this.quality = 'balanced'; }
   /** False when this device can't run it; the sleep screen then keeps its soft glow. */
   setup(face = "diver") {
     if (this.bad) return false; if (this.gl && this.face === face) return true;
@@ -320,6 +320,8 @@ export class Scene {
     if (!this.gl) this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.stop(); this.bad = true; this.onLost?.(); });
     this.gl = gl; this.face = face; this.day = -1; this.count = 0; return true;
   }
+  /** How hard the clock works: rays per dot and the share of dots drawn. */
+  static TIERS = { low: { rays: 1, scale: 0.6 }, balanced: { rays: 2, scale: 0.85 }, high: { rays: 4, scale: 1 } };
   point(x, y) { this.aim = [x * 2 - 1, 1 - y * 2]; }
   /** The printing: minute marks, numerals, the name, today's date, tonight's moon. */
   print(now) {
@@ -375,7 +377,9 @@ export class Scene {
     if (t - this.last < 31) return;
     const took = this.last ? t - this.last : 0; this.last = t;
     // too slow for this device: fewer dots first, then one careful picture a minute, which costs almost nothing
-    if (took > 60) { if (++this.slow > 6) { this.slow = 0; if (this.scale > 0.5 && took < 170) this.scale *= 0.8; else { this.still = true; this.scale = 0.8; this.count = 0; } } } else { this.slow = Math.max(0, this.slow - 0.5); if (took < 40) this.rays = Math.min(4, (this.rays || 1) + 0.01); }
+    // quality: Low keeps the clock light on older machines, High lets fast graphics chips take more rays per dot
+    const cap = Scene.TIERS[this.quality] || Scene.TIERS.balanced; this.rays = Math.min(this.rays || 1, cap.rays); this.scale = Math.min(this.scale, cap.scale);
+    if (took > 60) { if (++this.slow > 6) { this.slow = 0; if (this.scale > 0.5 && took < 170) this.scale *= 0.8; else { this.still = true; this.scale = 0.8; this.count = 0; } } } else { this.slow = Math.max(0, this.slow - 0.5); if (took < 40) this.rays = Math.min(cap.rays, (this.rays || 1) + 0.01); }
     if (took > 45) this.rays = Math.max(1, (this.rays || 1) - 0.25);
     for (const i of [0, 1]) this.light[i] += (this.aim[i] - this.light[i]) * 0.12;
     this.draw(now, Math.floor(this.rays || 1), true);
