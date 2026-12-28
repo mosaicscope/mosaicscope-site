@@ -2,40 +2,119 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Orqify — a media server for your own PC</title>
 <meta name="description" content="Orqify watches your video folders and streams them to your phone or browser, with a shared watch-together position. Smoses's sister app.">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,11,800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  :root { --bg: #07070b; --panel: rgba(22,22,30,.72); --edge: rgba(255,255,255,.09); --text: #f4f4f8; --soft: #9a9aab; --live: #4db5ff; --accent: #8fe9ff; }
+  :root {
+    --bg: #07070b; --panel: rgba(16,18,24,.72); --edge: rgba(143,233,255,.18);
+    --text: #eef7fb; --soft: #8ea2ab; --live: #4db5ff; --accent: #8fe9ff; --accent2: #ff5ad1;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
   * { box-sizing: border-box; }
-  html { background: var(--bg); }
-  body { margin: 0; min-height: 100dvh; color: var(--text); background: radial-gradient(ellipse at top, #0e0e16, var(--bg) 60%); font: 400 1rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  html { background: var(--bg); scroll-behavior: smooth; }
+  body { margin: 0; color: var(--text); background: var(--bg); font: 400 1rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
   a { color: var(--accent); }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 24px 96px; }
-  header { text-align: center; margin-bottom: 48px; }
-  h1 { font-size: clamp(2.2rem, 1.8rem + 1.6vw, 3.2rem); margin: 0 0 8px; letter-spacing: -.02em; }
-  .tag { color: var(--soft); font-size: 1.125rem; margin: 0; }
-  .pill { display: inline-block; font-size: .8125rem; color: var(--live); border: 1px solid rgba(77,181,255,.4); border-radius: 999px; padding: 4px 14px; margin-bottom: 18px; }
-  .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 20px; padding: 28px 28px; margin-bottom: 24px; box-shadow: 0 30px 80px rgba(0,0,0,.4); }
-  .panel h2 { margin: 0 0 14px; font-size: 1.4rem; }
+
+  /* ---------- hero: the bubbles ---------- */
+  .hero { position: relative; height: 100dvh; overflow: hidden; background: #08070a; }
+  .hero canvas { display: block; touch-action: none; cursor: pointer; position: absolute; left: 0; top: 0; }
+  .hero canvas#fx { pointer-events: none; }
+  .hero__scanlines {
+    position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay; opacity: .5;
+    background: repeating-linear-gradient(to bottom, rgba(255,255,255,.05) 0 1px, transparent 1px 3px);
+  }
+  .hero__vignette { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 20vmin 4vmin #000; }
+  .hero__hud { position: absolute; inset: 0; pointer-events: none; font: 500 .75rem/1.4 var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: .12em; }
+  .hero__corner { position: absolute; width: 34px; height: 34px; border: 1px solid rgba(143,233,255,.55); opacity: .8; }
+  .hero__corner.tl { top: 22px; left: 22px; border-right: none; border-bottom: none; }
+  .hero__corner.tr { top: 22px; right: 22px; border-left: none; border-bottom: none; }
+  .hero__corner.bl { bottom: 22px; left: 22px; border-right: none; border-top: none; }
+  .hero__corner.br { bottom: 22px; right: 22px; border-left: none; border-top: none; }
+  .hero__status { position: absolute; top: 22px; left: 66px; display: flex; align-items: center; gap: 8px; }
+  .hero__status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 8px var(--live); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+  .hero__id { position: absolute; top: 22px; right: 66px; text-align: right; }
+  .hero__caption { position: absolute; bottom: 26px; left: 66px; max-width: 50%; }
+  .hero__caption .mono-small { opacity: .75; }
+  .hero__tagline { position: absolute; bottom: 86px; left: 66px; max-width: 60%; font: 400 1rem/1.5 system-ui, sans-serif; color: var(--soft); text-transform: none; letter-spacing: normal; }
+  .hero__scroll {
+    position: absolute; bottom: 24px; right: 40px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    pointer-events: auto; cursor: pointer; background: none; border: none; color: var(--accent); font: 500 .75rem/1 var(--mono);
+    text-transform: uppercase; letter-spacing: .14em;
+  }
+  .hero__scroll svg { animation: bob 1.8s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(6px) } }
+  @media (max-width: 720px) {
+    .hero__hud { font-size: .625rem; }
+    .hero__status { left: 22px; top: 22px; }
+    .hero__id { left: 22px; right: auto; top: 46px; text-align: left; }
+    .hero__tagline { display: none; }
+    .hero__caption { left: 22px; right: 22px; max-width: none; bottom: 64px; }
+    .hero__scroll { right: 22px; bottom: 22px; }
+  }
+
+  /* ---------- content ---------- */
+  .wrap { max-width: 880px; margin: 0 auto; padding: 72px 24px 96px; position: relative; }
+  .wrap::before {
+    content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 1px; height: 100%;
+    background: linear-gradient(to bottom, rgba(143,233,255,.25), transparent 60%); z-index: -1;
+  }
+  header.intro { text-align: center; margin-bottom: 48px; }
+  h1 { font: 800 1em/1 "Bodoni Moda", Georgia, serif; font-style: italic; font-size: clamp(2.4rem, 1.9rem + 1.8vw, 3.6rem); margin: 0 0 10px; letter-spacing: -.01em; background: linear-gradient(135deg, #fff, var(--accent) 60%, var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tag { color: var(--soft); font-size: 1.0625rem; margin: 0 auto; max-width: 620px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; font: 500 .75rem/1 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--live); border: 1px solid rgba(77,181,255,.4); border-radius: 999px; padding: 6px 16px; margin-bottom: 20px; }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--live); box-shadow: 0 0 6px var(--live); }
+
+  .panel { position: relative; background: var(--panel); backdrop-filter: blur(6px); border: 1px solid var(--edge); border-radius: 4px; padding: 30px 30px; margin-bottom: 24px; box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.02); }
+  .panel::before, .panel::after { content: ""; position: absolute; width: 16px; height: 16px; border: 1px solid var(--accent); opacity: .55; }
+  .panel::before { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+  .panel::after { bottom: -1px; right: -1px; border-left: none; border-top: none; }
+  .panel h2 { margin: 0 0 16px; font: 700 .8125rem/1 var(--mono); text-transform: uppercase; letter-spacing: .14em; color: var(--accent); display: flex; align-items: center; gap: 10px; }
+  .panel h2::before { content: "//"; color: var(--accent2); }
+
   .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-  .dl { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--edge); border-radius: 14px; padding: 18px; text-decoration: none; color: var(--text); background: rgba(255,255,255,.03); transition: border-color .15s, background .15s; }
-  .dl:hover { border-color: var(--live); background: rgba(77,181,255,.07); }
-  .dl b { font-size: 1.05rem; }
+  .dl { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--edge); border-radius: 4px; padding: 18px; text-decoration: none; color: var(--text); background: rgba(255,255,255,.03); transition: border-color .15s, background .15s, transform .15s; }
+  .dl:hover { border-color: var(--accent); background: rgba(143,233,255,.08); transform: translateY(-2px); }
+  .dl b { font-size: 1.05rem; font-family: var(--mono); }
   .dl span { color: var(--soft); font-size: .875rem; }
-  code { background: rgba(255,255,255,.08); border-radius: 6px; padding: 2px 7px; font-size: .9em; }
-  pre { background: rgba(255,255,255,.06); border: 1px solid var(--edge); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: .875rem; }
+  code { background: rgba(143,233,255,.1); color: var(--accent); border-radius: 4px; padding: 2px 7px; font-size: .9em; font-family: var(--mono); }
+  pre { background: #0a0c12; border: 1px solid var(--edge); border-left: 3px solid var(--accent); border-radius: 4px; padding: 14px 16px; overflow-x: auto; font-size: .875rem; font-family: var(--mono); color: var(--accent); }
   ol { padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
-  .sister { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; color: var(--soft); font-size: .9375rem; }
-  footer { text-align: center; color: var(--soft); font-size: .875rem; }
+  ol li::marker { color: var(--accent2); font-family: var(--mono); }
+  .sister { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; color: var(--soft); font-size: .9375rem; font-family: var(--mono); }
+  footer { text-align: center; color: var(--soft); font-size: .8125rem; font-family: var(--mono); }
 </style>
 </head>
 <body>
+
+<section class="hero">
+  <canvas id="bubbles" tabindex="0" aria-label="Bubbles spelling orqify. Tap one, or type its letter, to pop it."></canvas>
+  <canvas id="fx"></canvas>
+  <div class="hero__scanlines"></div>
+  <div class="hero__vignette"></div>
+  <div class="hero__hud">
+    <div class="hero__corner tl"></div>
+    <div class="hero__corner tr"></div>
+    <div class="hero__corner bl"></div>
+    <div class="hero__corner br"></div>
+    <div class="hero__status"><span class="dot"></span>ORQIFY · LAN SERVER ONLINE</div>
+    <div class="hero__id">SMOSES · SISTER APP</div>
+    <div class="hero__tagline">A media server for one PC on your own network — streams your videos, keeps everyone in step on the same film.</div>
+    <div class="hero__caption"><span class="mono-small">TAP A LETTER TO POP IT</span></div>
+    <button class="hero__scroll" onclick="document.querySelector('.wrap').scrollIntoView({behavior:'smooth'})">
+      Enter
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.5"/></svg>
+    </button>
+  </div>
+</section>
+
 <div class="wrap">
-  <header>
-    <p class="pill">Smoses's sister app</p>
+  <header class="intro">
+    <p class="pill"><span class="dot"></span>Smoses's sister app</p>
     <h1>Orqify</h1>
-    <p class="tag">A media server for one PC on your own network. Watches your video folders, streams them to your phone or browser, and keeps everyone paired in step on the same film.</p>
+    <p class="tag">Watches your video folders, streams them to your phone or browser, and keeps everyone paired in step on the same film — all on your own network, nothing hosted.</p>
   </header>
 
   <section class="panel">
@@ -75,5 +154,382 @@
     <p><a href="https://github.com/mosaicscope/orqify">Source on GitHub</a> — runs entirely on your own PC; nothing here is a hosted service.</p>
   </footer>
 </div>
+
+<script>
+const c=document.querySelector('#bubbles'),fx=document.querySelector('#fx'),hero=document.querySelector('.hero'),x=fx.getContext('2d'),gl=c.getContext('webgl',{antialias:false});
+if(!gl){ hero.style.display='none'; }
+else (function(){
+const TAU=Math.PI*2,WORD='orqify';
+let W,H,R,drops=[];
+
+/* ---------- shared ray tracing code ---------- */
+const COMMON=`precision highp float;
+uniform vec2 res;uniform float asp;
+const float D=12.;
+float box(vec3 ro,vec3 rd,vec3 c,vec3 h,float a,out vec3 n){
+ mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a));
+ vec3 o=ro-c,d=rd;o.xz=m*o.xz;d.xz=m*d.xz;
+ d+=vec3(equal(d,vec3(0.)))*1e-5;
+ vec3 k=1./d,a1=(-h-o)*k,a2=(h-o)*k,lo=min(a1,a2),hi=max(a1,a2);
+ float t0=max(max(lo.x,lo.y),lo.z),t1=min(min(hi.x,hi.y),hi.z);
+ if(t0>t1||t0<.001)return 1e5;
+ n=-sign(d)*step(lo.yzx,lo)*step(lo.zxy,lo);
+ n.xz=vec2(dot(m[0],n.xz),dot(m[1],n.xz));
+ return t0;}
+float ball(vec3 ro,vec3 rd,vec3 c,float r){
+ vec3 o=ro-c;float b=dot(o,rd),h=b*b-dot(o,o)+r*r;
+ if(h<0.)return 1e5;float t=-b-sqrt(h);return t>.001?t:1e5;}
+/* the set: mirror floor, cyclorama, lacquer monoliths, chrome and plaster spheres */
+float hit(vec3 ro,vec3 rd,out vec3 n,out int id){
+ float t=1e5,u;vec3 m;id=0;
+ float w=3.*asp;
+ if(rd.y<0.){u=(-3.3-ro.y)/rd.y;if(u>.001&&u<t){t=u;n=vec3(0,1,0);id=1;}}
+ if(rd.z<0.){u=(-13.-ro.z)/rd.z;if(u>.001&&u<t){t=u;n=vec3(0,0,1);id=2;}}
+ u=box(ro,rd,vec3(-w*1.25,.4,-6.),vec3(.62,3.7,.2),.55,m);if(u<t){t=u;n=m;id=3;}
+ u=box(ro,rd,vec3(-w*1.25+1.35,-1.7,-7.5),vec3(.17,1.6,.17),.8,m);if(u<t){t=u;n=m;id=6;}
+ vec3 s=vec3(w*1.2,-1.85,-6.);
+ u=ball(ro,rd,s,1.45);if(u<t){t=u;n=normalize(ro+rd*u-s);id=4;}
+ s=vec3(w*.62,-2.75,-3.6);
+ u=ball(ro,rd,s,.55);if(u<t){t=u;n=normalize(ro+rd*u-s);id=5;}
+ u=box(ro,rd,vec3(w*1.3,2.3,-9.),vec3(.035,3.4,.035),0.,m);if(u<t){t=u;n=m;id=7;}
+ return t;}
+/* light arriving from behind the camera: the photographer's softboxes */
+float panel(vec3 d,vec3 c,vec2 h,float soft){
+ vec3 f=normalize(c),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);
+ float z=dot(d,f);if(z<=0.)return 0.;
+ vec2 q=abs(vec2(dot(d,r),dot(d,u))/z)-h;
+ return 1.-smoothstep(-soft,soft,max(q.x,q.y));}
+vec3 studio(vec3 d){
+ vec3 c=mix(vec3(.015,.012,.018),vec3(.2,.19,.21),smoothstep(-.3,1.,d.y));
+ c+=vec3(5.,4.8,4.5)*panel(d,vec3(-.75,.55,.55),vec2(.34,.46),.015);
+ c+=vec3(2.6,2.9,3.4)*panel(d,vec3(.95,.1,.3),vec2(.055,.9),.012);
+ c+=vec3(2.8,.22,.07)*panel(d,vec3(.35,-.65,.65),vec2(.5,.12),.05);
+ c+=vec3(1.3)*panel(d,vec3(0.,1.,.15),vec2(.8,.3),.2);
+ return c;}
+vec3 albedo(int id){
+ if(id==1)return vec3(.012);
+ if(id==2)return vec3(.04,.034,.042);
+ if(id==3)return vec3(.55,.018,.006);
+ if(id==5)return vec3(.78,.74,.68);
+ return vec3(.02);}
+vec3 glow(vec3 p){
+ /* a hard blade of light raked across the backdrop, plus a soft pool */
+ float s=p.x*.82-p.y*.57-.6;
+ float blade=smoothstep(-.08,.08,s)*smoothstep(1.5,1.3,s);
+ float pool=exp(-dot(p.xy-vec2(0.,1.),p.xy-vec2(0.,1.))/30.);
+ return vec3(.045,.032,.045)*pool+vec3(.3,.23,.19)*blade*(.2+pool);}
+/* cheap one-bounce shade, used for what bubbles and chrome reflect */
+vec3 look(vec3 ro,vec3 rd){
+ vec3 n;int id;float t=hit(ro,rd,n,id);
+ if(t>9e4)return studio(rd);
+ vec3 p=ro+rd*t,l=normalize(vec3(-.5,.7,.55));
+ if(id==7)return vec3(3.5,3.3,3.);
+ vec3 col=albedo(id)*(.25+1.3*max(dot(n,l),0.));
+ if(id==2)col+=glow(p);
+ float f=id==4?.9:(id==2||id==5)?0.:.05+.9*pow(1.-max(dot(-rd,n),0.),5.);
+ if(f>0.)col+=f*studio(reflect(rd,n));
+ return col;}
+vec3 pack(vec3 c){return sqrt(c/(1.+c));}
+vec3 unpack(vec3 c){c=min(c*c,vec3(.985));return c/(1.-c);}
+`;
+
+/* ---------- the backdrop: path traced once, tile by tile, with depth of field ---------- */
+const BAKE=COMMON+`
+uniform float N;
+vec2 seed;
+float rnd(){seed+=vec2(.1031,.1137);vec3 p=fract(vec3(seed.xyx)*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+vec3 sphere(){float z=rnd()*2.-1.,a=rnd()*6.2832,r=sqrt(1.-z*z);return vec3(r*cos(a),r*sin(a),z);}
+vec3 lit(vec3 p,vec3 n){
+ vec3 m;int id;
+ vec3 key=vec3(-5.5,6.,2.)+vec3(rnd()-.5,rnd()-.5,0.)*3.;
+ vec3 l=normalize(key-p);
+ float s=hit(p+n*.002,l,m,id)>length(key-p)?1.:0.;
+ vec3 c=vec3(2.3,2.15,2.)*max(dot(n,l),0.)*s;
+ vec3 amb=normalize(n+sphere());
+ if(hit(p+n*.002,amb,m,id)>3.)c+=vec3(.22,.21,.27);
+ return c;}
+void main(){
+ vec3 sum=vec3(0);
+ seed=gl_FragCoord.xy*.7131;
+ for(int i=0;i<40;i++){
+  if(float(i)>=N)break;
+  vec2 px=gl_FragCoord.xy+vec2(rnd(),rnd())-.5;
+  vec3 focus=vec3((px-res*.5)*6./res.y,0.);
+  float a=rnd()*6.2832,q=N>1.?sqrt(rnd())*.15:0.;
+  vec3 ro=vec3(q*cos(a),q*sin(a),D),rd=normalize(focus-ro);
+  vec3 col=vec3(0),thru=vec3(1);
+  for(int b=0;b<3;b++){
+   vec3 n;int id;float t=hit(ro,rd,n,id);
+   if(t>9e4){col+=thru*studio(rd);break;}
+   vec3 p=ro+rd*t;
+   if(id==7){col+=thru*vec3(3.5,3.3,3.);break;}
+   float F=.04+.96*pow(1.-max(dot(-rd,n),0.),5.);
+   if(id==2){col+=thru*(albedo(id)*lit(p,n)*.6+glow(p));break;}
+   if(id==5){col+=thru*albedo(id)*lit(p,n)*.7;break;}
+   if(id!=4)col+=thru*albedo(id)*lit(p,n);
+   float rough=id==1?.035+.02*sin(p.x*2.3)*sin(p.z*1.7):.015;
+   thru*=id==4?vec3(.88,.87,.9):vec3(id==1?.18+F*.8:F);
+   ro=p+n*.002;rd=normalize(reflect(rd,n)+sphere()*rough);
+  }
+  sum+=col;
+ }
+ vec3 c=pack(sum/max(N,1.));
+ gl_FragColor=vec4(c+(rnd()-.5)/255.,1.);}`;
+
+/* ---------- live pass: bubbles and chrome letters ---------- */
+const LIVE=COMMON+`
+uniform float t;uniform sampler2D bg,glyph;
+uniform vec4 B[6];  /* centre x,y (world), radius, hole angle */
+uniform vec4 S[6];  /* wobble, wobble axis, letter scale, unused */
+uniform vec3 P[6];  /* puncture direction */
+
+float noise(vec3 p){return sin(p.x*3.1+sin(p.y*2.3+t*.31)*1.7)+sin(p.y*3.7+sin(p.z*2.9-t*.23)*1.9)+sin(p.z*4.3+sin(p.x*3.3+t*.19)*1.5);}
+/* thin-film interference, integrated over visible wavelengths */
+vec3 film(float nm,float cosi){
+ float ct=sqrt(1.-(1.-cosi*cosi)/1.77);
+ vec3 sum=vec3(0),norm=vec3(0);
+ for(int k=0;k<9;k++){
+  float l=410.+float(k)*35.;
+  vec3 w=exp(-pow((vec3(l)-vec3(610.,545.,455.))/vec3(48.,45.,35.),vec3(2.)));
+  float s=sin(6.2832*1.33*nm*ct/l);
+  sum+=w*s*s;norm+=w;}
+ return sum/norm*2.;}
+/* what a ray leaving a bubble sees: the set, or a neighbouring bubble */
+vec3 bounce(vec3 ro,vec3 rd,int self){
+ vec3 c=look(ro,rd);
+ for(int j=0;j<6;j++){
+  if(j==self||B[j].z<.05)continue;
+  vec3 ce=vec3(B[j].xy,0.);
+  float u=ball(ro,rd,ce,B[j].z);
+  if(u>9e4)continue;
+  vec3 n=(ro+rd*u-ce)/B[j].z;
+  float co=abs(dot(n,rd)),F=.03+.6*pow(1.-co,3.);
+  c=c*(1.-F)+studio(reflect(rd,n))*F*film(380.+90.*noise(n),co);}
+ return c;}
+float glyph2(vec2 q,float i){
+ vec2 uv=q/1.5+.5;uv.y=1.-uv.y;
+ vec2 e=abs(q)-.72;
+ if(max(e.x,e.y)>0.)return length(max(e,0.))+.06;
+ float v=texture2D(glyph,(uv+vec2(mod(i,4.),floor(i/4.)))/vec2(4.,2.)).a;
+ return (v-.5)*64.*1.5/256.;}
+float letter(vec3 p,float i){
+ float d=glyph2(p.xy,i)-.008;
+ vec2 w=vec2(d+.045,abs(p.z)-.13+.045);
+ return min(max(w.x,w.y),0.)+length(max(w,0.))-.045;}
+
+void main(){
+ vec2 fc=gl_FragCoord.xy;
+ vec3 col=unpack(texture2D(bg,fc/res).rgb);
+ vec3 ro=vec3(0,0,D),rd=normalize(vec3((fc-res*.5)*6./res.y,0.)-ro);
+ for(int i=0;i<6;i++){
+  float r=B[i].z;if(r<.02)continue;
+  vec3 ce=vec3(B[i].xy,0.);
+  if(length(cross(ro-ce,rd))>r*1.3)continue;
+  float fi=float(i);
+  /* squash and stretch: intersect an ellipsoid */
+  float a=S[i].y,k=S[i].x*.11;
+  mat2 M=mat2(cos(a),sin(a),-sin(a),cos(a));
+  vec3 sc=vec3(1.+k,1.-k,1.)*r;
+  vec3 o=ro-ce,d=rd;
+  o.xy=vec2(dot(M[0],o.xy),dot(M[1],o.xy));d.xy=vec2(dot(M[0],d.xy),dot(M[1],d.xy));
+  o/=sc;d/=sc;
+  float qa=dot(d,d),qb=dot(o,d),h=qb*qb-qa*(dot(o,o)-1.);
+  float cover=clamp(sqrt(max(h,0.)/qa)*r*res.y/6.*.6,0.,1.);
+  if(h<=0.)continue;
+  float t0=(-qb-sqrt(h))/qa,t1=(-qb+sqrt(h))/qa;
+  vec3 behind=col,c=col;
+  vec3 p0=ro+rd*t0,p1=ro+rd*t1;
+  vec3 l0=o+d*t0,l1=o+d*t1;
+  vec3 n0=l0/sc,n1=l1/sc;
+  n0.xy=M*n0.xy;n1.xy=M*n1.xy;
+  n0=normalize(n0+.006*vec3(sin(l0.y*7.+t*2.),sin(l0.z*6.-t*1.7),sin(l0.x*8.+t*1.3))/r);
+  n1=-normalize(n1);
+  float open=B[i].w;
+  bool front=!(open>0.&&dot(normalize(l0),P[i])>cos(open));
+  bool back=!(open>0.&&dot(normalize(l1),P[i])>cos(open));
+  /* back wall of the bubble: inverted reflection seen through the front */
+  if(back){
+   float co=abs(dot(n1,rd)),F=.025+.9*pow(1.-co,4.);
+   float nm=170.+430.*smoothstep(1.,-1.,l1.y)+55.*noise(l1*1.3+fi);
+   c=c*(1.-F*.6)+bounce(p1,reflect(rd,n1),i)*F*film(nm,co)*.8;}
+  /* chrome letter suspended inside: sphere traced */
+  float ls=S[i].z*r*1.28;
+  if(ls>.02){
+   float yaw=.55*sin(t*.45+fi*1.3),pit=.22*sin(t*.37+fi*2.1);
+   mat3 Ry=mat3(cos(yaw),0,-sin(yaw), 0,1,0, sin(yaw),0,cos(yaw));
+   mat3 Rx=mat3(1,0,0, 0,cos(pit),sin(pit), 0,-sin(pit),cos(pit));
+   mat3 Q=Ry*Rx;
+   vec3 lo=(ro-ce)*Q/ls,ld=rd*Q;
+   float b=dot(lo,ld),hh=b*b-dot(lo,lo)+.9;
+   if(hh>0.){
+    float s=-b-sqrt(hh),end=-b+sqrt(hh);
+    for(int j=0;j<64;j++){
+     vec3 q=lo+ld*s;float e=letter(q,fi);
+     if(e<.0015){
+      vec2 z=vec2(.016,0.);
+      vec3 g=normalize(vec3(letter(q+z.xyy,fi)-letter(q-z.xyy,fi),letter(q+z.yxy,fi)-letter(q-z.yxy,fi),letter(q+z.yyx,fi)-letter(q-z.yyx,fi)));
+      vec3 wn=Q*g;
+      wn=normalize(wn+.13*vec3(sin(q.y*5.+t*.7+fi),sin(q.x*4.-t*.5),0.));
+      vec3 rf=reflect(rd,wn),wp=ce+Q*q*ls;
+      vec3 chrome=look(wp,rf)+.55*smoothstep(-.6,.9,rf.y)*vec3(.75,.77,.85)+.9*pow(max(rf.x*.5+rf.y*.5+rf.z*.7,0.),6.);
+      float edge=1.-max(dot(-rd,wn),0.);
+      c=chrome*mix(vec3(.82,.84,.88),film(300.+500.*edge,.8),.22);
+      break;}
+     s+=max(e*.8,.002);
+     if(s>end)break;}}}
+  if(front){
+   float co=abs(dot(n0,rd)),F=.05+.95*pow(1.-co,3.5);
+   float nm=150.+470.*smoothstep(1.,-1.,l0.y)+70.*noise(l0*1.1+fi*2.);
+   vec3 refl=bounce(p0,reflect(rd,n0),i);
+   c=c*(1.-F*.6)+refl*F*mix(film(nm,co),vec3(1),pow(1.-co,6.));}
+  if(open>0.){
+   float e=cos(open)-dot(normalize(l0),P[i]);
+   if(front)c+=vec3(1.4)*smoothstep(.07,0.,e);}
+  col=mix(behind,c,cover);
+ }
+ /* lens: vignette, filmic curve, grain */
+ vec2 v=fc/res-.5;col*=1.-.55*dot(v,v);
+ col*=1.05;col=clamp(col*(2.51*col+.03)/(col*(2.43*col+.59)+.14),0.,1.);
+ col=pow(col,vec3(1./2.2));
+ col+=(fract(sin(dot(fc+fract(t)*91.,vec2(12.9898,78.233)))*43758.5453)-.5)*.022;
+ gl_FragColor=vec4(col,1.);}`;
+
+function program(fs){
+ const p=gl.createProgram();
+ for(const [type,src] of [[gl.VERTEX_SHADER,'attribute vec2 v;void main(){gl_Position=vec4(v,0,1);}'],[gl.FRAGMENT_SHADER,fs]]){
+  const h=gl.createShader(type);gl.shaderSource(h,src);gl.compileShader(h);
+  if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(h));
+  gl.attachShader(p,h)}
+ gl.bindAttribLocation(p,0,'v');gl.linkProgram(p);
+ if(!gl.getProgramParameter(p,gl.LINK_STATUS))console.error(gl.getProgramInfoLog(p));
+ const u={};return{p,u:n=>n in u?u[n]:(u[n]=gl.getUniformLocation(p,n))}}
+const bake=program(BAKE),live=program(LIVE);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+
+function texture(unit){
+ const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);
+ for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
+ for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+ return t}
+const bgTex=texture(0),fbo=gl.createFramebuffer(),glyphTex=texture(1);
+
+/* signed distance field for each letter, so it can be traced as a solid */
+function edt1(f,n){const v=new Int16Array(n),z=new Float64Array(n+1),out=new Float64Array(n);let k=0;z[0]=-1e20;z[1]=1e20;
+ for(let q=1;q<n;q++){let s;while(true){const p=v[k];s=(f[q]+q*q-f[p]-p*p)/(2*q-2*p);if(s<=z[k])k--;else break}v[++k]=q;z[k]=s;z[k+1]=1e20}
+ k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;out[q]=(q-v[k])**2+f[v[k]]}return out}
+function edt(g,n){const col=new Float64Array(n);
+ for(let X=0;X<n;X++){for(let y=0;y<n;y++)col[y]=g[y*n+X];const o=edt1(col,n);for(let y=0;y<n;y++)g[y*n+X]=o[y]}
+ for(let y=0;y<n;y++)g.set(edt1(g.subarray(y*n,y*n+n),n),y*n);return g}
+function glyphs(){
+ const N=256,data=new Uint8Array(N*4*N*2),cv=document.createElement('canvas');cv.width=cv.height=N;
+ const g=cv.getContext('2d',{willReadFrequently:true}),font=s=>`italic 800 ${s}px "Bodoni Moda",Didot,"Bodoni 72",Georgia,serif`;
+ [...WORD].forEach((l,i)=>{
+  g.clearRect(0,0,N,N);g.font=font(200);let m=g.measureText(l);
+  const w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+  g.font=font(200*Math.min(1.25,184/Math.max(w,h)));m=g.measureText(l);g.fillStyle='#000';
+  g.fillText(l,N/2+(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,N/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
+  const a=g.getImageData(0,0,N,N).data,out=new Float64Array(N*N),inn=new Float64Array(N*N);
+  for(let k=0;k<N*N;k++){const on=a[k*4+3]>127;out[k]=on?0:1e12;inn[k]=on?1e12:0}
+  edt(out,N);edt(inn,N);
+  for(let y=0;y<N;y++)for(let X=0;X<N;X++){const k=y*N+X,d=Math.sqrt(out[k])-Math.sqrt(inn[k]);
+   data[((i/4|0)*N+y)*N*4+(i%4)*N+X]=Math.max(0,Math.min(255,Math.round((.5+d/64)*255)))}
+ });
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,glyphTex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.ALPHA,1024,512,0,gl.ALPHA,gl.UNSIGNED_BYTE,data)}
+
+let tiles=[];
+const TX=8,TY=12;
+function renderTile(i,n){
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.useProgram(bake.p);
+ gl.viewport(0,0,c.width,c.height);
+ gl.uniform2f(bake.u('res'),c.width,c.height);gl.uniform1f(bake.u('asp'),W/H);gl.uniform1f(bake.u('N'),n);
+ if(i>=0){const w=Math.ceil(c.width/TX),h=Math.ceil(c.height/TY);gl.enable(gl.SCISSOR_TEST);gl.scissor((i%TX)*w,(i/TX|0)*h,w,h)}
+ gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+function size(){
+ const d=Math.min(devicePixelRatio||1,1.5);W=hero.clientWidth;H=hero.clientHeight;
+ for(const e of [c,fx]){e.width=W*d;e.height=H*d;e.style.width=W+'px';e.style.height=H+'px'}
+ x.setTransform(d,0,0,d,0,0);R=W>H?Math.min(W/12.6,H*.3):Math.min(W*.155,H*.15);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,bgTex);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,c.width,c.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,bgTex,0);
+ renderTile(-1,1); /* instant draft, then refine */
+ tiles=[...Array(TX*TY).keys()]}
+addEventListener('resize',size);size();glyphs();
+document.fonts.load('italic 800 100px "Bodoni Moda"').then(glyphs).catch(()=>{});
+
+/* ---------- motion ---------- */
+const home=i=>W>H?[W*(i+.5)/6,H*(.48+(i%2?.09:-.09))]:[W*(i%2?.69:.31),H*(.11+i*.156)];
+const bs=[...WORD].map((l,i)=>({l,x:home(i)[0],y:home(i)[1],vx:(Math.random()-.5)*30,vy:(Math.random()-.5)*30,s:1,sv:0,w:0,wv:0,a:0,dead:0,p:i*1.7,ls:1,th:0}));
+function pop(b,px,py){
+ if(b.dead||b.s<.6)return;
+ const r=R*b.s;let u=px===undefined?0:(px-b.x)/r,v=px===undefined?.6:(b.y-py)/r;
+ const l=Math.hypot(u,v);if(l>.95){u*=.95/l;v*=.95/l}
+ b.dir=[u,v,Math.sqrt(1-u*u-v*v)];b.th=.001;b.dead=1.9;b.sv=0;
+}
+function shed(b){
+ const [a,e,f]=b.dir,r=R*b.s,h=Math.hypot(a,f)||1,T=[f/h,0,-a/h],Q=[e*T[2]-f*T[1],f*T[0]-a*T[2],a*T[1]-e*T[0]],th=b.th,n=Math.ceil(70*Math.sin(th))+3;
+ for(let i=0;i<n;i++){const g=Math.random()*TAU,[nx,ny,nz]=[0,1,2].map(k=>b.dir[k]*Math.cos(th)+(T[k]*Math.cos(g)+Q[k]*Math.sin(g))*Math.sin(th));
+  if(nz<-.2)continue;
+  const sp=20+Math.random()*60;
+  drops.push({x:b.x+nx*r,y:b.y-ny*r,vx:nx*sp+b.vx,vy:-ny*sp+b.vy,t:.35+Math.random()*.55,size:.5+Math.random()**3*1.8})}
+}
+c.addEventListener('pointerdown',e=>{const k=c.getBoundingClientRect(),px=e.clientX-k.left,py=e.clientY-k.top;
+ const b=bs.find(b=>!b.dead&&Math.hypot(px-b.x,py-b.y)<R*b.s+6);if(b)pop(b,px,py)});
+addEventListener('keydown',e=>bs.filter(b=>b.l===e.key.toLowerCase()).forEach(b=>pop(b)));
+let last_p=null;
+c.addEventListener('pointermove',e=>{const k=c.getBoundingClientRect(),n=[e.clientX-k.left,e.clientY-k.top,e.timeStamp];
+ if(last_p&&n[2]-last_p[2]<80){const dx=n[0]-last_p[0],dy=n[1]-last_p[1];
+  for(const b of bs){const d=Math.hypot(n[0]-b.x,n[1]-b.y),f=Math.max(0,1-d/(R*1.8))*.5;b.vx+=dx*f;b.vy+=dy*f;b.wv+=Math.hypot(dx,dy)*f*.02;if(f>0)b.a=-Math.atan2(dy,dx)}}
+ last_p=n});
+function step(dt,t){
+ bs.forEach((b,i)=>{
+  b.ls+=((b.dead?0:b.s)-b.ls)*Math.min(1,dt*(b.dead?9:14));
+  if(b.dead){b.dead=Math.max(0,b.dead-dt);
+   if(b.th){b.th+=dt*Math.PI/.14;if(b.th<Math.PI)shed(b);else{b.th=0;b.s=0}}
+   return}
+  b.sv+=((1-b.s)*14-b.sv*3.2)*dt;b.s+=b.sv*dt;
+  b.wv+=(-b.w*90-b.wv*2.2)*dt;b.w+=b.wv*dt;
+  const [hx,hy]=home(i);
+  b.vx+=((hx-b.x)*1.4+Math.sin(t*.5+b.p)*9-b.vx*.9)*dt;
+  b.vy+=((hy-b.y)*1.4+Math.cos(t*.7+b.p)*14-b.vy*.9)*dt;
+  b.x+=b.vx*dt;b.y+=b.vy*dt;
+  const r=R*b.s;
+  for(const [p,q,m] of [['x','vx',W],['y','vy',H]]){
+   if(b[p]<r||b[p]>m-r){const to=b[p]<r?r:m-r;if((to-b[p])*b[q]<0){b.wv+=Math.min(3,Math.abs(b[q])/30);b[q]*=-.8;b.a=p==='x'?0:Math.PI/2}b[p]=to}}
+ });
+ for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){
+  const a=bs[i],b=bs[j];if(a.dead||b.dead)continue;
+  const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,o=R*(a.s+b.s)-d;if(o<=0)continue;
+  const nx=dx/d,ny=dy/d;a.x-=nx*o/2;a.y-=ny*o/2;b.x+=nx*o/2;b.y+=ny*o/2;
+  const u=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+  if(u>0){const n=u*.95;a.vx-=n*nx;a.vy-=n*ny;b.vx+=n*nx;b.vy+=n*ny;const hit=Math.min(3,u/30);a.wv+=hit;b.wv+=hit;a.a=b.a=-Math.atan2(ny,nx)}
+ }
+ for(const d of drops){d.vy+=260*dt;const k=Math.exp(-3.5*dt);d.vx*=k;d.vy*=k;d.x+=d.vx*dt;d.y+=d.vy*dt;d.t-=dt}
+ drops=drops.filter(d=>d.t>0);
+}
+function draw(t){
+ gl.useProgram(live.p);gl.viewport(0,0,c.width,c.height);
+ gl.uniform1i(live.u('bg'),0);gl.uniform1i(live.u('glyph'),1);
+ gl.uniform2f(live.u('res'),c.width,c.height);gl.uniform1f(live.u('asp'),W/H);gl.uniform1f(live.u('t'),t%1000);
+ gl.uniform4fv(live.u('B'),bs.flatMap(b=>[(b.x-W/2)*6/H,(H/2-b.y)*6/H,R*b.s*6/H,b.th]));
+ gl.uniform4fv(live.u('S'),bs.flatMap(b=>[b.w,b.a,b.ls,0]));
+ gl.uniform3fv(live.u('P'),bs.flatMap(b=>b.dir||[0,0,1]));
+ gl.drawArrays(gl.TRIANGLES,0,3);
+ x.clearRect(0,0,W,H);x.strokeStyle='#fff';x.lineCap='round';
+ for(const q of drops){x.globalAlpha=Math.min(.85,q.t*2);x.lineWidth=q.size*1.4;x.beginPath();x.moveTo(q.x,q.y);x.lineTo(q.x-q.vx*.025,q.y-q.vy*.025);x.stroke()}
+ x.globalAlpha=1;
+}
+let last=performance.now(),running=true;
+const io=new IntersectionObserver(es=>running=es[0].isIntersecting,{threshold:0});
+io.observe(hero);
+requestAnimationFrame(function f(now){const dt=Math.min(.033,Math.max(0,(now-last)/1000));last=now;
+ if(running){
+  if(tiles.length)renderTile(tiles.shift(),40);
+  step(dt,now/1000);draw(now/1000);
+ }
+ requestAnimationFrame(f)});
+})();
+</script>
 </body>
 </html>
