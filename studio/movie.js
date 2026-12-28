@@ -347,15 +347,18 @@ window.StudioMovie = function (api) {
     'Snow run': { world: 'Snowy village', who: [130], act: ['run'], go: true, sec: 4, music: 'Happy' },
     'Film day': { world: 'Film studio', who: [185], act: ['clap'], music: 'Chill', lines: [[0, 'Quiet, please! And, action!', 'Happy']] }
   };
+  let last = null;
   async function start(name, K) {
-    const I = STARTS[name], SE = api.set(), FP = api.faceParts(), FA = api.faces(), fps = anim.fps, mine = JSON.stringify(state.objs3D.map(e => e.id));
+    const I = typeof name === 'string' ? STARTS[name] : name; if (I !== name) name = I && name; else name = I.name; last = I;
+    const SE = api.set(), FP = api.faceParts(), FA = api.faces(), fps = anim.fps, mine = JSON.stringify(state.objs3D.map(e => e.id));
     K.stop(); K.say('Getting ready…'); K.mark();
     await V().dictionary(); if (JSON.stringify(state.objs3D.map(e => e.id)) !== mine) return;
     // People from an earlier start leave; your own people step out of the picture but stay in the list
-    state.objs3D.filter(e => e.head).forEach(e => { if (e.starter) api.drop(e); else e.hide = true; });
-    const team = I.who.map(n => { const e = api.addHead('Woman'); if (!e) return null; FP.setBody(e, true); FA.wear(e, FA.recipe(n)); e.starter = name; return e; }); if (team.includes(null)) return;
+    const had = I.keep ? state.objs3D.filter(e => e.head && !e.hide && e.starter) : [], keep = had.length >= I.who.length;
+    if (!keep) state.objs3D.filter(e => e.head).forEach(e => { if (e.starter) api.drop(e); else e.hide = true; });
+    const team = keep ? had.slice(0, I.who.length) : I.who.map(n => { const e = api.addHead('Woman'); if (!e) return null; FP.setBody(e, true); FA.wear(e, FA.recipe(n)); e.starter = name; return e; }); if (team.includes(null)) return;
     anim.keys = Object.fromEntries(Object.entries(anim.keys).filter(([id]) => !id.startsWith('cam|')));
-    SE.world(I.world, true);
+    if (!keep) SE.world(I.world, true);
     const n = team.length, spot = state.objs3D.filter(e => e.head && !e.hide), k = 1 / (api.HALF_H * state.imgWidth / state.imgHeight);
     spot.forEach((e, i) => { e.px = +((i - (n - 1) / 2) * 0.95 * k).toFixed(4); e.ry = n > 1 ? (i ? -22 : 22) : 0; if (I.go) e.pz = +(1.25 / api.HALF_H).toFixed(4); });
     // One drawing first, so everyone has a skeleton before they get their moves
@@ -372,6 +375,11 @@ window.StudioMovie = function (api) {
     shot(K, 0, I.song ? 52 : at[1] ? at[1][0] - 2 : anim.frames, v(1), 1.1);
     if (I.lines) at.forEach(([a, b, w], i) => { if (i) shot(K, a - 2, b + 6, i % 3 === 2 ? v(1.1) : face(team[w], i), 1.06); });
     if (I.song) for (let i = 1, q = 52; q < anim.frames - 30; q += 52, i++) shot(K, q, q + 52, i % 2 ? face(team[0], i) : v(1.05, { az: i % 4 ? -20 : 18 }), 1.08);
+    if (I.title) m.items.push({ kind: 'Big title', f0: 2, f1: Math.min(anim.frames, 40), text: I.title, small: '' });
+    if (I.style) m.style = I.style;
+    if (I.sting) m.items.push({ kind: 'Sticker', f0: Math.max(0, anim.frames - 30), f1: anim.frames, text: I.sting, x: 0.5, y: 0.36 });
+    if (I.light && !keep) api.setLight(...I.light);
+    if (I.theme && !keep) window.StudioPresets.dress(I, team, SE);
     state.sel3D = team[0].id; K.done('“' + name + '” is ready. Change the person, the words or the world.'); api.refresh3D(); api.changed(); K.play();
   }
   // Cuts between the heads and the wide view by who is talking
@@ -561,5 +569,5 @@ window.StudioMovie = function (api) {
     step(4, 'Watch and save', made ? group('Watch and save', btn(anim.playing ? 'Stop' : 'Play', () => anim.playing ? K.stop() : K.play()), btn('Save video', () => K.tab('export'), MAIN)) : hint('Record something first.'));
   }
 
-  return { easy, paint, draw, tab, playing, track, clock, encode, audioCodec, hasSound, follow, speak, audio, data: () => state.movie, STARTS, start, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
+  return { easy, paint, draw, tab, playing, track, clock, encode, audioCodec, hasSound, follow, speak, audio, data: () => state.movie, STARTS, start, lastStart: () => last, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
 };
