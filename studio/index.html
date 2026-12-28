@@ -6,6 +6,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>mosaicStudios — 6K WebGL2 Photo & Editorial Grading Workstation</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- three.js for 3D objects (stage 3). Loaded as modules; the editor waits for window.ThreeKit. -->
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+      "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.17/src/index.js",
+      "three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.28/src/index.js"
+  } }
+  </script>
+  <script type="module">
+    window.ThreeKit = null;
+    try {
+      const THREE = await import('three');
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js');
+      const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
+      const { FontLoader } = await import('three/addons/loaders/FontLoader.js');
+      const { TextGeometry } = await import('three/addons/geometries/TextGeometry.js');
+      let font = null;
+      try {
+        font = await new Promise((res, rej) => new FontLoader().load('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json', res, undefined, rej));
+      } catch (e) { window.ThreeKitFontError = e; }
+      window.ThreeKit = { THREE, GLTFLoader, OBJLoader, FBXLoader, TextGeometry, font };
+    } catch (e) { window.ThreeKitError = e; }
+    // Path tracer (MIT). 0.0.28 is the last release with the WebGL engine; later ones are WebGPU only.
+    // Loaded apart so a failure only disables path tracing.
+    try {
+      const P = await import('three-gpu-pathtracer');
+      const { FullScreenQuad } = await import('three/addons/postprocessing/Pass.js');
+      window.ThreeKitPT = { WebGLPathTracer: P.WebGLPathTracer, PhysicalCamera: P.PhysicalCamera, DenoiseMaterial: P.DenoiseMaterial, FullScreenQuad };
+    }
+    catch (e) { window.ThreeKitPTError = e; }
+    window.dispatchEvent(new Event('threekit-ready'));
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -132,6 +167,7 @@
       </button>
 
       <a href="3d.html" class="px-2.5 py-1.5 rounded-md bg-studio-surface hover:bg-zinc-700 border border-studio-border text-zinc-200 font-medium flex items-center gap-1.5 transition" title="Open the 3D studio">3D</a>
+      <button id="btnCharacter" class="px-2.5 py-1.5 rounded-md bg-studio-surface hover:bg-zinc-700 border border-studio-border text-zinc-200 font-medium transition" title="Rig, pose, add faces and animate">Animate</button>
       <input type="file" id="fileInputImage" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/tiff" class="hidden" />
       <input type="file" id="fileInputLut" accept=".cube,.3dl,.look,.xmp,.txt" class="hidden" />
     </div>
@@ -571,6 +607,190 @@
               <p class="text-[10px] text-zinc-500 mt-1">Learned denoiser (MIT, ~2.7 MB, runs in your browser). Runs on images up to 2048 px, then scales back up.</p>
             </div>
 
+            <!-- Text: type on the canvas, per-letter styling, text on an arc, font finder -->
+            <div class="global-only-control">
+              <div class="flex justify-between mb-1">
+                <label class="text-zinc-300">Text</label>
+                <span class="text-[10px] text-zinc-500">T, then click the photo. Double-click a box to edit.</span>
+              </div>
+              <div class="flex items-center gap-2 mb-2">
+                <button id="btnTextTool" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">T Add text: Off</button>
+                <button id="btnTextDelete" class="text-[11px] text-zinc-400 hover:text-white">Delete selected</button>
+              </div>
+              <div id="txtPanel" class="hidden space-y-2">
+                <div class="flex items-center gap-2">
+                  <button id="txtBold" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 font-bold">B</button>
+                  <button id="txtItalic" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 italic">I</button>
+                  <input type="color" id="txtColor" value="#ffffff" class="h-6 w-8 bg-transparent cursor-pointer" />
+                </div>
+                <label class="text-[10px] text-zinc-400">Size <span id="val-txtSize">6</span>% of height</label>
+                <input type="range" id="param-txtSize" class="studio-slider" min="1" max="30" step="0.5" value="6" />
+                <label class="text-[10px] text-zinc-400">Arc (text on a curve) <span id="val-txtArc">0</span></label>
+                <input type="range" id="param-txtArc" class="studio-slider" min="-100" max="100" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Word art preset (stays editable text)</label>
+                <div id="txtPresets" class="grid grid-cols-3 gap-1"></div>
+                <label class="text-[10px] text-zinc-400">Warp</label>
+                <div id="txtWarps" class="flex flex-wrap gap-1"></div>
+                <label class="text-[10px] text-zinc-400">Warp amount <span id="val-txtWarp">40</span></label>
+                <input type="range" id="param-txtWarp" class="studio-slider" min="0" max="100" step="1" value="40" />
+                <label class="text-[10px] text-zinc-400">Letters: click one, then style it</label>
+                <div id="txtLetters" class="flex flex-wrap gap-1"></div>
+                <div class="flex items-center gap-2">
+                  <input type="color" id="txtLetterColor" value="#ffffff" class="h-6 w-8 bg-transparent cursor-pointer" />
+                  <button id="txtLetterBold" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300">Bold letter</button>
+                  <button id="txtLetterReset" class="text-[11px] text-zinc-400 hover:text-white">Reset letter</button>
+                </div>
+                <label class="text-[10px] text-zinc-400">Font: each name is shown in its own font. Dimmed = not installed on this computer.</label>
+                <input type="text" id="txtFontSearch" placeholder="Search fonts" class="w-full text-[11px] bg-transparent border border-studio-border rounded px-2 py-1 text-zinc-200" />
+                <div id="txtFontList" class="max-h-48 overflow-y-auto space-y-0.5"></div>
+              </div>
+            </div>
+
+            <!-- 3D: import GLB/GLTF/OBJ/FBX, or extrude the selected text -->
+            <div class="global-only-control">
+              <div class="flex justify-between mb-1">
+                <label class="text-zinc-300">3D objects</label>
+              </div>
+              <p id="status3D" class="text-[10px] text-zinc-500 mb-2">Imported models and extruded text render over the photo.</p>
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <button id="btnImport3D" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Import 3D (GLB, GLTF, OBJ, FBX)</button>
+                <button id="btnExtrudeText" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Extrude selected text</button>
+                <input type="file" id="fileInput3D" accept=".glb,.gltf,.obj,.fbx" class="hidden" />
+              </div>
+              <div id="obj3DList" class="space-y-0.5 mb-2"></div>
+              <div id="obj3DPanel" class="hidden space-y-2">
+                <label class="text-[10px] text-zinc-400">Rotate X <span id="val-rotX">0</span>°</label>
+                <input type="range" id="param-rotX" class="studio-slider" min="-180" max="180" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Rotate Y <span id="val-rotY">0</span>°</label>
+                <input type="range" id="param-rotY" class="studio-slider" min="-180" max="180" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Rotate Z <span id="val-rotZ">0</span>°</label>
+                <input type="range" id="param-rotZ" class="studio-slider" min="-180" max="180" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Scale <span id="val-s3">1</span></label>
+                <input type="range" id="param-s3" class="studio-slider" min="0.1" max="3" step="0.01" value="1" />
+                <label class="text-[10px] text-zinc-400">Move X <span id="val-px3">0</span></label>
+                <input type="range" id="param-px3" class="studio-slider" min="-1" max="1" step="0.01" value="0" />
+                <label class="text-[10px] text-zinc-400">Move Y <span id="val-py3">0</span></label>
+                <input type="range" id="param-py3" class="studio-slider" min="-1" max="1" step="0.01" value="0" />
+                <div id="obj3DTextOnly" class="space-y-2">
+                  <label class="text-[10px] text-zinc-400">Extrude depth <span id="val-depth">0.2</span></label>
+                  <input type="range" id="param-depth" class="studio-slider" min="0.02" max="0.6" step="0.01" value="0.2" />
+                </div>
+                <div class="flex items-center gap-2">
+                  <label class="text-[10px] text-zinc-400" for="sel3DMat">Material</label>
+                  <select id="sel3DMat" class="flex-1 text-[11px] bg-[#18181b] border border-studio-border rounded px-1 py-0.5 text-zinc-200">
+                    <option value="original">Original</option>
+                    <option value="matte">Matte</option>
+                    <option value="glossy">Glossy</option>
+                    <option value="metal">Metal</option>
+                    <option value="glass">Glass</option>
+                  </select>
+                  <input type="color" id="obj3DColor" aria-label="Object colour" value="#ffffff" class="h-6 w-8 bg-transparent cursor-pointer" />
+                </div>
+                <div id="obj3DRoughRow">
+                  <label class="text-[10px] text-zinc-400">Roughness <span id="val-rough3">0.2</span></label>
+                  <input type="range" id="param-rough3" class="studio-slider" min="0" max="1" step="0.01" value="0.2" />
+                </div>
+                <button id="btnDelete3D" class="text-[11px] text-zinc-400 hover:text-white">Remove selected 3D object</button>
+              </div>
+            </div>
+
+            <!-- Rig: bones, forward kinematics, inverse kinematics, saved poses -->
+            <div class="global-only-control">
+              <div class="flex justify-between mb-1">
+                <label class="text-zinc-300">Rig</label>
+              </div>
+              <p id="rigStatus" class="text-[10px] text-zinc-500 mb-2">Select an imported model that has a skeleton.</p>
+              <div id="rigBody" class="hidden space-y-2">
+                <label class="text-[10px] text-zinc-400">Bones (click one to pose it)</label>
+                <div id="rigBones" class="max-h-32 overflow-y-auto space-y-0.5"></div>
+                <label class="text-[10px] text-zinc-400">Forward kinematics: rotate the selected bone</label>
+                <label class="text-[10px] text-zinc-400">X <span id="val-fkX">0</span>°</label>
+                <input type="range" id="param-fkX" class="studio-slider" min="-180" max="180" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Y <span id="val-fkY">0</span>°</label>
+                <input type="range" id="param-fkY" class="studio-slider" min="-180" max="180" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Z <span id="val-fkZ">0</span>°</label>
+                <input type="range" id="param-fkZ" class="studio-slider" min="-180" max="180" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Inverse kinematics: chain length <span id="val-ikLen">2</span></label>
+                <input type="range" id="param-ikLen" class="studio-slider" min="1" max="4" step="1" value="2" />
+                <label class="text-[10px] text-zinc-400">Target offset from the selected bone's tip</label>
+                <input type="range" id="param-tgX" class="studio-slider" min="-1" max="1" step="0.01" value="0" />
+                <input type="range" id="param-tgY" class="studio-slider" min="-1" max="1" step="0.01" value="0" />
+                <input type="range" id="param-tgZ" class="studio-slider" min="-1" max="1" step="0.01" value="0" />
+                <div class="flex flex-wrap gap-2">
+                  <button id="btnSolveIK" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Solve IK to target</button>
+                  <button id="btnResetRig" class="text-[11px] text-zinc-400 hover:text-white">Reset rig</button>
+                  <button id="btnCheckRig" class="text-[11px] text-zinc-400 hover:text-white">Check humanoid bones</button>
+                </div>
+                <label class="text-[10px] text-zinc-400">Poses</label>
+                <div class="flex items-center gap-1">
+                  <input type="text" id="poseName" placeholder="Pose name" class="flex-1 text-[11px] bg-transparent border border-studio-border rounded px-2 py-1 text-zinc-200" />
+                  <button id="btnSavePose" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Save pose</button>
+                </div>
+                <div id="poseList" class="space-y-0.5"></div>
+                <p id="rigNote" class="text-[10px] text-zinc-500"></p>
+              </div>
+            </div>
+
+            <!-- Path tracing: ray-traced 3D layer, refined over several samples -->
+            <div class="global-only-control">
+              <label class="text-zinc-300 block mb-1">Path tracing</label>
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <label class="text-[11px] text-zinc-300 flex items-center gap-1"><input type="checkbox" id="chkPT" /> Path trace 3D layer</label>
+                <select id="selPTQuality" aria-label="Path tracing quality" class="text-[11px] bg-[#18181b] border border-studio-border rounded px-1 py-0.5 text-zinc-200">
+                  <option value="draft">Draft (48 samples)</option>
+                  <option value="good">Good (128 samples)</option>
+                  <option value="high">High (512 samples)</option>
+                </select>
+              </div>
+              <p id="ptStatus" class="text-[10px] text-zinc-500 mb-2">Off. 3D objects use the fast preview.</p>
+              <div class="flex items-center gap-2 mb-2">
+                <label class="text-[10px] text-zinc-400" for="selEnv3D">Reflections</label>
+                <select id="selEnv3D" class="flex-1 text-[11px] bg-[#18181b] border border-studio-border rounded px-1 py-0.5 text-zinc-200">
+                  <option value="studio">Studio lights</option>
+                  <option value="photo">Your photo</option>
+                </select>
+              </div>
+              <div id="ptOptions" class="hidden space-y-2">
+                <label class="text-[10px] text-zinc-400">Light bounces <span id="val-ptBounces">5</span></label>
+                <input type="range" id="param-ptBounces" class="studio-slider" min="1" max="12" step="1" value="5" />
+                <label class="text-[10px] text-zinc-400">Shadow softness <span id="val-ptSoft">2</span></label>
+                <input type="range" id="param-ptSoft" class="studio-slider" min="0" max="6" step="0.1" value="2" />
+                <label class="text-[10px] text-zinc-400">Lens blur <span id="val-ptBlur">0</span></label>
+                <input type="range" id="param-ptBlur" class="studio-slider" min="0" max="100" step="1" value="0" />
+                <label class="text-[10px] text-zinc-400">Focus, back to front <span id="val-ptFocus">0</span></label>
+                <input type="range" id="param-ptFocus" class="studio-slider" min="-1" max="1" step="0.01" value="0" />
+                <label class="text-[11px] text-zinc-300 flex items-center gap-1"><input type="checkbox" id="chkPTDenoise" checked /> Denoise when finished</label>
+              </div>
+            </div>
+
+            <!-- Auto-rig for unrigged models, and weight painting for skinned ones -->
+            <div class="global-only-control">
+              <label class="text-zinc-300 block mb-1">Auto-rig and weight paint</label>
+              <div id="autoRigBox" class="hidden space-y-2">
+                <p class="text-[10px] text-zinc-500">This model has no skeleton. For a person, use Animate at the top. This adds a simple bone chain along the longest side, good for tails, snakes and tentacles.</p>
+                <label class="text-[10px] text-zinc-400">Bones <span id="val-arBones">4</span></label>
+                <input type="range" id="param-arBones" class="studio-slider" min="2" max="8" step="1" value="4" />
+                <button id="btnAutoRig" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Add bone chain</button>
+              </div>
+              <div id="paintBox" class="hidden space-y-2">
+                <div class="flex flex-wrap gap-2">
+                  <button id="btnPaintWeights" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Paint weights: Off</button>
+                  <button id="btnPaintMode" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Mode: Add</button>
+                </div>
+                <label class="text-[10px] text-zinc-400">Brush size <span id="val-brush">0.2</span></label>
+                <input type="range" id="param-brush" class="studio-slider" min="0.02" max="1" step="0.01" value="0.2" />
+                <label class="text-[10px] text-zinc-400">Strength <span id="val-paintStr">0.5</span></label>
+                <input type="range" id="param-paintStr" class="studio-slider" min="0.05" max="1" step="0.05" value="0.5" />
+                <p class="text-[10px] text-zinc-500">Paints the bone selected in the Rig list. Drag on the model. Red follows the bone fully, blue not at all.</p>
+              </div>
+            </div>
+
+            <!-- Animation lives in the dock (character.js) -->
+            <div class="global-only-control">
+              <label class="text-zinc-300 block mb-1">Animation</label>
+              <button id="btnOpenDock" class="text-[11px] px-2 py-1 rounded border border-studio-border text-zinc-300 hover:text-white">Open the animation timeline</button>
+            </div>
+
             <!-- Pixel Glow: paint glowing colour onto specific pixels -->
             <div class="global-only-control">
               <div class="flex justify-between mb-1">
@@ -643,6 +863,9 @@
       </div>
     </aside>
   </div>
+
+  <!-- Character and animation dock: built by character.js -->
+  <section id="csDock" aria-label="Character and animation" class="hidden shrink-0 bg-studio-panel border-t border-studio-border"></section>
 
   <!-- EXPORT MODAL (6K NATIVE RESOLUTION & ZERO-LOSS PIPELINE) -->
   <div id="exportModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -717,6 +940,7 @@
   <!-- ===================================================================== -->
   <!-- APPLICATION LOGIC: WEBGL2 ENGINE, 140 SHADER PRESETS, LUTS & 6K EXPORT -->
   <!-- ===================================================================== -->
+  <script src="character.js"></script>
   <script>
     (() => {
       'use strict';
@@ -811,6 +1035,15 @@
         isDrawingMask: false,
         activeDragHandle: null,
         glow: { paint: false, color: '#ffb347', size: 40, amount: 60, hasPaint: false },
+        // Text boxes: positions are image UV (0..1), size is % of image height
+        texts: [], selectedTextId: null, textTool: false,
+        // 3D objects: imported models and extruded text. Rendered by three.js into a transparent layer.
+        objs3D: [], sel3D: null, obj3DDirty: true,
+        // Animation: keys[trackId] = [{f, v, ease}]. See character.js for the track names.
+        anim: { fps: 24, frames: 72, frame: 0, playing: false, autokey: true, onion: false, exporting: false, keys: {} },
+        cam3: { az: 0, tilt: 0, zoom: 1, x: 0, y: 0, roll: 0 },
+        light3: { az: 26.6, el: 33.9, int: 1.3 },
+        shadow3: { on: 'off', strength: 60, pos: -0.5, tilt: 0 },
         preAIImage: null,
         pointerPosCanvas: { x: -999, y: -999 },
 
@@ -1521,6 +1754,10 @@
         uniform float u_denoise;   // 0..100, edge-preserving denoise strength
         uniform sampler2D u_glowTex; // rgb = glow colour, a = painted amount
         uniform float u_glowAmt;     // 0..1 glow strength (0 = off)
+        uniform sampler2D u_textTex; // text layer: rgba (unpremultiplied)
+        uniform float u_textOn;      // 1 when there are text boxes
+        uniform sampler2D u_objTex;  // 3D layer: rgba (unpremultiplied)
+        uniform float u_objOn;       // 1 when there are 3D objects
         uniform float u_lutIntensity;
 
         // 140 Creative & Editorial Shader Filter Uniforms
@@ -2407,6 +2644,18 @@
             col = mix(col, core.rgb, core.a * u_glowAmt * 0.5);                      // painted core
           }
 
+          // --- TEXT LAYER: type boxes sit over the graded photo (and export with it) ---
+          if (u_textOn > 0.5) {
+            vec4 tx = texture(u_textTex, v_texCoord);
+            col = mix(col, tx.rgb, tx.a);
+          }
+
+          // --- 3D LAYER: imported models and extruded text, rendered by three.js ---
+          if (u_objOn > 0.5) {
+            vec4 ob = texture(u_objTex, v_texCoord);
+            col = mix(col, ob.rgb, ob.a);
+          }
+
           if (u_grain > 0.001) {
             float n = (hash12(v_texCoord * 1200.0) - 0.5) * (u_grain * 0.0022);
             col += vec3(n);
@@ -2568,6 +2817,7 @@
         state.imgWidth = w;
         state.imgHeight = h;
         initGlowBuffer();
+        initTextBuffer();
 
         // If the photo is larger than the GPU allows, resample it on a 2D canvas first
         let uploadSource = sourceEl;
@@ -2829,6 +3079,7 @@
       function render() {
         if (!state.image) return;
 
+        if (state.obj3DDirty && state.objs3D.length) render3D();
         gl.viewport(0, 0, glCanvas.width, glCanvas.height);
 
         const g = state.global;
@@ -2853,6 +3104,10 @@
         gl.uniform1f(uniforms.u_denoise, g.denoise || 0);
         gl.uniform1i(uniforms.u_glowTex, 5);
         gl.uniform1f(uniforms.u_glowAmt, state.glow.hasPaint ? state.glow.amount / 100 : 0);
+        gl.uniform1i(uniforms.u_textTex, 6);
+        gl.uniform1f(uniforms.u_textOn, state.texts.length ? 1 : 0);
+        gl.uniform1i(uniforms.u_objTex, 7);
+        gl.uniform1f(uniforms.u_objOn, state.objs3D.length ? 1 : 0);
         gl.uniform1f(uniforms.u_lutIntensity, state.activeLutId === 'none' ? 0 : g.lutIntensity);
 
         // 140 Creative & Editorial Shader Uniforms
@@ -2938,7 +3193,8 @@
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
         drawViewportOverlays();
-        scheduleHistogramUpdate();
+        if (!state.anim.exporting) CS.drawOverlay();
+        if (!state.anim.playing && !state.anim.exporting) scheduleHistogramUpdate();
       }
 
       // Convert normalized image UV (0..1) to overlayCanvas screen pixels
@@ -3164,18 +3420,15 @@
           const rect = canvas.getBoundingClientRect();
           const mx = ((e.clientX - rect.left) / rect.width) * w;
           const my = ((e.clientY - rect.top) / rect.height) * h;
-          let best = -1;
-          let minDist = 24;
-          state.global.curvePoints.forEach((yVal, i) => {
-            const cx = (i / (state.global.curvePoints.length - 1)) * w;
-            const cy = h - yVal * h;
-            const d = Math.hypot(mx - cx, my - cy);
-            if (d < minDist) { minDist = d; best = i; }
-          });
-          if (best !== -1) {
-            draggingIdx = best;
-            canvas.setPointerCapture(e.pointerId);
-          }
+          // Grab the node in the nearest column, from anywhere in the graph (no hit radius).
+          const n = state.global.curvePoints.length;
+          const best = Math.max(0, Math.min(n - 1, Math.round((mx / w) * (n - 1))));
+          draggingIdx = best;
+          state.global.curvePoints[best] = 1.0 - Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+          canvas.setPointerCapture(e.pointerId);
+          syncToneCurveToGPU();
+          drawCurve();
+          render();
         });
 
         canvas.addEventListener('pointermove', (e) => {
@@ -3300,6 +3553,1492 @@
         state.glow.hasPaint = false;
         render();
       });
+
+      /* -------------------------------------------------------------------
+         TEXT (stage 1): type on the canvas, several boxes, per-letter colour
+         and bold, text on an arc, and a font finder with live previews.
+         Boxes are drawn into a 2D canvas the size of the image and composited
+         in the shader, so they export with the photo.
+      ------------------------------------------------------------------- */
+      const TEXT_FONTS = [
+        'Georgia', 'Palatino Linotype', 'Times New Roman', 'Garamond', 'Book Antiqua', 'Cambria',
+        'Impact', 'Arial Black', 'Arial', 'Helvetica', 'Verdana', 'Tahoma', 'Trebuchet MS',
+        'Century Gothic', 'Franklin Gothic Medium', 'Gill Sans MT', 'Segoe UI Black', 'Bahnschrift',
+        'Rockwell', 'Cooper Black', 'Courier New', 'Consolas', 'Lucida Console', 'Brush Script MT',
+        'Segoe Script', 'Lucida Handwriting', 'Comic Sans MS', 'Bradley Hand', 'Ink Free',
+        'Copperplate Gothic', 'Papyrus', 'Chiller', 'Stencil', 'Monotype Corsiva'
+      ];
+      let txCanvas = null;
+      let txScratch = null;    // scratch canvas for warping
+      let txTex = null;
+      let txDrag = null;       // { id, du, dv } while dragging a text box
+      let txInput = null;      // the textarea used while typing into a box
+      let txEditId = null;     // id of the box being typed into
+      const txMeasure = document.createElement('canvas').getContext('2d');
+      const txInstalledCache = {};
+      const txId = (id) => document.getElementById(id);
+
+      function newTextBox(u, v) {
+        return {
+          id: 'tx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          text: '', x: u, y: v, size: 6, color: '#ffffff', font: 'Georgia',
+          bold: false, italic: false, arc: 0, styles: [], selChar: -1, _b: null,
+          preset: 'none', warp: 'none', warpAmt: 40, reveal: 100, opacity: 100
+        };
+      }
+
+      function selectedText() {
+        return state.texts.find(t => t.id === state.selectedTextId) || null;
+      }
+
+      // A font is installed if text in it measures differently from the monospace fallback.
+      function fontIsInstalled(name) {
+        if (name in txInstalledCache) return txInstalledCache[name];
+        const probe = (f) => { txMeasure.font = `72px ${f}`; return txMeasure.measureText('mmmmmwwwwliIlo1@#').width; };
+        txInstalledCache[name] = probe(`"${name}", monospace`) !== probe('monospace');
+        return txInstalledCache[name];
+      }
+
+      function txFont(t, px, s) {
+        const bold = s && s.bold !== undefined ? s.bold : t.bold;
+        return `${t.italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${px}px "${t.font}"`;
+      }
+
+      // Lays out one box (straight or on an arc), draws it, and returns its bounds in image UV.
+      function layoutAndDrawText(ctx, t, W, H) {
+        const px = Math.max(4, (t.size / 100) * H);
+        const chars = [...(t.text || '')];
+        if (!chars.length) return null;
+        const items = chars.map((ch, i) => {
+          const s = t.styles[i];
+          ctx.font = txFont(t, px, s);
+          return { ch, s, w: ctx.measureText(ch).width };
+        });
+        const total = items.reduce((a, it) => a + it.w, 0) || 1;
+        const cx = t.x * W, cy = t.y * H;
+        const placed = [];
+        if (!t.arc) {
+          let x = cx - total / 2;
+          items.forEach(it => { placed.push({ ...it, x: x + it.w / 2, y: cy, rot: 0 }); x += it.w; });
+        } else {
+          // Arc: the text follows a circle. Positive bows up, negative bows down.
+          const k = Math.max(-1, Math.min(1, t.arc / 100));
+          const sweep = k * Math.PI * 0.9;
+          const R = total / Math.abs(sweep);
+          const sign = Math.sign(k);
+          const ccx = cx, ccy = cy + sign * R;
+          let s = 0;
+          items.forEach(it => {
+            const mid = s + it.w / 2; s += it.w;
+            const th = -sweep / 2 + sweep * (mid / total);
+            placed.push({ ...it, x: ccx + R * Math.sin(th), y: ccy - sign * R * Math.cos(th), rot: sign * th });
+          });
+        }
+        // Word art: the preset draws its back layers, then its face, all from the live text
+        const wa = WORD_ART[t.preset] || WORD_ART.none;
+        // Typewriter reveal hides letters but keeps the layout, so nothing shifts as they appear
+        const shown = placed.slice(0, Math.round(placed.length * (t.reveal === undefined ? 100 : t.reveal) / 100));
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, (t.opacity === undefined ? 100 : t.opacity) / 100));
+        if (wa.back) wa.back(ctx, shown, t, px);
+        wa.face(ctx, shown, t, px);
+        ctx.restore();
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        placed.forEach(p => {
+          x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
+          x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+        });
+        const pad = px * (0.6 + wa.pad);
+        return { x0: (x0 - pad) / W, y0: (y0 - pad) / H, x1: (x1 + pad) / W, y1: (y1 + pad) / H };
+      }
+
+      // Word art. Each preset is a stack of passes drawn per letter, so the text stays live and editable.
+      const txLetter = (p, base) => (p.s && p.s.color) || base;
+      const txGrad = (ctx, px, stops) => {
+        const g = ctx.createLinearGradient(0, -px * 0.5, 0, px * 0.5); // local space: each letter gets its own band
+        stops.forEach(([o, c]) => g.addColorStop(o, c));
+        return g;
+      };
+
+      // One pass over every letter: offsets, outline, fill and glow are all in fractions of the text size.
+      function txLayer(ctx, placed, t, px, o) {
+        placed.forEach(p => {
+          ctx.save();
+          ctx.translate(p.x + (o.dx || 0) * px, p.y + (o.dy || 0) * px);
+          ctx.rotate(p.rot);
+          ctx.font = txFont(t, px, p.s);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = px * o.blur; }
+          if (o.stroke) {
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = px * o.lw;
+            ctx.strokeStyle = typeof o.stroke === 'function' ? o.stroke(p, ctx) : o.stroke;
+            ctx.strokeText(p.ch, 0, 0);
+          }
+          if (o.fill) {
+            ctx.fillStyle = typeof o.fill === 'function' ? o.fill(p, ctx) : o.fill;
+            ctx.fillText(p.ch, 0, 0);
+          }
+          ctx.restore();
+        });
+      }
+
+      const WORD_ART = {
+        none: { label: 'Plain', css: 'color:#fff', pad: 0,
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { fill: (p) => txLetter(p, t.color) }) },
+        chrome: { label: 'Chrome', css: 'background:linear-gradient(#fff,#8a9bb0 48%,#1f2937 52%,#e5e7eb);-webkit-background-clip:text;background-clip:text;color:transparent', pad: 0.1,
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, {
+            stroke: '#0b1020', lw: 0.035,
+            fill: (p, x) => txLetter(p, txGrad(x, px, [[0, '#ffffff'], [0.45, '#8a9bb0'], [0.5, '#1f2937'], [0.55, '#d1d5db'], [1, '#64748b']]))
+          }) },
+        gold: { label: 'Gold', css: 'background:linear-gradient(#fff3b0,#f5c542 45%,#b8860b 55%,#ffe08a);-webkit-background-clip:text;background-clip:text;color:transparent', pad: 0.1,
+          back: (c, pl, t, px) => txLayer(c, pl, t, px, { dx: 0.02, dy: 0.03, fill: '#3b2500' }),
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, {
+            stroke: '#5c3a00', lw: 0.035,
+            fill: (p, x) => txLetter(p, txGrad(x, px, [[0, '#fff3b0'], [0.4, '#f5c542'], [0.55, '#b8860b'], [1, '#ffe08a']]))
+          }) },
+        neon: { label: 'Neon', css: 'color:#fff;text-shadow:0 0 6px #f0f,0 0 12px #f0f', pad: 0.5,
+          back: (c, pl, t, px) => {
+            txLayer(c, pl, t, px, { fill: t.color, glow: t.color, blur: 0.5 });
+            txLayer(c, pl, t, px, { fill: t.color, glow: t.color, blur: 0.18 });
+          },
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { fill: (p) => txLetter(p, '#ffffff'), stroke: t.color, lw: 0.03, glow: t.color, blur: 0.15 }) },
+        graffiti: { label: 'Graffiti', css: 'color:#fff;text-shadow:2px 2px 0 #000;font-weight:900', pad: 0.3,
+          back: (c, pl, t, px) => {
+            txLayer(c, pl, t, px, { dx: 0.05, dy: 0.05, fill: '#000' });
+            txLayer(c, pl, t, px, { stroke: '#000', lw: 0.14, fill: '#000' });
+          },
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { stroke: '#000', lw: 0.025, fill: (p) => txLetter(p, t.color) }) },
+        retro: { label: 'Retro', css: 'color:#fde68a;text-shadow:3px 3px 0 #c2410c,6px 6px 0 #7c2d12', pad: 0.2,
+          back: (c, pl, t, px) => { for (let i = 1; i <= 8; i++) txLayer(c, pl, t, px, { dx: i * 0.012, dy: i * 0.012, fill: '#7c2d12' }); },
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { stroke: '#2b0a00', lw: 0.02, fill: (p) => txLetter(p, t.color) }) },
+        block3d: { label: '3D block', css: 'color:#fff;text-shadow:1px 1px 0 #1e3a8a,2px 2px 0 #1e3a8a,3px 3px 0 #1e3a8a', pad: 0.2,
+          back: (c, pl, t, px) => { for (let i = 1; i <= 14; i++) txLayer(c, pl, t, px, { dx: i * 0.01, dy: i * 0.012, fill: '#0f172a' }); },
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { stroke: '#0f172a', lw: 0.01, fill: (p) => txLetter(p, t.color) }) },
+        bubble: { label: 'Bubble', css: 'color:#7dd3fc;text-shadow:0 0 4px #fff,0 0 2px #fff', pad: 0.2,
+          back: (c, pl, t, px) => txLayer(c, pl, t, px, { stroke: 'rgba(255,255,255,0.95)', lw: 0.14, fill: 'rgba(255,255,255,0.95)' }),
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { stroke: 'rgba(255,255,255,0.9)', lw: 0.03, fill: (p) => txLetter(p, t.color) }) },
+        glitch: { label: 'Glitch', css: 'color:#fff;text-shadow:-2px 0 #ff0040,2px 0 #00e5ff', pad: 0.1,
+          back: (c, pl, t, px) => {
+            txLayer(c, pl, t, px, { dx: -0.03, fill: '#ff0040' });
+            txLayer(c, pl, t, px, { dx: 0.03, fill: '#00e5ff' });
+          },
+          face: (c, pl, t, px) => txLayer(c, pl, t, px, { fill: (p) => txLetter(p, t.color) }) }
+      };
+
+      // Warp: draw the word art into a scratch canvas, then re-draw it one pixel column at a time, shifted or scaled.
+      function drawWarped(ctx, t, W, H) {
+        const sctx = txScratch.getContext('2d');
+        sctx.clearRect(0, 0, W, H);
+        const b = layoutAndDrawText(sctx, t, W, H);
+        if (!b) return null;
+        const x0 = Math.max(0, Math.floor(b.x0 * W)), x1 = Math.min(W, Math.ceil(b.x1 * W));
+        const y0 = Math.max(0, Math.floor(b.y0 * H)), y1 = Math.min(H, Math.ceil(b.y1 * H));
+        const rw = x1 - x0, rh = y1 - y0;
+        if (rw < 1 || rh < 1) return b;
+        const amt = (t.warpAmt || 0) / 100;
+        const cy = y0 + rh / 2;
+        for (let i = 0; i < rw; i++) {
+          const u = rw > 1 ? i / (rw - 1) : 0;
+          let dy = 0, s = 1;
+          if (t.warp === 'wave') dy = amt * rh * 0.3 * Math.sin(u * Math.PI * 3);
+          else if (t.warp === 'bulge') s = 1 + amt * 0.9 * (1 - Math.pow(2 * u - 1, 2));
+          else if (t.warp === 'perspective') s = 1 + amt * 0.6 * (1 - 2 * u);
+          const dh = rh * s;
+          ctx.drawImage(txScratch, x0 + i, y0, 1, rh, x0 + i, cy - dh / 2 + dy, 1, dh);
+        }
+        const grow = rh * amt * 0.8;
+        return { x0: b.x0, x1: b.x1, y0: (y0 - grow) / H, y1: (y1 + grow) / H };
+      }
+
+      function drawTexts() {
+        if (!txCanvas) return;
+        const ctx = txCanvas.getContext('2d');
+        const W = txCanvas.width, H = txCanvas.height;
+        ctx.clearRect(0, 0, W, H);
+        state.texts.forEach(t => {
+          t._b = (t.warp && t.warp !== 'none') ? drawWarped(ctx, t, W, H) : layoutAndDrawText(ctx, t, W, H);
+        });
+        uploadTextToGPU();
+      }
+
+      function uploadTextToGPU() {
+        if (!txCanvas || !txTex) return;
+        gl.activeTexture(gl.TEXTURE6);
+        gl.bindTexture(gl.TEXTURE_2D, txTex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, txCanvas);
+      }
+
+      // Called on every image upload. Text boxes are stored in UV, so they survive a resize or an AI denoise.
+      function initTextBuffer() {
+        if (!txTex) txTex = gl.createTexture();
+        const scale = Math.min(1, 2048 / Math.max(state.imgWidth, state.imgHeight));
+        txCanvas = document.createElement('canvas');
+        txCanvas.width = Math.max(1, Math.round(state.imgWidth * scale));
+        txCanvas.height = Math.max(1, Math.round(state.imgHeight * scale));
+        txScratch = document.createElement('canvas');
+        txScratch.width = txCanvas.width;
+        txScratch.height = txCanvas.height;
+        drawTexts();
+      }
+
+      function hitText(u, v) {
+        for (let i = state.texts.length - 1; i >= 0; i--) {
+          const b = state.texts[i]._b;
+          if (b && u >= b.x0 && u <= b.x1 && v >= b.y0 && v <= b.y1) return state.texts[i];
+        }
+        return null;
+      }
+
+      function refreshTexts() {
+        drawTexts();
+        render();
+        updateTextPanel();
+      }
+
+      function closeTextEditor() {
+        const ed = txInput;
+        if (!ed) return;
+        txInput = null;
+        txEditId = null;
+        ed.remove();
+        const t = selectedText();
+        if (t && !t.text.trim()) {
+          state.texts = state.texts.filter(x => x.id !== t.id);
+          state.selectedTextId = null;
+        }
+        refreshTexts();
+      }
+
+      function openTextEditor(t) {
+        closeTextEditor();
+        state.selectedTextId = t.id;
+        txEditId = t.id;
+        const ta = document.createElement('textarea');
+        ta.value = t.text;
+        ta.rows = 1;
+        ta.cols = Math.max(4, [...t.text].length + 1);
+        ta.spellcheck = false;
+        ta.setAttribute('aria-label', 'Text box');
+        // Transparent text: the drawn text underneath shows the real styling while you type.
+        ta.style.cssText = 'position:absolute;z-index:20;transform:translate(-50%,-50%);background:rgba(96,165,250,0.12);border:1px dashed #60a5fa;color:transparent;caret-color:#fff;outline:none;resize:none;overflow:hidden;white-space:pre;padding:2px 4px;font:16px sans-serif;line-height:1.2;';
+        const p = uvToScreen(t.x, t.y);
+        ta.style.left = p.x + 'px';
+        ta.style.top = p.y + 'px';
+        viewportContainer.appendChild(ta);
+        txInput = ta;
+        ta.addEventListener('input', () => {
+          const v = ta.value.replace(/\r?\n/g, ' ');
+          t.text = v;
+          t.styles.length = [...v].length;
+          ta.cols = Math.max(4, [...v].length + 1);
+          refreshTexts();
+        });
+        ta.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); closeTextEditor(); }
+        });
+        ta.addEventListener('blur', () => { if (txInput === ta) closeTextEditor(); });
+        refreshTexts();
+        // Focus after the pointer event finishes; the browser's mousedown focus change would otherwise blur it at once.
+        setTimeout(() => { if (txInput === ta) ta.focus(); }, 0);
+      }
+
+      function deleteSelectedText() {
+        const t = selectedText();
+        if (!t) return;
+        if (txEditId === t.id && txInput) { txInput.remove(); txInput = null; txEditId = null; }
+        state.texts = state.texts.filter(x => x.id !== t.id);
+        state.selectedTextId = null;
+        refreshTexts();
+      }
+
+      function buildFontList() {
+        const list = txId('txtFontList');
+        const q = txId('txtFontSearch').value.trim().toLowerCase();
+        const t = selectedText();
+        list.textContent = '';
+        TEXT_FONTS.filter(f => !q || f.toLowerCase().includes(q)).forEach(f => {
+          const b = document.createElement('button');
+          b.className = 'w-full text-left px-2 py-1 rounded hover:bg-white/5 flex items-baseline justify-between gap-2';
+          if (t && t.font === f) b.classList.add('bg-blue-500/20');
+          b.style.opacity = fontIsInstalled(f) ? '1' : '0.45';
+          const sample = document.createElement('span');
+          sample.className = 'text-base text-white truncate';
+          sample.style.fontFamily = `"${f}", sans-serif`;
+          sample.textContent = 'Aa Christchurch';
+          const name = document.createElement('span');
+          name.className = 'text-[10px] text-zinc-500 shrink-0';
+          name.textContent = f;
+          b.append(sample, name);
+          b.addEventListener('click', () => {
+            const tt = selectedText();
+            if (!tt) return;
+            tt.font = f;
+            refreshTexts();
+          });
+          list.appendChild(b);
+        });
+      }
+
+      function updateTextPanel() {
+        const t = selectedText();
+        txId('txtPanel').classList.toggle('hidden', !t);
+        txId('btnTextTool').textContent = `T Add text: ${state.textTool ? 'On' : 'Off'}`;
+        txId('btnTextTool').classList.toggle('bg-blue-500/20', state.textTool);
+        if (!t) return;
+        const n = [...t.text].length;
+        if (t.selChar >= n) t.selChar = -1;
+        txId('txtBold').classList.toggle('bg-blue-500/20', t.bold);
+        txId('txtItalic').classList.toggle('bg-blue-500/20', t.italic);
+        txId('txtColor').value = t.color;
+        txId('param-txtSize').value = t.size;
+        txId('val-txtSize').textContent = t.size;
+        txId('param-txtArc').value = t.arc;
+        txId('val-txtArc').textContent = t.arc;
+        txId('param-txtWarp').value = t.warpAmt;
+        txId('val-txtWarp').textContent = t.warpAmt;
+        txId('txtPresets').querySelectorAll('button').forEach(b => b.classList.toggle('ring-2', b.dataset.preset === t.preset));
+        txId('txtWarps').querySelectorAll('button').forEach(b => b.classList.toggle('bg-blue-500/20', b.dataset.warp === t.warp));
+        const sel = t.selChar >= 0 ? (t.styles[t.selChar] || {}) : null;
+        txId('txtLetterColor').value = (sel && sel.color) || t.color;
+        txId('txtLetterColor').disabled = t.selChar < 0;
+        txId('txtLetterBold').disabled = t.selChar < 0;
+        txId('txtLetterReset').disabled = t.selChar < 0;
+        const row = txId('txtLetters');
+        row.textContent = '';
+        [...t.text].forEach((ch, i) => {
+          const s = t.styles[i] || {};
+          const b = document.createElement('button');
+          b.className = 'min-w-[1.5rem] px-1 py-0.5 rounded border text-[12px] ' +
+            (t.selChar === i ? 'border-blue-400 bg-blue-500/20' : 'border-studio-border');
+          b.style.color = s.color || t.color;
+          b.style.fontWeight = (s.bold !== undefined ? s.bold : t.bold) ? '700' : '400';
+          b.textContent = ch === ' ' ? '\u2423' : ch;
+          b.addEventListener('click', () => { t.selChar = i; updateTextPanel(); });
+          row.appendChild(b);
+        });
+        buildFontList();
+      }
+
+      function withSelectedText(fn) {
+        const t = selectedText();
+        if (t) { fn(t); refreshTexts(); }
+      }
+
+      txId('btnTextTool').addEventListener('click', () => {
+        state.textTool = !state.textTool;
+        if (state.textTool) closeTextEditor();
+        viewportContainer.style.cursor = state.textTool ? 'text' : 'default';
+        updateTextPanel();
+      });
+      // Build the word art preset and warp buttons once
+      (function buildWordArtButtons() {
+        const pw = txId('txtPresets');
+        Object.keys(WORD_ART).forEach(k => {
+          const b = document.createElement('button');
+          b.dataset.preset = k;
+          b.className = 'px-1 py-1 rounded border border-studio-border bg-black/30 truncate text-[12px] ring-blue-400';
+          b.setAttribute('style', WORD_ART[k].css + ';font-weight:700');
+          b.textContent = WORD_ART[k].label;
+          b.addEventListener('click', () => withSelectedText(t => { t.preset = k; }));
+          pw.appendChild(b);
+        });
+        const ww = txId('txtWarps');
+        [['none', 'None'], ['wave', 'Wave'], ['bulge', 'Bulge'], ['perspective', 'Perspective']].forEach(([k, label]) => {
+          const b = document.createElement('button');
+          b.dataset.warp = k;
+          b.className = 'px-2 py-1 rounded border border-studio-border text-[11px] text-zinc-300';
+          b.textContent = label;
+          b.addEventListener('click', () => withSelectedText(t => { t.warp = k; }));
+          ww.appendChild(b);
+        });
+      })();
+      txId('param-txtWarp').addEventListener('input', (e) => withSelectedText(t => { t.warpAmt = parseFloat(e.target.value); }));
+      txId('btnTextDelete').addEventListener('click', deleteSelectedText);
+      txId('txtFontSearch').addEventListener('input', buildFontList);
+      txId('txtBold').addEventListener('click', () => withSelectedText(t => { t.bold = !t.bold; }));
+      txId('txtItalic').addEventListener('click', () => withSelectedText(t => { t.italic = !t.italic; }));
+      txId('txtColor').addEventListener('input', (e) => withSelectedText(t => { t.color = e.target.value; }));
+      txId('param-txtSize').addEventListener('input', (e) => withSelectedText(t => { t.size = parseFloat(e.target.value); }));
+      txId('param-txtArc').addEventListener('input', (e) => withSelectedText(t => { t.arc = parseFloat(e.target.value); }));
+      txId('txtLetterColor').addEventListener('input', (e) => withSelectedText(t => {
+        if (t.selChar < 0) return;
+        t.styles[t.selChar] = { ...(t.styles[t.selChar] || {}), color: e.target.value };
+      }));
+      txId('txtLetterBold').addEventListener('click', () => withSelectedText(t => {
+        if (t.selChar < 0) return;
+        const s = { ...(t.styles[t.selChar] || {}) };
+        s.bold = !(s.bold !== undefined ? s.bold : t.bold);
+        t.styles[t.selChar] = s;
+      }));
+      txId('txtLetterReset').addEventListener('click', () => withSelectedText(t => {
+        if (t.selChar >= 0) t.styles[t.selChar] = undefined;
+      }));
+
+      // Delete/Backspace removes the selected box when not typing in a field
+      window.addEventListener('keydown', (e) => {
+        if (txEditId || !state.selectedTextId) return;
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelectedText(); }
+      });
+
+      /* -------------------------------------------------------------------
+         3D (stage 3): import GLB/GLTF/OBJ/FBX, or extrude the selected text.
+         three.js runs as a module in <head> (window.ThreeKit). Objects render
+         into a transparent canvas at image size, composited like text.
+      ------------------------------------------------------------------- */
+      let r3D = null;          // { canvas, renderer, scene, camera }
+      let obj3DTex = null;
+      const CAM_Z = 3;         // camera distance; the view is 35 degrees tall
+      const CAM_HALF_H = Math.tan(17.5 * Math.PI / 180) * CAM_Z; // visible half-height at z = 0
+      const set3DStatus = (msg) => { const el = document.getElementById('status3D'); if (el) el.textContent = msg; };
+      const sel3D = () => state.objs3D.find(e => e.id === state.sel3D) || null;
+
+      function threeReady() {
+        if (window.ThreeKitError) { set3DStatus('The 3D engine failed to load. It needs internet access.'); return false; }
+        if (!window.ThreeKit) { set3DStatus('The 3D engine is still loading. Try again in a moment.'); return false; }
+        return true;
+      }
+
+      function ensureRenderer3D() {
+        if (r3D) return r3D;
+        const T = window.ThreeKit.THREE;
+        const canvas = document.createElement('canvas');
+        const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+        renderer.setClearColor(0x000000, 0);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = T.PCFShadowMap;
+        const scene = new T.Scene();
+        const key = new T.DirectionalLight(0xffffff, 1.3);
+        key.castShadow = true;
+        key.shadow.mapSize.set(2048, 2048);
+        key.shadow.bias = -0.0005;
+        Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.1, far: 14 });
+        scene.add(key);
+        // Invisible surface that only shows shadows, so objects can cast them onto the photo
+        const catcher = new T.Mesh(new T.PlaneGeometry(40, 40), new T.ShadowMaterial({ opacity: 0.6 }));
+        catcher.receiveShadow = true;
+        catcher.visible = false;
+        scene.add(catcher);
+        const camera = new T.PerspectiveCamera(35, 1, 0.01, 100);
+        camera.position.set(0, 0, CAM_Z);
+        r3D = { canvas, renderer, scene, camera, key, catcher };
+        return r3D;
+      }
+
+      // Lighting and reflections, shared by the preview and the path tracer: a small equirect
+      // image, either drawn studio softboxes or the user's photo (mirrored so it wraps).
+      let env3DMode = 'studio';
+      function updateEnv3D(R) {
+        const src = env3DMode === 'photo' ? state.image : 'studio';
+        if (R.envSrc === src) return;
+        const T = window.ThreeKit.THREE, w = 256, h = 128;
+        const out = new Uint16Array(w * h * 4), half = T.DataUtils.toHalfFloat, one = half(1);
+        let px = null;
+        if (src !== 'studio') {
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const x = c.getContext('2d');
+          x.drawImage(src, 0, 0, w / 2, h);
+          x.translate(w, 0); x.scale(-1, 1);
+          x.drawImage(src, 0, 0, w / 2, h);
+          px = x.getImageData(0, 0, w, h).data;
+        }
+        // Softboxes: [centre u, centre v, half width, half height, brightness], v = 0 is straight down
+        const boxes = [[0.12, 0.68, 0.07, 0.14, 4], [0.42, 0.62, 0.05, 0.18, 2.5], [0.75, 0.85, 0.16, 0.06, 3.5]];
+        const lin = (b) => { const s = b / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          if (px) {
+            const j = ((h - 1 - y) * w + x) * 4;
+            for (let k = 0; k < 3; k++) out[i + k] = half(lin(px[j + k]) * 1.5);
+          } else {
+            const u = (x + 0.5) / w, v = (y + 0.5) / h;
+            let l = 0.08 + 0.3 * v;
+            boxes.forEach(b => { if (Math.abs(u - b[0]) < b[2] && Math.abs(v - b[1]) < b[3]) l = b[4]; });
+            out[i] = out[i + 1] = out[i + 2] = half(l);
+          }
+          out[i + 3] = one;
+        }
+        const tex = new T.DataTexture(out, w, h, T.RGBAFormat, T.HalfFloatType);
+        tex.mapping = T.EquirectangularReflectionMapping;
+        tex.minFilter = tex.magFilter = T.LinearFilter;
+        tex.wrapS = T.RepeatWrapping;
+        tex.needsUpdate = true;
+        if (R.scene.environment) R.scene.environment.dispose();
+        R.scene.environment = tex;
+        R.envSrc = src;
+      }
+
+      // Puts every object, the camera, the light and the shadow surface where the state says
+      function place3D(R, aspect) {
+        const D = Math.PI / 180;
+        state.objs3D.forEach(e => {
+          e.root.rotation.set(e.rx * D, e.ry * D, e.rz * D);
+          e.root.scale.setScalar(e.base * e.s);
+          e.root.position.set(e.px * CAM_HALF_H * aspect, e.py * CAM_HALF_H, 0);
+          e.root.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.decal; });
+        });
+        const c = state.cam3, r = CAM_Z / Math.max(0.1, c.zoom), a = c.az * D, t = Math.max(-89, Math.min(89, c.tilt)) * D;
+        R.camera.position.set(c.x + Math.sin(a) * Math.cos(t) * r, c.y + Math.sin(t) * r, Math.cos(a) * Math.cos(t) * r);
+        R.camera.up.set(0, 1, 0);
+        R.camera.lookAt(c.x, c.y, 0);
+        R.camera.rotateZ(c.roll * D);
+        R.camera.updateMatrixWorld(true);
+        const l = state.light3, la = l.az * D, le = l.el * D;
+        R.key.position.set(Math.sin(la) * Math.cos(le), Math.sin(le), Math.cos(la) * Math.cos(le)).multiplyScalar(5.385);
+        R.key.intensity = l.int;
+        R.key.shadow.radius = 1 + ptOpt.soft * 2;
+        const s = state.shadow3;
+        R.catcher.visible = s.on !== 'off';
+        R.catcher.material.opacity = s.strength / 100;
+        if (s.on === 'floor') { R.catcher.position.set(0, s.pos, 0); R.catcher.rotation.set(-Math.PI / 2 + s.tilt * D, 0, 0); }
+        else { R.catcher.position.set(0, 0, s.pos); R.catcher.rotation.set(0, s.tilt * D, 0); }
+      }
+
+      // Draws every 3D object into the transparent layer and uploads it as texture unit 7
+      function render3D() {
+        if (!window.ThreeKit || !state.imgWidth) return;
+        const sc = Math.min(1, 2048 / Math.max(state.imgWidth, state.imgHeight));
+        const W = Math.max(1, Math.round(state.imgWidth * sc)), H = Math.max(1, Math.round(state.imgHeight * sc));
+        const R = ensureRenderer3D();
+        R.renderer.setSize(W, H, false);
+        R.camera.aspect = W / H;
+        R.camera.updateProjectionMatrix();
+        place3D(R, W / H);
+        updateEnv3D(R);
+        const restore = paintOn ? showWeights() : null;
+        R.renderer.clear();
+        R.renderer.autoClear = false;
+        CS.drawOnionSkin(R, W / H);
+        R.renderer.render(R.scene, R.camera);
+        R.renderer.autoClear = true;
+        if (restore) restore();
+        upload3DLayer(R.canvas);
+        state.obj3DDirty = false;
+        if (ptOn) ptStart();
+      }
+
+      // Material looks. 'original' keeps what the file came with.
+      const MAT_LOOKS = {
+        matte: { metalness: 0, roughness: 0.9 },
+        glossy: { metalness: 0, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 },
+        metal: { metalness: 1, roughness: 0.15 },
+        glass: { metalness: 0, roughness: 0, transmission: 1, ior: 1.5, thickness: 0.3 }
+      };
+      function applyLook(e) {
+        const T = window.ThreeKit.THREE;
+        e.root.traverse(o => {
+          if (!o.isMesh || o.userData.decal) return;
+          if (!o.userData.origMat) o.userData.origMat = o.material;
+          const orig = o.userData.origMat;
+          if (o.material !== orig) o.material.dispose();
+          if (!MAT_LOOKS[e.look]) { o.material = orig; return; }
+          const first = Array.isArray(orig) ? orig[0] : orig;
+          const m = new T.MeshPhysicalMaterial(Object.assign({}, MAT_LOOKS[e.look], { roughness: e.rough, side: first.side }));
+          if (e.color) m.color.set(e.color);
+          else if (first.color) m.color.copy(first.color);
+          o.material = m;
+        });
+      }
+
+      // OBJ and FBX files use older material types that ignore reflections, so convert them
+      function modernise(root) {
+        const T = window.ThreeKit.THREE, done = new Map();
+        const conv = (m) => {
+          if (!(m.isMeshPhongMaterial || m.isMeshLambertMaterial)) return m;
+          if (!done.has(m)) done.set(m, new T.MeshStandardMaterial({
+            name: m.name, color: m.color, map: m.map, normalMap: m.normalMap, alphaMap: m.alphaMap,
+            emissive: m.emissive, emissiveMap: m.emissiveMap, transparent: m.transparent, opacity: m.opacity,
+            side: m.side, vertexColors: m.vertexColors, flatShading: m.flatShading, metalness: 0,
+            roughness: m.isMeshPhongMaterial ? Math.min(1, Math.sqrt(2 / ((m.shininess || 0) + 2))) : 1
+          }));
+          return done.get(m);
+        };
+        root.traverse(o => {
+          if (!o.isMesh) return;
+          o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+          if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+          if (o.isSkinnedMesh) o.frustumCulled = false; // its bounds go stale once posed
+        });
+      }
+
+      // Wraps a loaded root in a holder that is centred and scaled to fit a unit box
+      function make3DEntry(name, kind, root, extra) {
+        const T = window.ThreeKit.THREE;
+        const holder = new T.Group();
+        holder.add(root);
+        const box = new T.Box3().setFromObject(root);
+        const size = box.getSize(new T.Vector3());
+        const centre = box.getCenter(new T.Vector3());
+        root.position.sub(centre);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        return Object.assign({
+          id: 'o3' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+          name, kind, root: holder, base: 1 / maxDim,
+          rx: 0, ry: 0, rz: 0, s: 1, px: 0, py: 0, look: 'original', rough: 0.2
+        }, extra);
+      }
+
+      function makeTextMesh(text, depth, color) {
+        const T = window.ThreeKit;
+        // TextGeometry's depth is in font units (about 50x the glyph size), so build a unit
+        // depth and rescale Z so `depth` is a fraction of the text width.
+        const geo = new T.TextGeometry(text, {
+          font: T.font, size: 1, depth: 1, curveSegments: 6,
+          bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2
+        });
+        geo.center();
+        geo.computeBoundingBox();
+        const bb = geo.boundingBox;
+        const zExt = (bb.max.z - bb.min.z) || 1;
+        const xyExt = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y) || 1;
+        geo.scale(1, 1, (depth * xyExt) / zExt);
+        geo.center();
+        return new T.THREE.Mesh(geo, new T.THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.1 }));
+      }
+
+      function rebuild3DText(e) {
+        const holder = e.root;
+        const old = holder.children[0];
+        holder.add(makeTextMesh(e.text, e.depth, e.color));
+        holder.remove(old);
+        old.geometry.dispose();
+        old.material.dispose();
+        applyLook(e);
+      }
+
+      function addEntry3D(e) {
+        ensureRenderer3D().scene.add(e.root);
+        state.objs3D.push(e);
+        state.sel3D = e.id;
+        state.obj3DDirty = true;
+        render();
+        refresh3DPanel();
+      }
+
+      async function import3DFile(file) {
+        if (!threeReady()) return;
+        const T = window.ThreeKit;
+        const ext = file.name.split('.').pop().toLowerCase();
+        set3DStatus('Loading ' + file.name + '…');
+        try {
+          const buf = await file.arrayBuffer();
+          let root;
+          if (ext === 'glb' || ext === 'gltf') {
+            const gltf = await new Promise((res, rej) => new T.GLTFLoader().parse(buf, '', res, rej));
+            root = gltf.scene;
+            root.animations = gltf.animations;
+          } else if (ext === 'obj') {
+            root = new T.OBJLoader().parse(new TextDecoder().decode(buf));
+          } else if (ext === 'fbx') {
+            root = new T.FBXLoader().parse(buf, '');
+          } else {
+            set3DStatus('Unsupported file. Use GLB, GLTF, OBJ or FBX.');
+            return;
+          }
+          modernise(root);
+          addEntry3D(make3DEntry(file.name, 'model', root, {}));
+          set3DStatus('Imported ' + file.name + '. Select it below to move or rotate it.');
+        } catch (err) {
+          set3DStatus('Could not import ' + file.name + ': ' + ((err && err.message) || err));
+        }
+      }
+
+      function extrudeSelectedText() {
+        if (!threeReady()) return;
+        if (!window.ThreeKit.font) { set3DStatus('The 3D text font failed to load, so text cannot be extruded.'); return; }
+        const t = selectedText();
+        if (!t || !t.text.trim()) { set3DStatus('Select a text box with words in it first.'); return; }
+        const depth = 0.2;
+        addEntry3D(make3DEntry(t.text, 'text', makeTextMesh(t.text, depth, t.color), { text: t.text, depth, color: t.color }));
+        set3DStatus('Extruded "' + t.text + '". Note: only basic Latin letters are supported.');
+      }
+
+      function remove3D() {
+        const e = sel3D();
+        if (!e) return;
+        ensureRenderer3D().scene.remove(e.root);
+        state.objs3D = state.objs3D.filter(x => x !== e);
+        Object.keys(state.anim.keys).forEach(tid => { if (tid.startsWith(e.id + '|')) delete state.anim.keys[tid]; });
+        ptCancel();
+        state.sel3D = null;
+        state.obj3DDirty = true;
+        render();
+        refresh3DPanel();
+      }
+
+      function update3D(fn) {
+        const e = sel3D();
+        if (!e) return;
+        fn(e);
+        CS.record();
+        state.obj3DDirty = true;
+        render();
+        refresh3DPanel();
+      }
+
+      function refresh3DPanel() {
+        refreshRig();
+        const list = document.getElementById('obj3DList');
+        list.textContent = '';
+        state.objs3D.forEach(e => {
+          const b = document.createElement('button');
+          b.className = 'w-full text-left text-[11px] px-2 py-1 rounded truncate ' +
+            (e.id === state.sel3D ? 'bg-blue-500/20 text-white' : 'text-zinc-300 hover:bg-white/5');
+          b.textContent = (e.kind === 'text' ? 'Text: ' : '') + e.name;
+          b.addEventListener('click', () => { state.sel3D = e.id; refresh3DPanel(); });
+          list.appendChild(b);
+        });
+        const e = sel3D();
+        document.getElementById('obj3DPanel').classList.toggle('hidden', !e);
+        CS.refresh();
+        if (!e) return;
+        const set = (id, v) => { document.getElementById(id).value = v; document.getElementById(id.replace('param-', 'val-')).textContent = v; };
+        set('param-rotX', e.rx); set('param-rotY', e.ry); set('param-rotZ', e.rz);
+        set('param-s3', e.s); set('param-px3', e.px); set('param-py3', e.py);
+        document.getElementById('obj3DTextOnly').classList.toggle('hidden', e.kind !== 'text');
+        document.getElementById('param-depth').value = e.depth || 0.2;
+        document.getElementById('val-depth').textContent = e.depth || 0.2;
+        document.getElementById('obj3DColor').value = e.color || '#ffffff';
+        document.getElementById('sel3DMat').value = e.look;
+        set('param-rough3', e.rough);
+        document.getElementById('obj3DRoughRow').classList.toggle('hidden', e.look === 'original');
+      }
+
+      const bind3D = (id, valId, apply) => {
+        document.getElementById(id).addEventListener('input', (ev) => {
+          const v = parseFloat(ev.target.value);
+          document.getElementById(valId).textContent = ev.target.value;
+          update3D(e => apply(e, v));
+        });
+      };
+      bind3D('param-rotX', 'val-rotX', (e, v) => { e.rx = v; });
+      bind3D('param-rotY', 'val-rotY', (e, v) => { e.ry = v; });
+      bind3D('param-rotZ', 'val-rotZ', (e, v) => { e.rz = v; });
+      bind3D('param-s3', 'val-s3', (e, v) => { e.s = v; });
+      bind3D('param-px3', 'val-px3', (e, v) => { e.px = v; });
+      bind3D('param-py3', 'val-py3', (e, v) => { e.py = v; });
+      bind3D('param-depth', 'val-depth', (e, v) => {
+        e.depth = v;
+        if (e.kind === 'text' && window.ThreeKit && window.ThreeKit.font) rebuild3DText(e);
+      });
+      document.getElementById('obj3DColor').addEventListener('input', (ev) => update3D(e => {
+        e.color = ev.target.value;
+        // An imported model keeps its own colours until a look is chosen
+        if (e.kind === 'model' && e.look === 'original') { e.look = 'matte'; e.rough = MAT_LOOKS.matte.roughness; }
+        if (e.kind === 'text') { const m = e.root.children[0]; (m.userData.origMat || m.material).color.set(e.color); }
+        applyLook(e);
+      }));
+      document.getElementById('sel3DMat').addEventListener('change', (ev) => update3D(e => {
+        e.look = ev.target.value;
+        if (MAT_LOOKS[e.look]) e.rough = MAT_LOOKS[e.look].roughness;
+        applyLook(e);
+      }));
+      bind3D('param-rough3', 'val-rough3', (e, v) => { e.rough = v; applyLook(e); });
+      document.getElementById('btnImport3D').addEventListener('click', () => document.getElementById('fileInput3D').click());
+      document.getElementById('fileInput3D').addEventListener('change', (ev) => {
+        const f = ev.target.files[0];
+        if (f) import3DFile(f);
+        ev.target.value = '';
+      });
+      document.getElementById('btnExtrudeText').addEventListener('click', extrudeSelectedText);
+      document.getElementById('btnDelete3D').addEventListener('click', remove3D);
+
+      /* -------------------------------------------------------------------
+         RIG (stage 4): poses a model's existing skeleton. Forward kinematics
+         rotates one bone; inverse kinematics (CCD) bends a short chain so its
+         tip reaches a target; poses are saved per model name in localStorage.
+         IK and poses are written back as FK angles, so they can be keyframed.
+      ------------------------------------------------------------------- */
+      const rigEl = (id) => document.getElementById(id);
+      const DEG = Math.PI / 180;
+      const POSE_KEY = 'mosaicStudio.poses';
+      let rigBoneIdx = 0;
+
+      function loadPoseStore() { try { return JSON.parse(localStorage.getItem(POSE_KEY) || '{}'); } catch (err) { return {}; } }
+      function savePoseStore(store) { try { localStorage.setItem(POSE_KEY, JSON.stringify(store)); } catch (err) { /* storage full or blocked */ } }
+
+      // The selected model's bones, set up on first use. Each bone keeps its rest pose and FK angles.
+      function rigEntry() {
+        const e = sel3D();
+        if (!e || e.kind !== 'model') return null;
+        if (!e.bones) initBones(e);
+        return e.bones.length ? e : null;
+      }
+      const rigBone = () => { const e = rigEntry(); return e ? (e.bones[rigBoneIdx] || e.bones[0]) : null; };
+
+      // FK angles are a rotation vector (axis times degrees). One axis at a time it matches a plain
+      // X, Y or Z turn, and it blends between keys without the flips that Euler angles suffer.
+      function applyFK(b) {
+        const T = window.ThreeKit.THREE, f = b.userData.fk;
+        const a = Math.hypot(f.x, f.y, f.z), q = new T.Quaternion();
+        if (a > 1e-6) q.setFromAxisAngle(new T.Vector3(f.x / a, f.y / a, f.z / a), a * DEG);
+        b.quaternion.copy(b.userData.rest).multiply(q);
+        b.updateMatrixWorld(true);
+      }
+
+      // Reads a bone's current rotation back into its FK angles
+      function syncFK(b) {
+        const T = window.ThreeKit.THREE;
+        const q = b.userData.rest.clone().invert().multiply(b.quaternion).normalize();
+        if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+        const p = b.userData.fk, was = new T.Vector3(p.x, p.y, p.z);
+        const s = Math.hypot(q.x, q.y, q.z), a = 2 * Math.atan2(s, q.w) / DEG;
+        let v = new T.Vector3();
+        if (s > 1e-7) v.set(q.x, q.y, q.z).divideScalar(s);
+        else if (was.length() > 180) v.copy(was).normalize();
+        // The same turn can be written many ways; stay on the one nearest the last value
+        let best = null;
+        [a, a - 360, a + 360, a - 720, a + 720].forEach(k => {
+          const c = v.clone().multiplyScalar(k);
+          if (!best || c.distanceToSquared(was) < best.distanceToSquared(was) - 1e-6) best = c;
+        });
+        b.userData.fk = { x: best.x, y: best.y, z: best.z };
+      }
+
+      function rigChanged() { CS.record(); state.obj3DDirty = true; render(); refreshRig(); }
+
+      // CCD: walk up the chain, turning each bone so the tip swings toward the target
+      function solveIK() {
+        const T = window.ThreeKit.THREE;
+        const e = rigEntry(), bone = rigBone();
+        if (!e || !bone) return;
+        const len = parseInt(rigEl('param-ikLen').value, 10);
+        const chain = [];
+        let p = bone.parent;
+        while (p && p.isBone && chain.length < len) { chain.push(p); p = p.parent; }
+        if (!chain.length) { rigEl('rigNote').textContent = 'Pick a bone that has a parent bone to solve IK.'; return; }
+        e.root.updateMatrixWorld(true);
+        const tip = new T.Vector3().setFromMatrixPosition(bone.matrixWorld);
+        const target = tip.clone().add(new T.Vector3(
+          parseFloat(rigEl('param-tgX').value), parseFloat(rigEl('param-tgY').value), parseFloat(rigEl('param-tgZ').value)));
+        for (let it = 0; it < 16; it++) {
+          for (const j of chain) {
+            j.updateMatrixWorld(true);
+            const pos = new T.Vector3().setFromMatrixPosition(j.matrixWorld);
+            const toTip = new T.Vector3().setFromMatrixPosition(bone.matrixWorld).sub(pos).normalize();
+            const toTgt = target.clone().sub(pos).normalize();
+            if (toTip.lengthSq() < 1e-8 || toTgt.lengthSq() < 1e-8) continue;
+            const dq = new T.Quaternion().setFromUnitVectors(toTip, toTgt);
+            const parentW = new T.Quaternion(); j.parent.getWorldQuaternion(parentW);
+            const boneW = new T.Quaternion(); j.getWorldQuaternion(boneW);
+            j.quaternion.copy(parentW.clone().invert().multiply(dq.multiply(boneW)));
+            j.updateMatrixWorld(true);
+          }
+        }
+        rigEl('rigNote').textContent = 'IK solved over ' + chain.length + ' bone(s).';
+        chain.forEach(syncFK);
+        rigChanged();
+      }
+
+      function savePose() {
+        const e = rigEntry();
+        if (!e) return;
+        const name = rigEl('poseName').value.trim() || ('Pose ' + (Object.keys(e.poses).length + 1));
+        e.poses[name] = e.bones.map(b => b.quaternion.toArray());
+        const store = loadPoseStore();
+        store[e.name] = Object.assign({}, store[e.name], { [name]: e.poses[name] });
+        savePoseStore(store);
+        rigEl('poseName').value = '';
+        refreshRig();
+      }
+
+      function applyPose(name) {
+        const e = rigEntry();
+        if (!e || !e.poses[name]) return;
+        e.bones.forEach((b, i) => {
+          if (e.poses[name][i]) {
+            b.quaternion.fromArray(e.poses[name][i]);
+            syncFK(b);
+            b.updateMatrixWorld(true);
+          }
+        });
+        rigChanged();
+      }
+
+      function resetRig() {
+        const e = rigEntry();
+        if (!e) return;
+        if (e.hip) e.hip = { x: 0, y: 0, z: 0 };
+        CS.applyHip(e);
+        e.bones.forEach(b => { b.quaternion.copy(b.userData.rest); b.userData.fk = { x: 0, y: 0, z: 0 }; b.updateMatrixWorld(true); });
+        rigChanged();
+      }
+
+      // Reports which humanoid roles the bone names suggest. It does not rig anything.
+      function checkHumanoid() {
+        const e = rigEntry();
+        if (!e) return;
+        const roles = {
+          'Hips': /hips|pelvis/i, 'Spine': /spine|chest|torso/i, 'Head': /head/i,
+          'Upper arm': /upper.?arm|shoulder/i, 'Forearm': /fore.?arm|lower.?arm/i, 'Hand': /hand/i,
+          'Thigh': /thigh|upper.?leg/i, 'Shin': /shin|calf|lower.?leg/i, 'Foot': /foot/i
+        };
+        const found = [], missing = [];
+        Object.keys(roles).forEach(r => (e.bones.some(b => roles[r].test(b.name)) ? found : missing).push(r));
+        rigEl('rigNote').textContent = 'Recognised: ' + (found.join(', ') || 'none') + '. Not found: ' + (missing.join(', ') || 'none') + '.';
+      }
+
+      function refreshRig() {
+        const sel = sel3D();
+        const body = rigEl('rigBody');
+        const e = rigEntry();
+        const isModel = !!(sel && sel.kind === 'model');
+        rigEl('autoRigBox').classList.toggle('hidden', !(isModel && !e));
+        rigEl('paintBox').classList.toggle('hidden', !e);
+        if (!e) {
+          body.classList.add('hidden');
+          rigEl('rigStatus').textContent = sel && sel.kind === 'model'
+            ? 'This model has no skeleton, so it cannot be posed. Use a rigged GLB, GLTF or FBX file.'
+            : 'Select an imported model that has a skeleton.';
+          return;
+        }
+        body.classList.remove('hidden');
+        rigEl('rigStatus').textContent = e.bones.length + ' bones in ' + e.name + '.';
+        const list = rigEl('rigBones');
+        list.textContent = '';
+        e.bones.forEach((b, i) => {
+          const btn = document.createElement('button');
+          btn.className = 'w-full text-left text-[11px] px-2 py-0.5 rounded truncate ' +
+            (i === rigBoneIdx ? 'bg-blue-500/20 text-white' : 'text-zinc-300 hover:bg-white/5');
+          btn.textContent = b.name || ('Bone ' + (i + 1));
+          btn.addEventListener('click', () => { rigBoneIdx = i; if (paintOn) rigChanged(); else refreshRig(); });
+          list.appendChild(btn);
+        });
+        const b = rigBone();
+        ['X', 'Y', 'Z'].forEach(a => {
+          const v = Math.round(b.userData.fk[a.toLowerCase()]);
+          rigEl('param-fk' + a).value = v;
+          rigEl('val-fk' + a).textContent = v;
+        });
+        const plist = rigEl('poseList');
+        plist.textContent = '';
+        Object.keys(e.poses).forEach(name => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-1';
+          const ap = document.createElement('button');
+          ap.className = 'flex-1 text-left text-[11px] px-2 py-0.5 rounded hover:bg-white/5 text-zinc-300 truncate';
+          ap.textContent = name;
+          ap.addEventListener('click', () => applyPose(name));
+          const del = document.createElement('button');
+          del.className = 'text-[11px] text-zinc-500 hover:text-white';
+          del.textContent = 'Delete';
+          del.addEventListener('click', () => {
+            delete e.poses[name];
+            const st = loadPoseStore();
+            if (st[e.name]) delete st[e.name][name];
+            savePoseStore(st);
+            refreshRig();
+          });
+          row.append(ap, del);
+          plist.appendChild(row);
+        });
+      }
+
+      ['X', 'Y', 'Z'].forEach(a => {
+        rigEl('param-fk' + a).addEventListener('input', (ev) => {
+          const v = parseFloat(ev.target.value);
+          const b = rigBone();
+          if (!b) return;
+          b.userData.fk[a.toLowerCase()] = v;
+          applyFK(b);
+          rigChanged();
+        });
+      });
+      rigEl('param-ikLen').addEventListener('input', (ev) => { rigEl('val-ikLen').textContent = ev.target.value; });
+      rigEl('btnSolveIK').addEventListener('click', solveIK);
+      rigEl('btnResetRig').addEventListener('click', resetRig);
+      rigEl('btnCheckRig').addEventListener('click', checkHumanoid);
+      rigEl('btnSavePose').addEventListener('click', savePose);
+
+      /* -------------------------------------------------------------------
+         PATH TRACING (stage 6). three-gpu-pathtracer (MIT) renders the 3D
+         layer with real reflections, refraction, soft shadows and lens
+         blur, refining it sample by sample. Any edit shows the fast preview
+         and restarts the run. Shadows on the photo come from an invisible
+         floor or wall (see traceShadow).
+      ------------------------------------------------------------------- */
+      const PT_QUALITY = { draft: { samples: 48, px: 640, tiles: 1 }, good: { samples: 128, px: 1024, tiles: 2 }, high: { samples: 512, px: 1536, tiles: 2 } };
+      let ptOn = false, ptQuality = 'draft', ptJob = 0, ptRun = Promise.resolve(), ptPaused = false;
+      const ptOpt = { bounces: 5, soft: 2, blur: 0, focus: 0, denoise: true };
+
+      function ptSetStatus(msg) { rigEl('ptStatus').textContent = msg; }
+      function ptCancel() { ptJob++; }
+
+      function upload3DLayer(src) {
+        gl.activeTexture(gl.TEXTURE7);
+        if (!obj3DTex) obj3DTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, obj3DTex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      }
+
+      function ensurePathTracer(R) {
+        if (R.pt) return R.pt;
+        const K = window.ThreeKitPT;
+        const pt = new K.WebGLPathTracer(R.renderer);
+        // The defaults show the ordinary preview until enough samples exist. Turn that off so
+        // the canvas only ever holds traced samples.
+        pt.renderDelay = 0;
+        pt.minSamples = 1;
+        pt.fadeDuration = 0;
+        pt.rasterizeScene = false;
+        R.ptCam = new K.PhysicalCamera(35, 1, 0.01, 100);
+        R.denoiseQuad = new K.FullScreenQuad(makeDenoiser());
+        R.pt = pt;
+        return pt;
+      }
+
+      // Denoiser guided by the noise-free preview: it smooths traced light freely, but never across an
+      // edge or a texture detail that the preview can see.
+      function makeDenoiser() {
+        const T = window.ThreeKit.THREE;
+        return new T.ShaderMaterial({
+          depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false,
+          uniforms: { map: { value: null }, guide: { value: null }, px: { value: new T.Vector2() }, radius: { value: 6 } },
+          vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+          fragmentShader: `
+            uniform sampler2D map; uniform sampler2D guide; uniform vec2 px; uniform float radius; varying vec2 vUv;
+            vec3 g(vec2 p) { vec4 c = texture2D(guide, p); return sqrt(max(c.rgb, 0.0)) + vec3(1.0 - c.a) * 2.0; }
+            vec3 t(vec2 p) { vec4 c = texture2D(map, p); return min(c.rgb, vec3(4.0)); }
+            void main() {
+              vec4 here = texture2D(map, vUv);
+              vec3 g0 = g(vUv), c0 = vec3(0.0); float n = 0.0;
+              for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+                vec2 p = vUv + vec2(x, y) * px; vec3 d = g(p) - g0;
+                float w = exp(-dot(d, d) * 300.0) * texture2D(map, p).a; c0 += t(p) * w; n += w;
+              }
+              c0 = n > 0.0 ? c0 / n : here.rgb;
+              vec3 sum = vec3(0.0); float tot = 0.0;
+              int r = int(radius); float s2 = radius * radius * 0.5;
+              for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {
+                vec2 o = vec2(x, y), p = vUv + o * px; vec3 c = t(p), d = g(p) - g0, e = (c - c0) / (c0 + 0.15);
+                float w = exp(-dot(o, o) / s2 - dot(d, d) * 300.0 - dot(e, e) * 2.5) * texture2D(map, p).a;
+                sum += c * w; tot += w;
+              }
+              gl_FragColor = vec4(tot > 1e-4 ? sum / tot : here.rgb, here.a);
+              #include <colorspace_fragment>
+              gl_FragColor.rgb *= gl_FragColor.a;
+            }`
+        });
+      }
+
+      // Soft shadows for the photo. The light is sampled at many points across its panel and the
+      // results are averaged, which is what a real light of that size does.
+      function traceShadow(R, w, h) {
+        if (state.shadow3.on === 'off') return null;
+        const T = window.ThreeKit.THREE, N = ptOpt.soft > 0 ? 24 : 1;
+        const out = document.createElement('canvas');
+        out.width = w; out.height = h;
+        const x = out.getContext('2d');
+        const hide = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), undo = [];
+        state.objs3D.forEach(e => e.root.traverse(o => { if (o.isMesh) { undo.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(() => hide) : hide; } }));
+        const at = R.key.position.clone(), rad = R.key.shadow.radius;
+        const side = new T.Vector3(0, 1, 0).cross(at).normalize(), up = at.clone().cross(side).normalize();
+        R.key.shadow.radius = 2;
+        x.globalCompositeOperation = 'lighter';
+        x.globalAlpha = 1 / N;
+        for (let i = 0; i < N; i++) {
+          const r = Math.sqrt((i + 0.5) / N) * ptOpt.soft / 2, a = i * 2.39996;
+          R.key.position.copy(at).addScaledVector(side, N > 1 ? r * Math.cos(a) : 0).addScaledVector(up, N > 1 ? r * Math.sin(a) : 0);
+          R.renderer.render(R.scene, R.ptCam);
+          x.drawImage(R.canvas, 0, 0);
+        }
+        R.key.position.copy(at);
+        R.key.shadow.radius = rad;
+        undo.forEach(([o, m]) => { o.material = m; });
+        return out;
+      }
+
+      // Hands the scene to the path tracer. The key light becomes a panel, whose size softens shadows.
+      function ptSetScene(R, pt) {
+        const T = window.ThreeKit.THREE;
+        let panel = null;
+        R.scene.remove(R.catcher);
+        if (ptOpt.soft > 0) {
+          panel = new T.RectAreaLight(0xffffff, R.key.intensity * R.key.position.lengthSq() / (ptOpt.soft * ptOpt.soft), ptOpt.soft, ptOpt.soft);
+          panel.position.copy(R.key.position);
+          panel.lookAt(0, 0, 0);
+          R.scene.remove(R.key);
+          R.scene.add(panel);
+        }
+        try { pt.setScene(R.scene, R.ptCam); }
+        finally { R.scene.add(R.catcher); if (panel) { R.scene.remove(panel); R.scene.add(R.key); } }
+      }
+
+      // Starts a new progressive run. ptRun settles when it finishes or is replaced.
+      function ptStart() {
+        const id = ++ptJob;
+        if (ptPaused || paintOn || state.anim.playing) return;
+        if (!window.ThreeKitPT) {
+          ptSetStatus(window.ThreeKitPTError ? 'Path tracing failed to load. It needs internet access.' : 'Path tracing is still loading. Try again in a moment.');
+          return;
+        }
+        ptRun = ptTrace(id).catch(err => {
+          if (id === ptJob) ptSetStatus('Path tracing failed: ' + ((err && err.message) || err));
+        });
+      }
+
+      async function ptTrace(id) {
+        const R = ensureRenderer3D(), q = PT_QUALITY[ptQuality];
+        ptSetStatus('Preparing…');
+        await new Promise(r => setTimeout(r, 60)); // lets a slider drag settle before the slow setup
+        if (id !== ptJob) return;
+        const pt = ensurePathTracer(R);
+        const sc = Math.min(1, q.px / Math.max(state.imgWidth, state.imgHeight));
+        const pw = Math.max(1, Math.round(state.imgWidth * sc)), ph = Math.max(1, Math.round(state.imgHeight * sc));
+        R.renderer.setSize(pw, ph, false);
+        R.ptCam.aspect = pw / ph;
+        R.ptCam.updateProjectionMatrix();
+        R.ptCam.position.copy(R.camera.position);
+        R.ptCam.quaternion.copy(R.camera.quaternion);
+        R.ptCam.updateMatrixWorld(true);
+        R.ptCam.bokehSize = ptOpt.blur * 3;       // millimetres; the object is about 1 metre wide
+        R.ptCam.focusDistance = Math.max(0.05, CAM_Z / Math.max(0.1, state.cam3.zoom) - ptOpt.focus);
+        pt.bounces = ptOpt.bounces;
+        pt.transmissiveBounces = 10;
+        pt.filterGlossyFactor = 0.5; // calms bright speckles from rough reflections
+        pt.tiles.set(q.tiles, q.tiles);
+        const shadow = traceShadow(R, pw, ph);
+        ptSetScene(R, pt);
+        const mix = document.createElement('canvas');
+        mix.width = pw; mix.height = ph;
+        const mixCtx = mix.getContext('2d');
+        const show = () => {
+          mixCtx.clearRect(0, 0, pw, ph);
+          if (shadow) mixCtx.drawImage(shadow, 0, 0);
+          mixCtx.drawImage(R.canvas, 0, 0);
+          upload3DLayer(mix);
+          render();
+        };
+        let shown = 0;
+        while (pt.samples < q.samples) {
+          pt.renderSample();
+          const s = Math.floor(pt.samples);
+          if (s >= 1 && (s >= shown + 8 || shown === 0)) {
+            shown = s;
+            if (!state.anim.exporting) show();
+            ptSetStatus('Path tracing: ' + s + ' of ' + q.samples + ' samples…');
+          }
+          await new Promise(r => setTimeout(r, s ? 0 : 30));
+          if (id !== ptJob) return;
+        }
+        if (ptOpt.denoise) {
+          const T = window.ThreeKit.THREE, d = R.denoiseQuad;
+          if (!R.guide) R.guide = new T.WebGLRenderTarget(pw, ph, { type: T.HalfFloatType });
+          R.guide.setSize(pw, ph);
+          const cv = R.catcher.visible;
+          R.catcher.visible = false;
+          R.renderer.setRenderTarget(R.guide);
+          R.renderer.render(R.scene, R.ptCam);
+          R.renderer.setRenderTarget(null);
+          R.catcher.visible = cv;
+          d.material.uniforms.map.value = pt.target.texture;
+          d.material.uniforms.guide.value = R.guide.texture;
+          d.material.uniforms.px.value.set(1 / pw, 1 / ph);
+          d.material.uniforms.radius.value = q.samples > 300 ? 3 : q.samples > 100 ? 5 : 7;
+          d.render(R.renderer);
+        }
+        show();
+        ptSetStatus('Done: ' + q.samples + ' samples' + (ptOpt.denoise ? ', denoised.' : '.'));
+      }
+
+      const ptRefresh = () => { state.obj3DDirty = true; render(); };
+      rigEl('chkPT').addEventListener('change', (ev) => {
+        ptOn = ev.target.checked;
+        rigEl('ptOptions').classList.toggle('hidden', !ptOn);
+        ptCancel();
+        ptSetStatus(ptOn ? 'Add a 3D object to path trace.' : 'Off. 3D objects use the fast preview.');
+        ptRefresh();
+      });
+      rigEl('selPTQuality').addEventListener('change', (ev) => { ptQuality = ev.target.value; if (ptOn) ptRefresh(); });
+      rigEl('selEnv3D').addEventListener('change', (ev) => { env3DMode = ev.target.value; ptRefresh(); });
+      rigEl('chkPTDenoise').addEventListener('change', (ev) => { ptOpt.denoise = ev.target.checked; ptRefresh(); });
+      [['ptBounces', 'bounces'], ['ptSoft', 'soft'], ['ptBlur', 'blur'], ['ptFocus', 'focus']].forEach(([id, key]) => {
+        rigEl('param-' + id).addEventListener('input', (ev) => {
+          ptOpt[key] = parseFloat(ev.target.value);
+          rigEl('val-' + id).textContent = ev.target.value;
+          ptRefresh();
+        });
+      });
+
+      /* -------------------------------------------------------------------
+         AUTO-RIG and WEIGHT PAINT (stage 6). Auto-rig: a chain of bones
+         along the longest axis, each vertex weighted to the two nearest
+         bones. Weight paint: drag on the model to add or remove the selected
+         bone's influence near the hit point, shown as a heat map.
+      ------------------------------------------------------------------- */
+      let paintOn = false, paintAdd = true, paintDragging = false;
+
+      function autoRigSelected() {
+        const T = window.ThreeKit.THREE;
+        const e = sel3D();
+        if (!e || e.kind !== 'model' || (e.bones && e.bones.length)) return;
+        const n = parseInt(rigEl('param-arBones').value, 10);
+        const model = e.root.children[0];
+        const meshes = [];
+        model.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) meshes.push(o); });
+        if (!meshes.length) { rigEl('rigNote').textContent = 'No mesh found to rig.'; return; }
+        // Work in the model's own space, so meshes with their own position or rotation line up
+        e.root.updateMatrixWorld(true);
+        const inv = model.matrixWorld.clone().invert(), p = new T.Vector3(), bb = new T.Box3();
+        const toModel = new Map(meshes.map(m => [m, inv.clone().multiply(m.matrixWorld)]));
+        meshes.forEach(m => {
+          const pos = m.geometry.attributes.position;
+          for (let v = 0; v < pos.count; v++) bb.expandByPoint(p.fromBufferAttribute(pos, v).applyMatrix4(toModel.get(m)));
+        });
+        const mid = bb.getCenter(new T.Vector3());
+        const size = bb.getSize(new T.Vector3());
+        const ax = ['x', 'y', 'z'][[size.x, size.y, size.z].indexOf(Math.max(size.x, size.y, size.z))];
+        const lo = bb.min[ax], hi = bb.max[ax];
+        const step = (hi - lo) / (n - 1);
+        const bones = [];
+        for (let i = 0; i < n; i++) {
+          const b = new T.Bone();
+          b.name = 'Auto ' + (i + 1);
+          if (i === 0) { b.position.copy(mid); b.position[ax] = lo; model.add(b); }
+          else { b.position[ax] = step; bones[i - 1].add(b); }
+          bones.push(b);
+        }
+        model.updateMatrixWorld(true);
+        const skeleton = new T.Skeleton(bones);
+        meshes.forEach(m => {
+          const g = m.geometry.clone(), pos = g.attributes.position, cnt = pos.count;
+          const idx = new Uint16Array(cnt * 4), wts = new Float32Array(cnt * 4);
+          for (let v = 0; v < cnt; v++) {
+            const c = p.fromBufferAttribute(pos, v).applyMatrix4(toModel.get(m))[ax];
+            let f = (c - lo) / step;
+            f = Math.max(0, Math.min(n - 1 - 1e-6, f));
+            const k = Math.floor(f), t = f - k;
+            idx[v * 4] = k; idx[v * 4 + 1] = Math.min(n - 1, k + 1);
+            wts[v * 4] = 1 - t; wts[v * 4 + 1] = t;
+          }
+          g.setAttribute('skinIndex', new T.Uint16BufferAttribute(idx, 4));
+          g.setAttribute('skinWeight', new T.Float32BufferAttribute(wts, 4));
+          const sm = new T.SkinnedMesh(g, m.material);
+          sm.name = m.name;
+          sm.userData = m.userData;
+          sm.frustumCulled = false;
+          sm.position.copy(m.position);
+          sm.quaternion.copy(m.quaternion);
+          sm.scale.copy(m.scale);
+          m.parent.add(sm);
+          m.parent.remove(m);
+          m.children.slice().forEach(c => sm.add(c));
+          sm.updateMatrixWorld(true);
+          sm.bind(skeleton);
+        });
+        e.bones = bones;
+        e.bones.forEach(b => { b.userData.rest = b.quaternion.clone(); b.userData.fk = { x: 0, y: 0, z: 0 }; });
+        e.poses = loadPoseStore()[e.name] || {};
+        rigBoneIdx = 0;
+        state.obj3DDirty = true;
+        render();
+        refresh3DPanel();
+        rigEl('rigNote').textContent = 'Auto-rig added ' + n + ' bones along ' + ax.toUpperCase() + '. Use the bone list and the paint tool to adjust weights.';
+      }
+
+      // Adds (or removes) influence of bone bi on vertex v, keeping the four weights summing to 1
+      function paintVertex(I, W, bi, delta) {
+        const base = 0;
+        let slot = -1;
+        for (let k = 0; k < 4; k++) if (I[base + k] === bi && W[base + k] > 0) { slot = k; break; }
+        if (slot < 0) {
+          if (delta <= 0) return;
+          slot = 0;
+          for (let k = 1; k < 4; k++) if (W[base + k] < W[base + slot]) slot = k;
+          I[base + slot] = bi;
+          W[base + slot] = 0;
+        }
+        const w = Math.max(0, Math.min(1, W[base + slot] + delta));
+        W[base + slot] = w;
+        let others = 0;
+        for (let k = 0; k < 4; k++) if (k !== slot) others += W[base + k];
+        const rest = 1 - w;
+        for (let k = 0; k < 4; k++) {
+          if (k === slot) continue;
+          if (others > 1e-6) W[base + k] = W[base + k] * rest / others;
+          else W[base + k] = (k === (slot === 0 ? 1 : 0)) ? rest : 0;
+        }
+      }
+
+      function skinnedMeshes(e) {
+        const out = [];
+        e.root.traverse(o => { if (o.isSkinnedMesh && !o.userData.decal) out.push(o); });
+        return out;
+      }
+
+      // Swaps in a heat map of the selected bone's weights; returns a function that puts things back
+      function showWeights() {
+        const T = window.ThreeKit.THREE;
+        const e = rigEntry(), bone = rigBone();
+        if (!e || !bone) return null;
+        const undo = skinnedMeshes(e).map(sm => {
+          const g = sm.geometry, bi = sm.skeleton.bones.indexOf(bone);
+          const I = g.attributes.skinIndex, W = g.attributes.skinWeight;
+          const col = new Float32Array(I.count * 3), c = new T.Color();
+          for (let v = 0; v < I.count; v++) {
+            let w = 0;
+            for (let k = 0; k < 4; k++) if (I.getComponent(v, k) === bi) w += W.getComponent(v, k);
+            c.setHSL((1 - Math.min(1, w)) * 0.66, 0.9, 0.5).toArray(col, v * 3);
+          }
+          const oldMat = sm.material, oldCol = g.attributes.color;
+          const heat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+          g.setAttribute('color', new T.BufferAttribute(col, 3));
+          sm.material = Array.isArray(oldMat) ? oldMat.map(() => heat) : heat;
+          return () => {
+            sm.material = oldMat;
+            if (oldCol) g.setAttribute('color', oldCol); else g.deleteAttribute('color');
+            heat.dispose();
+          };
+        });
+        return () => undo.forEach(f => f());
+      }
+
+      // Paints the selected bone at a point on the photo (uv in 0..1). Brush size is in scene
+      // units, where a model at scale 1 is 1 unit long.
+      function paintAt(uv) {
+        const T = window.ThreeKit.THREE;
+        const R = ensureRenderer3D();
+        const e = rigEntry(), bone = rigBone();
+        if (!e || !bone) return;
+        e.root.updateMatrixWorld(true);
+        const meshes = skinnedMeshes(e);
+        meshes.forEach(sm => { sm.skeleton.update(); sm.computeBoundingSphere(); sm.computeBoundingBox(); }); // follow the current pose
+        const rc = new T.Raycaster();
+        rc.setFromCamera(new T.Vector2(uv.u * 2 - 1, 1 - uv.v * 2), R.camera);
+        const hits = rc.intersectObjects(meshes, false);
+        if (!hits.length) return;
+        const at = hits[0].point;
+        const rad = parseFloat(rigEl('param-brush').value);
+        const strength = parseFloat(rigEl('param-paintStr').value);
+        const p = new T.Vector3(), I = [0, 0, 0, 0], W = [0, 0, 0, 0];
+        meshes.forEach(sm => {
+          const bi = sm.skeleton.bones.indexOf(bone);
+          if (bi < 0) return;
+          const g = sm.geometry;
+          // Files may pack weights as bytes, which is too coarse to paint
+          if (!(g.attributes.skinWeight.array instanceof Float32Array) || g.attributes.skinWeight.isInterleavedBufferAttribute) {
+            const src = g.attributes.skinWeight, f = new Float32Array(src.count * 4);
+            for (let v = 0; v < src.count; v++) for (let k = 0; k < 4; k++) f[v * 4 + k] = src.getComponent(v, k);
+            g.setAttribute('skinWeight', new T.BufferAttribute(f, 4));
+          }
+          const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+          for (let v = 0; v < si.count; v++) {
+            const d = sm.getVertexPosition(v, p).applyMatrix4(sm.matrixWorld).distanceTo(at);
+            if (d > rad) continue;
+            for (let k = 0; k < 4; k++) { I[k] = si.getComponent(v, k); W[k] = sw.getComponent(v, k); }
+            paintVertex(I, W, bi, (paintAdd ? 1 : -1) * strength * (1 - d / rad));
+            si.setXYZW(v, I[0], I[1], I[2], I[3]);
+            sw.setXYZW(v, W[0], W[1], W[2], W[3]);
+          }
+          (si.isInterleavedBufferAttribute ? si.data : si).needsUpdate = true;
+          sw.needsUpdate = true;
+        });
+        state.obj3DDirty = true;
+        render();
+      }
+
+      rigEl('param-arBones').addEventListener('input', (ev) => { rigEl('val-arBones').textContent = ev.target.value; });
+      rigEl('btnAutoRig').addEventListener('click', autoRigSelected);
+      rigEl('btnPaintWeights').addEventListener('click', (ev) => {
+        paintOn = !paintOn;
+        ev.currentTarget.textContent = 'Paint weights: ' + (paintOn ? 'On' : 'Off');
+        ev.currentTarget.classList.toggle('bg-blue-500/20', paintOn);
+        viewportContainer.style.cursor = paintOn ? 'crosshair' : 'default';
+        rigChanged();
+      });
+      rigEl('btnPaintMode').addEventListener('click', (ev) => {
+        paintAdd = !paintAdd;
+        ev.currentTarget.textContent = 'Mode: ' + (paintAdd ? 'Add' : 'Remove');
+      });
+      rigEl('param-brush').addEventListener('input', (ev) => { rigEl('val-brush').textContent = ev.target.value; });
+      rigEl('param-paintStr').addEventListener('input', (ev) => { rigEl('val-paintStr').textContent = ev.target.value; });
+
+      /* -------------------------------------------------------------------
+         CHARACTER AND ANIMATION: rigging, posing, faces, motions, timeline and
+         clip export live in character.js. This hands it what it needs.
+      ------------------------------------------------------------------- */
+      function initBones(e) {
+        e.bones = [];
+        e.root.traverse(o => { if (o.isBone) e.bones.push(o); });
+        e.bones.forEach(b => { b.userData.rest = b.quaternion.clone(); b.userData.fk = { x: 0, y: 0, z: 0 }; });
+        e.poses = loadPoseStore()[e.name] || {};
+      }
+
+      function downloadBlob(blob, name) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }
+
+      // Minimal zip writer (stored, no compression) so PNG frames come as one download
+      const CRC_TABLE = (() => {
+        const t = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          t[n] = c >>> 0;
+        }
+        return t;
+      })();
+      function crc32(u8) {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+      function buildZip(files) {
+        const enc = new TextEncoder();
+        const parts = [], central = [];
+        let offset = 0;
+        files.forEach(f => {
+          const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+          const lh = new DataView(new ArrayBuffer(30));
+          lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(12, 0x21, true);
+          lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+          lh.setUint16(26, name.length, true);
+          parts.push(new Uint8Array(lh.buffer), name, data);
+          const ch = new DataView(new ArrayBuffer(46));
+          ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+          ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true);
+          ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+          central.push(new Uint8Array(ch.buffer), name);
+          offset += 30 + name.length + data.length;
+        });
+        const cSize = central.reduce((a, p) => a + p.length, 0);
+        const end = new DataView(new ArrayBuffer(22));
+        end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+        end.setUint32(12, cSize, true); end.setUint32(16, offset, true);
+        return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+      }
+
+      const CS = window.StudioCharacter({
+        state, render, refresh3DPanel, sel3D, initBones, applyFK, syncFK, applyLook, rigChanged, skinnedMeshes,
+        ensureRenderer3D, place3D, threeReady, uvToScreen, viewportContainer, glCanvas, updateCanvasLayout,
+        drawTexts, updateTextPanel, selectedText, downloadBlob, buildZip, import3DFile,
+        showToast: (m) => showToast(m),
+        getBone: rigBone,
+        setBone: (b) => { const e = rigEntry(); if (e) { rigBoneIdx = Math.max(0, e.bones.indexOf(b)); refreshRig(); } },
+        resetRig,
+        tracing: { get on() { return ptOn; }, get run() { return ptRun; } }
+      });
+      rigEl('btnOpenDock').addEventListener('click', () => CS.open(true));
 
       /* -------------------------------------------------------------------
          AI DENOISE: DnCNN (grayscale, MIT) run with ONNX Runtime Web on the
@@ -3731,7 +5470,7 @@
       });
 
       viewportContainer.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button') || e.target.tagName === 'TEXTAREA') return;
         const vpRect = viewportContainer.getBoundingClientRect();
         const sx = e.clientX - vpRect.left;
         const sy = e.clientY - vpRect.top;
@@ -3745,6 +5484,17 @@
           return;
         }
 
+        // Weight paint mode: drag to add or remove the selected bone's influence
+        if (paintOn && e.button === 0 && rigEntry()) {
+          const uv = screenToUV(sx, sy);
+          if (uv.u >= 0 && uv.u <= 1 && uv.v >= 0 && uv.v <= 1) {
+            paintDragging = true;
+            viewportContainer.setPointerCapture(e.pointerId);
+            paintAt(uv);
+            return;
+          }
+        }
+
         // Pixel Glow paint mode: left-drag paints glow onto the image
         if (state.glow.paint && e.button === 0) {
           const uv = screenToUV(sx, sy);
@@ -3754,6 +5504,35 @@
             viewportContainer.setPointerCapture(e.pointerId);
             paintGlowStroke(uv.u, uv.v);
             return;
+          }
+        }
+
+        // Text: the T tool places a new box; otherwise click a box to select and drag it
+        {
+          const uv = screenToUV(sx, sy);
+          const inImage = uv.u >= 0 && uv.u <= 1 && uv.v >= 0 && uv.v <= 1;
+          if (inImage && e.button === 0 && state.textTool) {
+            const nt = newTextBox(uv.u, uv.v);
+            state.texts.push(nt);
+            state.textTool = false;
+            viewportContainer.style.cursor = 'default';
+            openTextEditor(nt);
+            return;
+          }
+          const hit = inImage && e.button === 0 ? hitText(uv.u, uv.v) : null;
+          if (hit) {
+            if (txEditId && txEditId !== hit.id) closeTextEditor();
+            state.selectedTextId = hit.id;
+            txDrag = { id: hit.id, du: hit.x - uv.u, dv: hit.y - uv.v };
+            viewportContainer.setPointerCapture(e.pointerId);
+            if (e.detail === 2) openTextEditor(hit);
+            else refreshTexts();
+            return;
+          }
+          if (inImage && e.button === 0 && state.selectedTextId) {
+            if (txEditId) closeTextEditor();
+            state.selectedTextId = null;
+            refreshTexts();
           }
         }
 
@@ -3818,6 +5597,12 @@
       });
 
       viewportContainer.addEventListener('pointermove', (e) => {
+        if (paintDragging) {
+          const r = viewportContainer.getBoundingClientRect();
+          const uv = screenToUV(e.clientX - r.left, e.clientY - r.top);
+          if (uv.u >= 0 && uv.u <= 1 && uv.v >= 0 && uv.v <= 1) paintAt(uv);
+          return;
+        }
         const vpRect = viewportContainer.getBoundingClientRect();
         const sx = e.clientX - vpRect.left;
         const sy = e.clientY - vpRect.top;
@@ -3826,6 +5611,17 @@
         if (glowPainting) {
           const uv = screenToUV(sx, sy);
           paintGlowStroke(uv.u, uv.v);
+          return;
+        }
+
+        if (txDrag) {
+          const uv = screenToUV(sx, sy);
+          const dt = state.texts.find(x => x.id === txDrag.id);
+          if (dt) {
+            dt.x = Math.max(0, Math.min(1, uv.u + txDrag.du));
+            dt.y = Math.max(0, Math.min(1, uv.v + txDrag.dv));
+            refreshTexts();
+          }
           return;
         }
 
@@ -3917,12 +5713,15 @@
         lastBrushUV = null;
         glowPainting = false;
         glowLast = null;
+        txDrag = null;
         if (viewportContainer.hasPointerCapture && viewportContainer.hasPointerCapture(e.pointerId)) {
           viewportContainer.releasePointerCapture(e.pointerId);
         }
       };
       viewportContainer.addEventListener('pointerup', endPointerInteraction);
       viewportContainer.addEventListener('pointercancel', endPointerInteraction);
+      viewportContainer.addEventListener('pointerup', () => { paintDragging = false; });
+      viewportContainer.addEventListener('pointercancel', () => { paintDragging = false; });
       viewportContainer.addEventListener('pointerleave', () => {
         if (state.isDrawingMask || state.isPanning || state.draggingSplit || state.activeDragHandle) return;
         state.pointerPosCanvas = { x: -999, y: -999 };
