@@ -5200,7 +5200,7 @@
       window.StudioPresets.panel({ start: (I) => CS.start(I), last: () => MV.lastStart(), showToast: (m) => showToast(m) });
       window.StudioCreatures.panel({ start: (I) => CS.start(I) });
       window.StudioCatalog.panel({ add: (n) => SE.add(n), build: (n) => SE.build(n), ready: () => threeReady() });
-      window.weapons = window.StudioWeapons({ state, render, showToast: (m) => showToast(m), rayAt: (p) => S3.rayAt(p), viewport: viewportContainer, active: () => activeTool === 'three' || activeTool === 'animate', scene: () => ensureRenderer3D().scene, give: (n) => FP.give(n) });
+      window.weapons = window.StudioWeapons({ state, render, showToast: (m) => showToast(m), rayAt: (p) => S3.rayAt(p), viewport: viewportContainer, active: () => activeTool === 'three' || activeTool === 'animate', scene: () => ensureRenderer3D().scene, give: (n) => FP.give(n), addPerson: () => FP.addHead('Man'), show: (f) => CS.showFrame(f), play: (on) => CS.play(on), save: () => CS.saveMovie() });
       window.worldShare = window.StudioWorldShare({ state, set: () => SE, ready: () => threeReady(), showToast: (m) => showToast(m), commit: () => commitSoon(), download: (b, n) => downloadBlob(b, n), lastVideo: () => lastVideo,
         redraw: () => { state.obj3DDirty = true; render(); },
         drop: (e) => { const was = state.sel3D; state.sel3D = e.id; remove3D(); state.sel3D = was === e.id ? null : was; },

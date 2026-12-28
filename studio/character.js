@@ -156,6 +156,7 @@ window.StudioCharacter = function (api) {
     anim.frame = f;
     if (api.physics().active()) state.obj3DDirty = true;
     setMany(valuesAt(f));
+    if (window.weapons) window.weapons.seek(f, anim.playing || anim.exporting);
     if (!anim.playing && !anim.exporting) syncSnap();
   }
 
@@ -1537,7 +1538,7 @@ window.StudioCharacter = function (api) {
     anim.playing = on;
     cancelAnimationFrame(raf);
     api.movie().playing(on);
-    if (on) { last = 0; acc = 0; raf = requestAnimationFrame(tick); } else { syncSnap(); state.obj3DDirty = true; render(); api.refresh3DPanel(); }
+    if (on) { last = 0; acc = 0; raf = requestAnimationFrame(tick); } else { syncSnap(); if (window.weapons) window.weapons.seek(anim.frame, false); state.obj3DDirty = true; render(); api.refresh3DPanel(); }
     refresh();
   }
   function showFrame(f) {
@@ -1566,7 +1567,7 @@ window.StudioCharacter = function (api) {
   /* ---------------------------------------------------------------- EXPORT
      Frames are rendered one at a time and encoded, so quality never depends on playback speed
      and path-traced clips work the same way as preview ones. */
-  let stopExport = false, outSize = 1280;
+  let stopExport = false, outSize = 1280, lastSaid = '';
   async function renderFrames(each) {
     if (!state.image) { say('Open a photo first.'); return false; }
     setPlaying(false);
@@ -1779,7 +1780,7 @@ window.StudioCharacter = function (api) {
     if (inPanel && dock.parentElement !== host) host.insertBefore(dock, ui.panel);
     if (!inPanel && dock.parentElement === host) document.querySelector('.stage').append(dock);
   }
-  function say(m) { if (ui.status) { ui.status.textContent = m; ui.status.title = m; } }
+  function say(m) { lastSaid = m; if (ui.status) { ui.status.textContent = m; ui.status.title = m; } }
 
   function drawTransport() {
     if (!ui.play) return; // Animate has not been opened yet
@@ -2196,5 +2197,5 @@ window.StudioCharacter = function (api) {
     return f;
   }
 
-  return { start: (n) => { if (!isOpen) open(true); tab = 'easy'; refresh(); return api.movie().start(n, kit); }, rebone, standing, holdPose, kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
+  return { saveMovie: async () => { await exportMP4(); return lastSaid; }, start: (n) => { if (!isOpen) open(true); tab = 'easy'; refresh(); return api.movie().start(n, kit); }, rebone, standing, holdPose, kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };
