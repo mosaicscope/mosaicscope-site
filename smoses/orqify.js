@@ -29,7 +29,7 @@ export async function connect(orqify, url, pin) {
   const res = await fetch(base + "/api/pair", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pin, deviceName: "Smoses" }),
+    body: JSON.stringify({ pin, deviceName: "Smoses", wantsToken: true }),
     credentials: "omit",
   }).catch(() => { throw new Error("can't reach it -- check the address, that it's on, and that its certificate is trusted here"); });
   const body = await res.json().catch(() => ({}));
