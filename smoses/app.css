@@ -275,3 +275,13 @@ input[type="time"] { min-height: 42px; padding: 6px 10px; border-radius: var(--r
   .voice { flex-wrap: wrap; } .voice__name { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
+
+/* a calmer list: headline, one sentence, nothing else competing for your eye */
+.row { grid-template-columns: minmax(0, 1fr); padding: 14px 4px; }
+.row > img { display: none; }
+.follow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.follow form { display: flex; gap: 8px; align-items: center; flex: 1 1 320px; }
+.follow p { flex-basis: 100%; color: var(--soft); }
+.row__text, .row.is-lead .row__text { display: block; -webkit-line-clamp: none; overflow: visible; }
+.tools:not(.is-open) :is(#scan, #cam, #find-out, #find-book) { display: none; }
+.row.is-lead h3 { font-size: 1.35rem; line-height: 1.22; }

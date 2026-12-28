@@ -47,8 +47,14 @@
       <button class="key" id="clock" type="button">Clock</button>
       <a class="key" href="deals.html">Deals</a>
       <a class="key" href="planet/">Globe</a>
+      <button class="key" id="more-tools" type="button" aria-expanded="false">More</button>
       <form id="scan"><label for="scan-url">Scan a page</label><input id="scan-url" type="text" inputmode="url" placeholder="Paste a web address" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="key" type="submit">Scan</button></form>
       <form id="search" role="search"><label for="q">Ask me</label><input id="q" type="search" placeholder="A question, a word, a sum, a claim to check" autocomplete="off" spellcheck="true" enterkeyhint="send"><button class="key key--live" type="submit">Ask</button><button class="key" id="find-out" type="submit">Research</button><button class="key" id="find-book" type="submit">Books</button></form>
+    </div>
+    <div id="follow" class="follow" hidden>
+      <form id="follow-form"><label for="follow-url">Follow a website</label><input id="follow-url" type="text" inputmode="url" placeholder="example.co.nz" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="key key--live" type="submit">Follow</button></form>
+      <button class="key" id="older" type="button"></button>
+      <p id="follow-note" role="status"></p>
     </div>
     <button class="key key--live fresh" id="fresh" type="button" hidden></button>
     <p class="safety" id="safety" hidden>Official alerts, checked every two minutes while Smoses is open. It can miss things or run late, so keep your phone’s government alerts switched on, and in danger call your emergency number.</p>

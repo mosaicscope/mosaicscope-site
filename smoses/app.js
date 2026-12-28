@@ -108,16 +108,28 @@ function status() {
 }
 
 /* ---------- the list ---------- */
+// One whole sentence saying what happened. Cut-off teasers are dropped: the headline already says it better than half a sentence.
+function gist(s) {
+  const t = (s.text || "").replace(/\s+/g, " ").trim(), first = t.match(/^.{25,}?(?<!\b(?:[A-Z]|Mr|Mrs|Ms|Dr|St|vs|No|Gen|Sen))[.!?]["”’]?(?=\s+["“A-Z0-9]|$)/)?.[0] || "";
+  return first.length <= 220 && !/(…|\.\.\.)["”’]?$/.test(first) && first.replace(/\W/g, "").toLowerCase() !== s.title.replace(/\W/g, "").toLowerCase() ? first : "";
+}
+
+// The websites you chose yourself, newest first. "New" means since the last time you looked.
+const mineOnly = () => stories.filter((s) => s.links.some((l) => prefs.sites.some((x) => x.id === l.source))).sort((a, b) => b.time - a.time);
+let since = 0, showOld = false;
+const unseen = () => mineOnly().filter((s) => s.time > (view === "following" ? since : prefs.followSeen || 0));
+
 function visible() {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   let list = view === "saved" ? prefs.saved : stories;
   if (view === "new") list = [...stories].sort((a, b) => b.time - a.time);
   else if (view === "top") list = frontPage(stories);
+  else if (view === "following") list = showOld ? mineOnly() : unseen();
   else if (view !== "saved") list = stories.filter((s) => s.topics.includes(view));
   if (words.length) list = list.filter((s) => { const t = `${s.title} ${s.text} ${s.outlets.map(nameOf).join(" ")}`.toLowerCase(); return words.every((w) => t.includes(w)); });
   return list;
 }
-const countOf = (id) => (id === "top" || id === "new" ? 0 : id === "saved" ? prefs.saved.length : stories.filter((s) => s.topics.includes(id)).length);
+const countOf = (id) => (id === "top" || id === "new" ? 0 : id === "following" ? unseen().length : id === "saved" ? prefs.saved.length : stories.filter((s) => s.topics.includes(id)).length);
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -139,7 +151,7 @@ function card(s, i) {
       s.outlets.length > 1 ? el("span", { className: "badge", textContent: `${s.outlets.length} websites` }) : null,
       s.urgent ? el("span", { className: "badge", textContent: "Emergency" }) : null, fresh.has(s.id) ? el("span", { className: "badge", textContent: "New" }) : null),
     el("h3", {}, el("button", { type: "button", textContent: s.title, onclick: () => select(s) })),
-    s.text ? el("p", { className: "row__text", textContent: s.text }) : null));
+    gist(s) ? el("p", { className: "row__text", textContent: gist(s) }) : null));
   li.dataset.id = s.id;
   if (s.urgent) li.classList.add("is-urgent");
   if (i === 0 && view === "top" && !query) li.classList.add("is-lead");
@@ -151,16 +163,20 @@ function render() {
   const list = visible();
   $("stories").replaceChildren(...list.slice(0, limit).map(card));
   $("safety").hidden = view !== "alert";
+  $("follow").hidden = view !== "following";
+  $("older").textContent = showOld ? "Only what's new" : "Show everything from my websites";
   $("more").hidden = list.length <= limit;
   $("empty").hidden = list.length > 0;
   $("empty").textContent = feed.sources.length && !feed.sources.some((s) => switchedOn(s.id)) ? "Every website is switched off. Turn some on under Websites."
     : !feed.items.length ? (failed ? "The news can't be reached right now. This page keeps trying." : "Collecting the latest stories…")
+    : view === "following" && !query ? (prefs.sites.length ? "Nothing new since you last looked." : "Add a website above and only its newest stories show here.")
     : query ? `Nothing about “${query}” right now.` : view === "saved" ? "Nothing saved yet. Press Save on a story to keep it here." : "No stories here right now.";
   for (const b of $("views").children) b.setAttribute("aria-pressed", String(b.dataset.view === view));
   if (!current) select(list[0], false); else drawReader();
   mark(); status();
 }
 function show(next, q = "") {
+  if (next === "following" && view !== "following") { since = prefs.followSeen || 0; showOld = false; prefs.followSeen = Date.now(); savePrefs(); }
   view = next; query = q; $("q").value = q; limit = PAGE; waiting = 0;
   document.body.classList.remove("is-open");
   render(); scrollTo({ top: 0 });
@@ -455,6 +471,7 @@ function script(s) {
   if (d) return [title, d.read.length > 1 ? `Here's what ${d.read.length} websites report.` : `This is from ${nameOf(d.read[0])} alone.`, ...d.facts.map((f) => f.text), ...(d.why.length ? ["And why.", ...d.why.map((f) => f.text)] : [])];
   const others = s.outlets.filter((o) => o !== s.source && o !== "hn").length;
   const job = player.full ? pages.get(s.id) : null, page = job?.page;
+  if (!player.full) return [gist(s) || title];          // summaries: one sentence a story, nothing else
   if (player.full && page?.partial && (job.info || job.digest)) return [`${nameOf(s.source)} keeps this article for subscribers, so here's the information.`, title, ...(job.info ? [job.info] : job.digest.facts.map((f) => f.text))];
   const body = page?.body.length ? page.body.map((b) => b.text) : page?.headlines.length ? ["Here's what's on the page.", ...page.headlines.map((h) => (/[.?!…]$/.test(h.title) ? h.title : `${h.title}.`))] : [s.text];
   return [`From ${nameOf(job?.from?.source || s.source)}${others ? ` and ${others} other${others === 1 ? "" : "s"}` : ""}.`, title, ...body].filter(Boolean);
@@ -649,7 +666,7 @@ function obey(c, said) {
     default: return player.on ? undefined : tell(`I heard “${said}”, but I don't know that one. Try “help”.`);
   }
 }
-const label = (id) => ({ top: "Top stories", new: "Newest", saved: "Saved" })[id] || TOPICS.find((t) => t.id === id)?.name || id;
+const label = (id) => ({ top: "Top stories", new: "Newest", saved: "Saved", following: "My sites" })[id] || TOPICS.find((t) => t.id === id)?.name || id;
 function setRate(r) { prefs.rate = speaker.rate = Math.round(Math.max(0.7, Math.min(1.8, r)) * 10) / 10; $("set-rate").value = prefs.rate; $("rate-label").textContent = `${prefs.rate}×`; savePrefs(); }
 function setPitch(p) { prefs.pitch = speaker.pitch = Math.round(p * 10) / 10; $("set-pitch").value = prefs.pitch; $("pitch-label").textContent = prefs.pitch === 1 ? "normal" : prefs.pitch < 1 ? "lower" : "higher"; savePrefs(); }
 
@@ -878,10 +895,13 @@ $("google-off").onclick = () => { prefs.google = ""; savePrefs(); $("google-note
   document.addEventListener("selectionchange", () => { const s = getSelection(), w = s.toString().trim(), ok = /^[\p{L}'’-]{2,30}$/u.test(w) && $("reader").contains(s.anchorNode); $("define").hidden = !ok; if (ok) { const r = s.getRangeAt(0).getBoundingClientRect(); $("define").dataset.word = w; Object.assign($("define").style, { left: `${Math.max(8, Math.min(innerWidth - 130, r.left))}px`, top: `${r.bottom + 10}px` }); } });
   $("define").onpointerdown = (e) => { e.preventDefault(); helper.ask(`Define ${$("define").dataset.word}`); getSelection().removeAllRanges(); };
 }
-$("views").replaceChildren(...["top", "new", ...TOPICS.map((t) => t.id), "saved"].map((id) => {
+$("older").onclick = () => { showOld = !showOld; render(); };
+$("follow-form").onsubmit = async (e) => { e.preventDefault(); const at = $("follow-url").value.trim(); if (!at) return; $("follow-note").textContent = "Adding"; await addSite(at); $("follow-note").textContent = $("add-note").textContent; $("follow-url").value = ""; showOld = true; await refresh(); render(); };
+$("views").replaceChildren(...["top", "following", "new", ...TOPICS.map((t) => t.id), "saved"].map((id) => {
   const b = el("button", { type: "button", onclick: () => show(id) }, el("span", { textContent: label(id) }), el("i"));
   b.dataset.view = id; return b;
 }));
+$("more-tools").onclick = (e) => { const on = e.target.closest(".tools").classList.toggle("is-open"); e.target.setAttribute("aria-expanded", String(on)); e.target.textContent = on ? "Less" : "More"; };
 $("read").onclick = () => (player.on ? halt("Paused.") : resume());
 $("prev").onclick = () => skip(-1);
 $("next").onclick = () => skip(1);

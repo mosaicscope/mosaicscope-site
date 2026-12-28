@@ -1,5 +1,5 @@
 // Lets Smoses install like an app and open offline. Network first, so updates show straight away.
-const CACHE = "smoses-v3";
+const CACHE = "smoses-v4";
 const SHELL = ["./", "account.js", "ai-voice.js", "ai-worker.js", "app.js", "ask.js", "bench-worker.js", "bench.js", "brain-worker.js", "brain.js", "calc.js", "camera.js", "companion.js", "dict.js", "digest.js", "engine.js", "google.js", "lib/feeds.js", "log.js", "mood.js", "rest.js", "scene.js", "schedule.js", "setup.js", "voice.js", "wiki.js", "app.css", "textures/aluminium.webp", "textures/gunmetal.webp", "textures/spun.webp", "pictures/voices.png", "pictures/clocks.webp", "icon.svg", "icon-192.png", "manifest.webmanifest"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("smoses-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

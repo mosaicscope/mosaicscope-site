@@ -25,12 +25,13 @@
 <main class="deals__main">
   <div class="tools">
     <form id="filter" role="search">
-      <label for="q">Find</label>
-      <input id="q" type="search" placeholder="projector, RTX, headphones" autocomplete="off">
+      <label for="q">I'm after</label>
+      <input id="q" type="search" placeholder="What are you after? projector, RTX, headphones" autocomplete="off">
     </form>
     <label class="pick">Shop <select id="shop"><option value="">All shops</option></select></label>
-    <label class="pick">At least <select id="off"><option value="0">any</option><option value="0.2">20% off</option><option value="0.3" selected>30% off</option><option value="0.5">50% off</option><option value="0.7">70% off</option></select></label>
+    <label class="pick">At least <select id="off"><option value="0">any</option><option value="0.2" selected>20% off</option><option value="0.3">30% off</option><option value="0.5">50% off</option><option value="0.7">70% off</option></select></label>
     <label class="pick">Order <select id="sort"><option value="score">Best buy first</option><option value="off">Biggest cut</option><option value="new">Newest</option><option value="ends">Ending soon</option></select></label>
+    <label class="pick"><input id="tech" type="checkbox" checked> Tech only</label>
     <label class="pick"><input id="honest" type="checkbox" checked> Hide fake discounts</label>
     <button class="key key--live" id="alerts" type="button" aria-pressed="false">Tell me about great deals</button>
   </div>

@@ -49,6 +49,13 @@ function priceBox(d, index) {
 }
 
 // The model-like words in a title (letters and digits together) are what make two listings the same product.
+// What counts as tech and electronics, and what is never worth showing. Without this the feed is full of app-store and shop filler.
+const TECH = /\b(laptops?|notebooks?|desktops?|computers?|pc|monitors?|tvs?|televisions?|projectors?|head(phones|sets?)|earbuds?|earphones?|speakers?|soundbars?|subwoofers?|(smart)?phones?|iphone|galaxy|pixel|tablets?|ipad|cameras?|drones?|gpu|graphics card|rtx|radeon|gtx|cpu|processors?|ryzen|motherboards?|ssd|nvme|hard drive|ddr[45]|routers?|mesh|wi-?fi|keyboards?|mouse|mice|webcams?|microphones?|consoles?|playstation|ps5|xbox|nintendo|switch 2|steam deck|printers?|smart ?watch(es)?|power ?banks?|chargers?|usb|hdmi|dock|oled|qled|4k)\b/i;
+const JUNK = /\b(app store|google play|in-app|ebooks?|courses?|subscription|lifetime|vinyl|funko|plush|toys?|t-shirt|hoodie|gift ?card|poster|mug)\b/i;
+const relevant = (d) => d.via === "your page" || (TECH.test(`${d.title} ${d.kind || ""}`) && !JUNK.test(d.title));
+// commas mean "any of these"; spaces mean "all of these words"
+const wanted = (text) => text.toLowerCase().split(",").map((g) => g.trim().split(/\s+/).filter(Boolean)).filter((g) => g.length);
+
 const models = (t) => (t.toLowerCase().match(/[a-z0-9-]{4,}/g) || []).filter((w) => /\d/.test(w) && /[a-z]/.test(w) && !/^\d+(gb|tb|hz|mm|cm|inch|w|v|k|p|pack)$/.test(w));
 const everything = () => Object.values({ ...server.items, ...mine.items }).filter((d) => !(d.ends && d.ends < Date.now()));
 
@@ -76,8 +83,8 @@ function card({ d, r }, index) {
 function draw() {
   const all = everything(), index = new Map();
   for (const d of all) for (const m of models(d.title)) index.set(m, [...(index.get(m) || []), d]);
-  const q = $("q").value.trim().toLowerCase().split(/\s+/).filter(Boolean), shop = $("shop").value, off = Number($("off").value), sort = $("sort").value;
-  const rows = all.filter((d) => (!shop || d.shop === shop) && d.off >= off && q.every((w) => `${d.title} ${d.kind || ""}`.toLowerCase().includes(w))).map((d) => ({ d, r: rate(d) })).filter((x) => !$("honest").checked || !["fake", "inflated"].includes(x.r.check?.kind));
+  const q = wanted($("q").value), shop = $("shop").value, off = Number($("off").value), sort = $("sort").value;
+  const rows = all.filter((d) => (!shop || d.shop === shop) && d.off >= off && (!$("tech").checked || relevant(d)) && (!q.length || q.some((g) => g.every((w) => `${d.title} ${d.kind || ""}`.toLowerCase().includes(w))))).map((d) => ({ d, r: rate(d) })).filter((x) => !$("honest").checked || !["fake", "inflated"].includes(x.r.check?.kind));
   const by = { score: (a, b) => b.r.score - a.r.score || b.d.off - a.d.off, off: (a, b) => b.d.off - a.d.off, new: (a, b) => (b.d.posted || b.d.first) - (a.d.posted || a.d.first), ends: (a, b) => (a.d.ends || Infinity) - (b.d.ends || Infinity) };
   rows.sort(by[sort]);
   $("list").replaceChildren(...rows.slice(0, shown).map((x) => card(x, index)));
@@ -101,7 +108,7 @@ function announce() {
     delete targets[d.id];
     save("smoses-deals-targets", targets);
   }
-  const told = load("smoses-deals-told", null), great = everything().filter((d) => rate(d).score >= 75);
+  const told = load("smoses-deals-told", null), want = wanted(load("smoses-deals-want", "")), great = everything().filter((d) => relevant(d) && (!want.length || want.some((g) => g.every((w) => d.title.toLowerCase().includes(w)))) && rate(d).score >= 75);
   if (alerts && told) {
     const fresh = great.filter((d) => !told.includes(d.id));
     if (fresh.length) {
@@ -152,6 +159,7 @@ function grab(to) {
     while (box.parentElement && !/\$\s?\d/.test(box.innerText) && box.innerText.length < 300 && alone(box.parentElement)) box = box.parentElement;
     const text = box.innerText || "", prices = [...text.matchAll(/\$\s?(\d[\d,]*(?:\.\d\d)?)/g)].map((m) => Number(m[1].replace(/,/g, "")));
     if (!prices.length || text.length > 500 || done.has(a.href)) continue;
+    if (/\b(sponsored|promoted|advertisement)\b/i.test(text) || /googleadservices|doubleclick|\/aclk\?/.test(a.href)) continue;
     const img = box.querySelector("img"), title = (a.title || img?.alt || a.innerText.split("\n").find((l) => l.trim().length > 8 && !l.includes("$")) || "").trim();
     if (!title) continue;
     done.add(a.href);
@@ -164,7 +172,9 @@ function grab(to) {
 
 $("bookmarklet").href = `javascript:(${encodeURIComponent(grab.toString())})(${encodeURIComponent(JSON.stringify(new URL("deals.html", location.href).href))})`;
 $("bookmarklet").onclick = (e) => { e.preventDefault(); alert("Drag this button to your bookmarks bar, then press it while you're on a shop's page."); };
-for (const id of ["q", "shop", "off", "sort", "honest"]) $(id).addEventListener("input", () => { shown = 40; draw(); });
+$("q").value = load("smoses-deals-want", "");
+$("q").addEventListener("change", () => save("smoses-deals-want", $("q").value));
+for (const id of ["q", "shop", "off", "sort", "honest", "tech"]) $(id).addEventListener("input", () => { shown = 40; draw(); });
 $("filter").onsubmit = (e) => e.preventDefault();
 $("more").onclick = () => { shown += 40; draw(); };
 $("alerts").setAttribute("aria-pressed", String(alerts));
