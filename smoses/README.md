@@ -31,3 +31,7 @@ Locked stories: Smoses never breaks a paywall. It leads with free websites, look
 - Camera text: [Tesseract.js](https://github.com/naptha/tesseract.js), Apache 2.0.
 
 Tests: `node --test smoses/test/news.test.mjs`
+
+## Hosting
+
+Smoses is hosted on Cloudflare Pages at https://smoses.pages.dev. The project connects to this repository and builds from the `smoses/` folder with no build step. Every push to `claude/epic-keller-n0ol6q` publishes a new version. Accounts need a KV namespace named `SMOSES` bound to the project under Settings → Bindings.
