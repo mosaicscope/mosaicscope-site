@@ -5,7 +5,7 @@ import "./mobile.css";
  * On foot: analog walking and sprinting, context action, attack, and a More sheet.
  * In a car: analog thumb steering, Gas / Brake / Horn / Exit (+ More).
  */
-export type TouchAction = "use" | "talk" | "throw" | "swing" | "rob" | "bandage" | "horn" | "map" | "view2d" | "pickup" | "drop" | "sprint" | "zoomIn" | "zoomOut" | "combatHelp";
+export type TouchAction = "use" | "talk" | "throw" | "swing" | "rob" | "bandage" | "horn" | "map" | "view2d" | "pickup" | "drop" | "sprint" | "zoomIn" | "zoomOut" | "combatHelp" | "camera" | "auto" | "emote" | "goals" | "recentre";
 
 export interface TouchHost {
   /** Analog stick, screen space -1..1 (up = -1). Called every frame while held, (0,0) once on release.
@@ -44,6 +44,9 @@ const ICONS: Record<string, string> = {
   bandage: SVG('<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M11 11h.01M13 13h.01M11 13h.01M13 11h.01"/>'),
   map: SVG('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>'),
   view2d: SVG('<path d="M12 3 3 8l9 5 9-5z"/><path d="M3 13l9 5 9-5"/>'),
+  emote: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 14a4.5 4.5 0 0 0 8 0"/><path d="M9 9h.01M15 9h.01"/>'),
+  auto: SVG('<path d="M4 12h13"/><path d="m12 7 5 5-5 5"/><path d="M20 6v12"/>'),
+  goals: SVG('<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/>'),
   use: SVG('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'),
 };
 
@@ -96,6 +99,8 @@ export class TouchControls {
     // a real finger on the screen turns the controls on (hybrid laptops, desktop-mode browsers)
     window.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" && !this.el.classList.contains("on")) this.el.classList.add("on"); }, { capture: true, passive: true });
 
+    // left-handed players get the stick on the right half
+    const stickSide = (x: number): boolean => this.el.closest(".lefty") ? x >= innerWidth * 0.5 : x <= innerWidth * 0.5;
     // ---- joystick
     this.zone = el("div", "tc-zone");
     this.base = el("div", "tc-base"); this.knob = el("div", "tc-knob");
@@ -104,7 +109,7 @@ export class TouchControls {
     this.zone.setAttribute("role","group");this.zone.setAttribute("aria-label","Movement joystick");this.zone.addEventListener("lostpointercapture",e=>{if(e.pointerId===this.stickId)this.stickUp();});
     // the stick starts from a touch anywhere on the left half that isn't a button, so it works wherever the thumb lands
     window.addEventListener("pointerdown", (e) => {
-      if (!STICK_ON || !this.el.classList.contains("on") || this.stickId >= 0 || e.clientX > innerWidth * 0.5) return;
+      if (!STICK_ON || !this.el.classList.contains("on") || this.stickId >= 0 || !stickSide(e.clientX)) return;
       const t = e.target;
       if (!this.canStick(t)) return;
       if (this.el.classList.contains("hidden") || !this.el.classList.contains("on")) return;
@@ -115,7 +120,7 @@ export class TouchControls {
     const asPointer = (t: Touch, target: EventTarget | null): PointerEvent => ({ pointerId: 9000 + t.identifier, clientX: t.clientX, clientY: t.clientY, target, preventDefault: () => {}, stopPropagation: () => {} }) as unknown as PointerEvent;
     window.addEventListener("touchstart", (e) => {
       if (!STICK_ON || this.stickId >= 0 || e.touches.length === 0) return;
-      const t = e.changedTouches[0]; if (!t || t.clientX > innerWidth * 0.5) return;
+      const t = e.changedTouches[0]; if (!t || !stickSide(t.clientX)) return;
       const target = e.target; if (!this.canStick(target)) return;
       if (this.el.classList.contains("hidden") || !this.el.classList.contains("on")) return;
       this.stickDown(asPointer(t, target));
@@ -179,7 +184,7 @@ export class TouchControls {
       item("swing","Attack","swing","foot"),item("throw","Fire / throw","throw","foot"),item("talk","Talk","talk","foot"),item("rob","Rob","rob","foot"),
       item("pickup", "Pick up", "pickup", "foot"), item("drop", "Drop", "drop", "foot"), item("bandage", "Bandage", "bandage", "foot"),
       item("horn", "Horn", "horn", "car"), item("exit", "Get out", "use", "car"), item("map", "Map", "map"),
-      item("use", "Zoom in", "zoomIn"), item("use", "Zoom out", "zoomOut"), item("use", "Fight controls", "combatHelp", "foot"),
+      item("emote", "Emote", "emote", "foot"), item("auto", "Auto-walk", "auto", "foot"), item("auto", "Cruise", "auto", "car"), item("view2d", "Camera", "camera"), item("use", "Recentre", "recentre"), item("goals", "Goals", "goals"), item("swing", "Fight help", "combatHelp", "foot"),
     );
 
     handbrake.classList.add("tc-sheet-hold");this.sheet.append(handbrake);

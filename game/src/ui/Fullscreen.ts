@@ -1,5 +1,5 @@
 /**
- * Full screen without browser bars. Android and iPad go truly full screen on the first touch (and a small button toggles it);
+ * Full screen without browser bars. Android and iPad go truly full screen on the first touch (the game menu toggles it);
  * iPhone Safari has no fullscreen API for pages, so there the page pins itself to the visible area, tucks the address bar away,
  * and offers a one-time "Add to Home Screen" tip, which launches with no bars at all. Installed apps are already full screen.
  */
@@ -11,6 +11,9 @@ const isFull = (): boolean => !!(document.fullscreenElement || (document as FsDo
 const canFull = (): boolean => !!(document.documentElement.requestFullscreen || (document.documentElement as FsEl).webkitRequestFullscreen) && document.fullscreenEnabled !== false;
 const enter = (): void => { const e = document.documentElement as FsEl; try { const p = e.requestFullscreen ? e.requestFullscreen({ navigationUI: "hide" }) : e.webkitRequestFullscreen?.(); (p as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not allowed */ } };
 const leave = (): void => { try { if (document.exitFullscreen) void document.exitFullscreen(); else (document as FsDoc).webkitExitFullscreen?.(); } catch { /* fine */ } };
+
+export const fullscreenAvailable = (): boolean => canFull() && !standalone();
+export const toggleFullscreen = (): void => { if (isFull()) leave(); else enter(); };
 
 export function mountFullscreen(): void {
   const root = document.documentElement;
@@ -31,15 +34,7 @@ export function mountFullscreen(): void {
   const touch = (): boolean => { try { return window.matchMedia("(pointer: coarse)").matches; } catch { return false; } };
   if (!touch()) return;
 
-  const btn = document.createElement("button");
-  btn.type = "button"; btn.className = "fs-btn"; btn.setAttribute("aria-label", "Toggle full screen"); btn.textContent = "⛶";
-  btn.addEventListener("click", (e) => { e.stopPropagation(); if (isFull()) leave(); else enter(); });
-  btn.addEventListener("pointerdown", (e) => e.stopPropagation());
-  const sync = (): void => { btn.classList.toggle("on", isFull()); };
-  document.addEventListener("fullscreenchange", sync); document.addEventListener("webkitfullscreenchange", sync);
-
   if (canFull()) {
-    document.body.append(btn);
     // the first touch anywhere is the user gesture the browser needs
     const first = (): void => { window.removeEventListener("pointerup", first, true); window.removeEventListener("touchend", first, true); if (!isFull()) enter(); };
     window.addEventListener("pointerup", first, true); window.addEventListener("touchend", first, true);

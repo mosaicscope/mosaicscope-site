@@ -1,3 +1,10 @@
+import { GameMenu, type Command } from "../ui/GameMenu";
+import { GuidePill } from "../ui/GuidePill";
+import { EmoteWheel } from "../ui/EmoteWheel";
+import { showGoals } from "../ui/GoalsPanel";
+import { emote } from "../sim/StreetGoals";
+import { toggleFullscreen, fullscreenAvailable } from "../ui/Fullscreen";
+import { MIN_SCALE } from "../render/Resolution";
 import {vehicleCondition,vehicleInspection} from '../sim/VehicleCondition';
 import {resetDrivingTelemetry} from '../sim/DrivingTelemetry';
 import {mappedDrivingLimit} from '../sim/MappedTraffic';
@@ -142,7 +149,8 @@ export class Game {
   private combatHelpButton:HTMLButtonElement|null=null;
   private areaEl: HTMLElement = h("div.areaname", { "aria-live": "polite" }); private lastArea = ""; private bustedEl: HTMLElement; private lastBusted = -1; private heat!: HeatCue;
   private gestured = false;
-  private pinchDist = 0;
+  private pinchDist = 0; private pinching = false; private pinchStart = 0;
+  private settleFrom = performance.now(); private sharpAt = -1e9; private sharpWait = 2.5;
 
   private aimPoint: { x: number; y: number; id: number } | null = null;
   private crosshair = h('div.world-crosshair.hidden', { 'aria-hidden': 'true' });
@@ -375,7 +383,7 @@ export class Game {
     const ad = this.hovered < 0 && !this.mouse.dragging ? this.renderer.pickAd(this.mouse.x, this.mouse.y) : null;
     this.canvas.style.cursor = ad || this.hovered >= 0 ? "pointer" : "";
     this.canvas.title = ad ? `${ad.label} (opens in a new tab)` : "";
-    if (!this.interior.open&&!this.travel.open&&!this.club.open&&!this.casino.open&&(!this.modal.open||this.modal.el.classList.contains("touch-tut"))) this.guard("render", () => this.renderer.render(this.clock.paused ? 1 : this.clock.alpha, dt, { selected: this.selected, hovered: this.hovered, debug: this.debug, reduceMotion: this.reduceMotion, quality: this.quality, showNames: this.settings.showNames,quietInterface:this.dialogue.open||this.modal.open||this.casino.open||this.dev.visible }));
+    if (!this.interior.open&&!this.travel.open&&!this.club.open&&!this.casino.open&&(!this.modal.open||this.modal.el.classList.contains("touch-tut"))) this.guard("render", () => { this.renderer.render(this.clock.paused ? 1 : this.clock.alpha, dt, { selected: this.selected, hovered: this.hovered, debug: this.debug, reduceMotion: this.reduceMotion, quality: this.quality, showNames: this.settings.showNames,quietInterface:this.dialogue.open||this.modal.open||this.casino.open||this.dev.visible }); this.renderer.overlay(this.reduceMotion); });
     this.updateAimUI();
     this.guard("audio", () => {
       const f = this.interior.footing;
@@ -391,7 +399,7 @@ export class Game {
   }
 
   private upgradeAmbience = new UpgradeAmbience();
-  private lastUi = 0;
+  private lastUi = 0; private lastGuide = 0; private movedAt = 0;
   private pausedBefore = false;
 
   private showDriveData=false;
@@ -414,7 +422,7 @@ export class Game {
         h("div.drive-alert",{text:v.water?.locked?"ENGINE HYDROLOCKED · exit and recover":v.components?.wheels.some(w=>!w.missing&&(w.attachment??1)<.65)?"WHEEL HANGING · stop and repair":v.components?.wheels.some(w=>w.missing)?"WHEEL MISSING · stop and repair":(v.components?.structure?.temperature??0)>.6?"ENGINE OVERHEATING · pull over":(v.components?.structure?.brakeHeat??0)>.8?"BRAKES HOT · allow cooling":(v.components?.structure?.oil??1)<.25?"LOW OIL · service needed":(v.components?.structure?.coolant??1)<.25?"LOW COOLANT · service needed":(v.flatLeft||v.flatRight?"FLAT TYRE":"")+((v.heat??0)>.5?" · ENGINE HOT: pull over":"")})
       ]));
     }
-    this.cameraButton??=h('button.btn.camera-toggle',{type:'button','aria-label':'Toggle driving camera',onclick:()=>{this.renderer.cycleCamera();this.updateHud();}}) as HTMLButtonElement;this.cameraButton.textContent=this.renderer.drivingViewEnabled?'Camera: third person':'Camera: city view';kids.push(this.cameraButton);
+    this.cameraButton??=h('button.btn.camera-toggle',{type:'button','aria-label':'Toggle driving camera',onclick:()=>this.toggleCamera()}) as HTMLButtonElement;this.cameraButton.textContent=this.renderer.drivingViewEnabled?'Camera: third person':'Camera: city view';kids.push(this.cameraButton);
     if(sim.pendingAmbulance.has(p.id))kids.push(h('div.car.medical-status',{text:p.phys===Phys.DOWN?'Ambulance on the way · stay still for treatment':'Ambulance on the way · move clear of traffic'}));
     if(p.substances)kids.push(h('div.car',{text:substancePhase(p,sim.tick)}));
     if (p.bleed > 0) kids.push(h("div.car", { text: "You're bleeding. B to bandage." }));
@@ -449,6 +457,8 @@ export class Game {
     this.touch.el.classList.toggle("hidden", !!this.rootEl.querySelector(".bar.open") || this.phone.open || this.casino.open || this.interior.open || (this.modal.open && !this.modal.el.classList.contains("touch-tut")) || this.dialogue.open || this.terrance.open || this.travel.open || this.marina.open || this.minimap.bigOpen || this.luxury.open || this.club.open);
     this.tickStory(now);
     this.minimap.update(now);
+    { const p = this.sim.player, v = p.inCar >= 0 ? this.sim.vehicles[p.inCar] : null, busy = Math.hypot(v ? v.vx ?? v.speed : p.vx, v ? v.vy ?? 0 : p.vy) > .6; if (busy) this.movedAt = now; this.rootEl.classList.toggle("moving", this.settings.hudFade && now - this.movedAt < 900 && !this.clock.paused); }
+    if (now - this.lastGuide > 80) { this.lastGuide = now; this.guide.update(); }
     if (now - this.lastUi < 250) return;
 
     this.lastUi = now;
@@ -490,6 +500,12 @@ export class Game {
     // hold 45fps: the flora governor trims wild greenery first (from ~49fps); sustained frames over 22ms (45fps) step the quality tier down; recover slowly
     const slow = Math.max(12, this.dtMin * 1.45), fast = Math.max(9, this.dtMin * 1.15);
     if (ms > slow) { this.slowFor += dt; this.fastFor = 0; } else if (ms < fast) { this.fastFor += dt; this.slowFor = Math.max(0, this.slowFor - dt); } else { this.fastFor = 0; }
+    // Sharpness goes first and comes back first: a slightly softer frame is less visible than artwork popping between tiers.
+    // Loading a district stalls a few frames, which says nothing about the device: only a sustained slow second counts, and a step that did not hold waits longer next time.
+    const now = performance.now();
+    if (now - this.settleFrom < 5000) { this.slowFor = 0; return; }
+    if (this.slowFor > .8 && this.renderer.resolution > MIN_SCALE + .01 && (window.devicePixelRatio || 1) > 1) { this.sharpWait = now - this.sharpAt < 6000 ? Math.min(30, this.sharpWait * 2) : 2.5; this.renderer.setResolution(this.renderer.resolution - .14); this.slowFor = 0; return; }
+    if (this.fastFor > this.sharpWait && this.renderer.resolution < 1) { this.sharpAt = now; this.renderer.setResolution(this.renderer.resolution + .14); this.fastFor = 0; return; }
     if (this.slowFor > .4 && this.quality > 0) { this.quality = (this.quality - 1) as Quality; this.slowFor = 0; this.renderer.resize(this.quality); }
     if (this.fastFor > 12 && this.quality < (this.renderer.safeMode ? 1 : 2)) { this.quality = (this.quality + 1) as Quality; this.fastFor = 0; this.renderer.resize(this.quality); }
   }
@@ -511,10 +527,12 @@ export class Game {
       // touch: stick x steers, y is gas (up) / reverse (down)
       if (this.touchMove.x || this.touchMove.y) { playerInput.steer = this.touchMove.x; playerInput.throttle = -this.touchMove.y; }
       if (this.padMove.x || this.padMove.y) { playerInput.steer = this.padMove.x; playerInput.throttle = -this.padMove.y; }
+      if (this.auto && (playerInput.throttle < 0 || playerInput.brake || playerInput.serviceBrake)) this.toggleAuto(false);
+      if (this.auto && playerInput.throttle <= 0) { const v = sim.vehicles[p.inCar], now = Math.hypot(v.vx ?? Math.cos(v.heading) * v.speed, v.vy ?? Math.sin(v.heading) * v.speed); playerInput.throttle = Math.max(0, Math.min(1, (this.autoSpeed - now) * 0.6)); }
       this.renderer.cam.follow = p.id;
       return;
     }
-    if (p.phys !== Phys.OK || sim.tick < p.stunUntil) { this.running.reset();stop(p); return; }
+    if (p.phys !== Phys.OK || sim.tick < p.stunUntil) { this.auto = false; this.running.reset();stop(p); return; }
     let ix = 0, iy = 0;
     if (this.keys.has(k.up) || this.keys.has("arrowup")) iy -= 1;
     if (this.keys.has(k.down) || this.keys.has("arrowdown")) iy += 1;
@@ -523,6 +541,11 @@ export class Game {
     // touch stick: analog, push past ~94% to sprint
     if (this.touchMove.x || this.touchMove.y) { ix = this.touchMove.x; iy = this.touchMove.y; }
     if (this.padMove.x || this.padMove.y) { ix = this.padMove.x; iy = this.padMove.y; }
+    if (this.auto) {
+      const facing = this.renderer.perspectiveActive ? this.renderer.perspectiveHeading : p.facing;
+      if (ix || iy || this.moveTarget || this.pendingTalk >= 0) this.toggleAuto(false);
+      else { const pace = p.speed * equipmentPace(p, sim.toys) * bodyPace(sim.life.body, sim.env.raining, sim.daylight); this.running.reset(); p.vx = Math.cos(facing) * pace; p.vy = Math.sin(facing) * pace; if (this.renderer.cam.follow !== p.id) this.renderer.cam.follow = p.id; return; }
+    }
     if (ix || iy) {
       // moving yourself brings the camera back to you (tapping someone to inspect had left it on them)
       if (this.renderer.cam.follow !== p.id) this.renderer.cam.follow = p.id;
@@ -815,7 +838,7 @@ export class Game {
       this.pendingTalk = -1; this.pendingEnter = null; this.moveTarget = null;
       this.dialogue.close(); this.terrance.close(); this.unfocus();
       this.phone.open = false; this.phone.el.classList.add('hidden');
-      this.renderer.cam.lookAt(this.sim.player.x, this.sim.player.y, true);
+      this.renderer.cam.lookAt(this.sim.player.x, this.sim.player.y, true); this.renderer.recentre();
       this.canvas.focus({ preventScroll: true });
     } else if (this.focusHeld && [this.settings.keys.up, this.settings.keys.down, this.settings.keys.left, this.settings.keys.right, 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some(k => this.keys.has(k))) {
       this.dialogue.close(); this.unfocus();
@@ -928,10 +951,12 @@ export class Game {
       const typing = tag === "SELECT" || tag === "TEXTAREA" || tag === "INPUT" && !["checkbox", "radio", "range", "button"].includes((el as HTMLInputElement).type);
       if (key !== "escape" && typing) return;
       if ([k.up,k.down,k.left,k.right,'arrowup','arrowdown','arrowleft','arrowright'].includes(key) && !this.modal.open && !this.dev.visible) {
-        this.rootEl.querySelector('.bar')?.classList.remove('open');
-        this.rootEl.querySelector('.menu-toggle')?.setAttribute('aria-expanded','false');
+        if (this.menu.open) this.menu.show(false);
       }
-      if (key === "escape" && this.rootEl.querySelector('.bar.open')) { this.rootEl.querySelector('.bar')?.classList.remove('open'); this.rootEl.querySelector('.menu-toggle')?.setAttribute('aria-expanded','false'); this.canvas.focus(); return; }
+      if (key === "k" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!this.modal.open && !this.casino.open) this.menu.show(true, true); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // browser shortcuts are not game keys
+      if (key === "escape" && this.menu.open) { this.menu.show(false); return; }
+      if (this.emotes.open) { if (key === "escape") { this.emotes.show(false); return; } if (/^[1-8]$/.test(key)) { e.preventDefault(); this.emotes.pick(+key - 1); return; } }
       if (key === "escape" && this.casino.open) { this.casino.close(); return; }
       if (key === "escape" && this.minimap.bigOpen) { this.minimap.toggle(false); return; }
       if (key === "escape") { if (this.modal.open) this.modal.close(); else if (this.terrance.open) this.terrance.close(); else if (this.dialogue.open) this.dialogue.close(); else { this.select(-1); this.dev.toggle(false); this.log.toggle(false); } return; }
@@ -943,7 +968,7 @@ export class Game {
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) e.preventDefault();
       if (e.repeat) return;
       if (this.casino.open) return;
-      if (key === 'v') { e.preventDefault(); this.renderer.cycleCamera(); this.updateHud(); return; }
+      if (key === 'v' && !Object.values(k).includes('v')) { e.preventDefault(); this.toggleCamera(); return; }
       if (this.sim.player.inCar >= 0 && (key === '[' || key === ']')) { e.preventDefault(); this.shiftDriver(this.sim.vehicles[this.sim.player.inCar],key===']'?1:-1); return; }
       if (this.sim.player.inCar >= 0 && key === k.horn) { const v = this.sim.vehicles[this.sim.player.inCar]; this.sim.bus.emit("sound", { kind: "horn", x: v.x, y: v.y, vol: 0.8 }); return; }
       if (key === k.pickup) this.interact();
@@ -962,8 +987,15 @@ export class Game {
       else if (key === k.dev || key === "~") this.dev.toggle();
       else if (key === "c") this.returnToPlayer();
       else if (key === "o") this.photos.open();
-      else if (key === "=" || key === "+") this.setStreetZoom(this.renderer.cam.targetZoom * 1.2);
-      else if (key === "-") this.setStreetZoom(this.renderer.cam.targetZoom / 1.2);
+      else if (Object.values(k).includes(key)) return; // a key the player has remapped wins over the extras below
+      else if (key === "/") { e.preventDefault(); this.menu.show(true, true); }
+      else if (key === "?") this.openHelp();
+      else if (key === "g") this.emotes.show();
+      else if (key === "k") this.openGoals();
+      else if (key === "z") this.toggleAuto();
+      else if (key === "n") this.cycleHud();
+      else if (key === "=" || key === "+") this.zoomBy(1.2);
+      else if (key === "-") this.zoomBy(1 / 1.2);
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener("blur",()=>{this.keys.clear();this.mouse.down=false;this.mouse.dragging=false;this.touches.clear();this.touchFire=false;this.touchMove={x:0,y:0};this.touchBrake=false;this.touchHandbrake=false;});
@@ -973,7 +1005,7 @@ export class Game {
       cv.focus({preventScroll:true});
       try{cv.setPointerCapture(e.pointerId);}catch{/* cancelled or synthetic pointer */}
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.touches.size === 2) { const [a, b] = [...this.touches.values()]; this.pinchDist = Math.hypot(a.x - b.x, a.y - b.y); }
+      if (this.touches.size === 2) { const [a, b] = [...this.touches.values()]; this.pinchDist = this.pinchStart = Math.hypot(a.x - b.x, a.y - b.y); this.pinching = false; }
       this.mouse = { ...this.mouse, x: e.clientX, y: e.clientY, down: true, dragging: false, sx: e.clientX, sy: e.clientY, button: e.button };
       if(e.button===2){e.preventDefault();if(this.hasGun())this.aimPoint=this.aimAt(e.clientX,e.clientY);this.act('throw');}
     });
@@ -981,14 +1013,15 @@ export class Game {
       const prev = this.touches.get(e.pointerId);
       if (prev) this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.touches.size === 2) {
-        if(e.pointerType==='touch'){this.mouse.dragging=true;return;}
         const [a, b] = [...this.touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (this.pinchDist > 0) this.setStreetZoom(this.renderer.cam.targetZoom * (d / this.pinchDist));
+        // two resting thumbs wobble: only a deliberate spread or squeeze zooms
+        if (!this.pinching && Math.abs(d - this.pinchStart) > 14) { this.pinching = true; this.pinchDist = d; }
+        if (this.pinching && this.pinchDist > 0) this.zoomBy(d / this.pinchDist);
         this.pinchDist = d; this.mouse.dragging = true; return;
       }
       if (this.mouse.down && this.mouse.button!==2 && (this.mouse.dragging || Math.hypot(e.clientX - this.mouse.sx, e.clientY - this.mouse.sy) > 8)) {
         this.mouse.dragging = true;
-        if(!this.renderer.perspectiveActive)this.renderer.cam.panBy(e.clientX - this.mouse.x, e.clientY - this.mouse.y);
+        this.renderer.lookBy(e.clientX - this.mouse.x, e.clientY - this.mouse.y);
       }
       this.mouse.x = e.clientX; this.mouse.y = e.clientY;
       if (this.mouse.down && this.mouse.button === 2 && this.hasGun()) this.aimPoint = this.aimAt(e.clientX, e.clientY);
@@ -1004,7 +1037,7 @@ export class Game {
     cv.addEventListener("pointerup", up);
     cv.addEventListener("lostpointercapture",()=>{this.mouse.down=false;this.mouse.dragging=false;this.touchFire=false;});
     cv.addEventListener("pointercancel",()=>{this.mouse.down=false;this.mouse.dragging=false;this.touches.clear();this.touchFire=false;this.touchMove={x:0,y:0};});
-    cv.addEventListener("wheel", (e) => { e.preventDefault(); this.setStreetZoom(this.renderer.cam.targetZoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    cv.addEventListener("wheel", (e) => { e.preventDefault(); this.zoomBy(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   }
 
   private click(x: number, y: number, button: number): void {
@@ -1324,7 +1357,7 @@ export class Game {
     move: (x, y) => { this.touchMove.x=x;this.touchMove.y=y;if((x||y)&&this.clock?.paused&&(!this.modal.open||this.modal.el.classList.contains("touch-tut"))&&!this.phone.open&&!this.casino.open&&!this.interior.open)this.setSpeed(1); },
     brake: (held: boolean) => { this.touchBrake = held; },
     handbrake: (held:boolean)=>{this.touchHandbrake=held;},
-    zoom: (dir: number) => { const c = this.renderer.cam; this.setStreetZoom(c.targetZoom * (dir > 0 ? 1.4 : 1 / 1.4)); },
+    zoom: (dir: number) => { this.zoomBy(dir > 0 ? 1.4 : 1 / 1.4); },
     inCar: () => this.sim.player.inCar >= 0,
     action: (n) => {
       const sim = this.sim, p = sim.player;
@@ -1336,8 +1369,13 @@ export class Game {
       else if (n === "bandage") this.bandage();
       else if (n === "horn") sim.bus.emit("sound", { kind: "horn", x: p.x, y: p.y, vol: 0.8 });
       else if (n === "map") this.minimap.toggle();
-      else if(n === "zoomIn"||n === "zoomOut")this.setStreetZoom(this.renderer.cam.targetZoom*(n === "zoomIn"?1.4:1/1.4));
+      else if(n === "zoomIn"||n === "zoomOut")this.zoomBy(n === "zoomIn"?1.4:1/1.4);
       else if(n === "combatHelp")this.openCombatControls();
+      else if (n === "camera") this.toggleCamera();
+      else if (n === "auto") this.toggleAuto();
+      else if (n === "emote") this.emotes.show(true);
+      else if (n === "goals") this.openGoals();
+      else if (n === "recentre") this.returnToPlayer();
       else if (n === "pickup") this.act("pickup");
       else if (n === "drop") this.act("drop");
       // Sprint comes from analog stick pressure in controlPlayer; never mutate base speed.
@@ -1481,65 +1519,99 @@ export class Game {
   private openMissions():void{showMissions(this.sim,this.modal,()=>this.resumeGame(),text=>this.toast(text));}
   private openWealth():void{showWealth(this.sim,this.modal,()=>this.resumeGame(),text=>this.toast(text,'acid'));}
 
+  private menu!: GameMenu;
+  private emotes = new EmoteWheel(id => { const text = emote(this.sim, id); if (text) this.toast(text); });
+  private guide = new GuidePill(() => this.sim, (dx, dy) => { if (this.renderer.perspectiveActive) return Math.atan2(dy, dx) - this.renderer.perspectiveHeading - Math.PI / 2; const at = this.renderer.worldToScreen(this.sim.player.x, this.sim.player.y), to = this.renderer.worldToScreen(this.sim.player.x + dx, this.sim.player.y + dy); return Math.atan2(to.y - at.y, to.x - at.x); });
+  private walkTo(x: number, y: number): void { this.modal.close(); this.moveTarget = { x, y }; this.pendingTalk = -1; this.renderer.cam.follow = this.sim.playerId; this.setSpeed(1); this.canvas.focus(); }
+  /** Replace the guide waypoint (there is only ever one). */
+  private setWaypoint(x: number, y: number, name: string): void { this.sim.life.markers = [...this.sim.life.markers.filter(m => m.icon !== "⌖"), { x, y, name, icon: "⌖" }]; this.guide.update(); }
+  private openGoals(tab: "Today" | "Trials" | "Milestones" = "Today"): void { showGoals(this.modal, this.sim, text => { this.toast(text, "acid"); this.resumeGame(); }, (x, y, name) => { this.setWaypoint(x, y, name); this.resumeGame(); }, tab); }
+  private toggleCamera(): void { this.renderer.cycleCamera(); this.updateHud(); }
+  /** Full HUD, a light one, or nothing but the controls. */
+  private cycleHud(): void { const order = ["full", "light", "clean"] as const; this.settings.hud = order[(order.indexOf(this.settings.hud) + 1) % 3]; this.applySettings(); this.persistSettings(); this.toast({ full: "Full display (N)", light: "Light display (N)", clean: "Clean view: controls only (N)" }[this.settings.hud]); }
+
+  /** Everything the menu can do. Labels are unique: they are also what search and "recent" use. */
+  private commands(): Command[] {
+    const go = "Go", life = "You", play = "Play", act = "Action", sys = "System";
+    return [
+      { group: go, label: "Resume game", run: () => this.resumeGame() },
+      { group: go, label: "Address search & teleport", main: true, also: "travel street find place city", run: () => this.addressPanel.show() },
+      { group: go, label: "City map", main: true, key: "M", also: "waypoint pin minimap", run: () => this.minimap.toggle() },
+      { group: go, label: "Street life", also: "nearby activity people around", run: () => this.openStreetLife() },
+      { group: go, label: "Live mapped city", also: "christchurch data traffic", run: () => this.openLiveCity() },
+      { group: go, label: "Return to player", key: "C", also: "recentre camera me", run: () => this.returnToPlayer() },
+      { group: go, label: "Switch camera", main: true, key: "V", also: "third person city view perspective", run: () => this.toggleCamera() },
+      { group: life, label: "Life & upgrades", main: true, also: "phone shop skills", run: () => this.lifePhone.show() },
+      { group: life, label: "Daily life", also: "home work food sleep", run: () => this.cityLifePanel.show() },
+      { group: life, label: "Mobile phone", also: "calls messages apps", run: () => this.phone.home() },
+      { group: life, label: "Inventory & condition", also: "items bag health", run: () => { void import('../ui/InventoryCondition').then(m => m.showInventoryCondition(this.modal, this.sim, () => { this.setSpeed(1); this.canvas.focus(); })); } },
+      { group: life, label: "Appearance", also: "hair clothes look", run: () => showHairStudio(this.modal, this.sim.player) },
+      { group: life, label: "Me", key: "I", also: "inspect stats needs", run: () => this.select(this.sim.playerId) },
+      { group: life, label: "Markets & wealth", also: "money invest bank stocks", run: () => this.openWealth() },
+      { group: life, label: "Online market", also: "buy sell shop", run: () => this.market.show() },
+      { group: play, label: "Goals & time trials", main: true, key: "K", also: "daily tiles collect milestones achievements race checkpoint", run: () => this.openGoals() },
+      { group: play, label: "City missions", main: true, also: "jobs quests courier", run: () => this.openMissions() },
+      { group: play, label: "Street play · games, walks & discoveries", also: "mini skill", run: () => { void import('../ui/WorldPlay').then(m => m.showWorldPlay(this.modal, this.sim, text => this.toast(text), (x, y) => this.walkTo(x, y))); } },
+      { group: play, label: "All activities · betting, racing, farm, UC", also: "horse hub", run: () => this.activities.show('Hub') },
+      { group: play, label: "Casino", also: "poker slots cards", run: () => this.casino.show() },
+      { group: play, label: "Strip club (18+)", run: () => { this.pausedBefore = this.clock.paused; this.club.show('strip'); } },
+      { group: play, label: "SALT story", run: () => { void this.openSaltStory(); } },
+      { group: play, label: "Heist", also: "crew rob bank", run: () => this.heist.open() },
+      { group: act, label: "Emotes", main: true, key: "G", also: "wave dance greet", run: () => this.emotes.show(true) },
+      { group: act, label: "Auto-walk / cruise control", key: "Z", also: "autopilot run drive", run: () => this.toggleAuto() },
+      { group: act, label: "Fight / gun controls", also: "combat weapon help", run: () => this.openCombatControls() },
+      { group: act, label: "Armory & gun store", also: "weapons ammo", run: () => this.armory.show() },
+      { group: act, label: "Vehicle & street workshop", also: "car tune repair", run: () => { void import('../ui/VehicleWorkshop').then(m => m.showVehicleWorkshop(this.modal, this.sim)); } },
+      { group: act, label: "Photo", key: "O", also: "camera picture", run: () => this.photos.open() },
+      { group: act, label: "Play together (World PIN)", also: "multiplayer friends online join", run: () => document.querySelector<HTMLElement>(".mp-btn")?.click() },
+      { group: sys, label: "Save game", main: true, key: "F5", also: "load export backup", run: () => this.openSaves() },
+      { group: sys, label: "Settings", main: true, also: "graphics sound controls keys", run: () => this.openSettings() },
+      { group: sys, label: "Display: full, light or clean", key: "N", also: "hud hide ui screen", run: () => this.cycleHud() },
+      ...(fullscreenAvailable() ? [{ group: sys, label: "Full screen", run: toggleFullscreen }] : []),
+      { group: sys, label: "Sound on or off", also: "mute audio music", run: () => this.soundBtn.click() },
+      { group: sys, label: "Help", also: "keys how to play", run: () => this.openHelp() },
+      { group: sys, label: "Event log", key: "L", run: () => this.log.toggle() },
+      { group: sys, label: "Event replay", run: () => this.replay.show() },
+      { group: sys, label: "AI brains", also: "model ollama", run: () => this.openBrains() },
+      { group: sys, label: "Developer console", key: "`", run: () => this.dev.toggle() },
+      { group: sys, label: "Back to MosaicScope", also: "exit home website", run: () => { this.autoSave(); location.href = "/"; } },
+    ];
+  }
+  /** Keep walking the way you face, or hold the current speed in a car, until you steer it off. */
+  private auto = false; private autoSpeed = 0;
+  private toggleAuto(on = !this.auto): void {
+    const p = this.sim.player; if (on === this.auto) return; this.auto = on;
+    if (on && p.inCar >= 0) { const v = this.sim.vehicles[p.inCar]; this.autoSpeed = Math.max(4, Math.hypot(v.vx ?? Math.cos(v.heading) * v.speed, v.vy ?? Math.sin(v.heading) * v.speed)); }
+    if (on && this.clock.paused) this.setSpeed(1);
+    this.toast(on ? p.inCar >= 0 ? `Cruise control at ${Math.round(this.autoSpeed * 7.2)} km/h · brake to cancel` : "Auto-walk on · steer or stop to cancel" : p.inCar >= 0 ? "Cruise control off" : "Auto-walk off");
+  }
+
   private buildBar(): HTMLElement {
+    this.menu = new GameMenu(this.commands(), () => this.settings.recent, label => { this.settings.recent = [label, ...this.settings.recent.filter(l => l !== label)].slice(0, 4); this.persistSettings(); }, () => { this.dev.toggle(false); this.emotes.show(false); }, () => this.canvas.focus({ preventScroll: true }));
     this.clockEl = h("div.clock");
     this.speedEls = [[0, "Ⅱ"], [1, "▶"]].map(([v, label]) => h("button", { "data-speed": v, "aria-label": v === 0 ? "Pause" : `Speed ${v}x`, "aria-pressed": "false", onclick: () => this.setSpeed(+v), text: label }) as HTMLButtonElement);
     this.soundBtn = h("button.btn.iconbtn", { "aria-label": "Sound on/off", onclick: () => { this.settings.sound = !this.settings.sound; this.applySettings(); this.persistSettings(); } }) as HTMLButtonElement;
-    const command = (label: string, icon: string, fn: () => void, cls = "") => h("button.dock-command" + cls, { onclick: fn }, [h("span", { text: icon, "aria-hidden": "true" }), h("b", { text: label })]);
+    const command = (label: string, icon: string, fn: () => void, cls = "", short = label) => h("button.dock-command" + cls, { onclick: fn, "aria-label": label, title: label }, [h("span", { text: icon, "aria-hidden": "true" }), h("b", { text: short })]);
     const dock = h("nav.game-dock", { "aria-label": "Game actions" }, [
-      command("Address / teleport", "⌖",()=>this.addressPanel.show(), ".travel-launch"),
+      command("Address / teleport", "⌖",()=>this.addressPanel.show(), ".travel-launch", "Travel"),
       command("Nearby", "◉",()=>this.openStreetLife()),
-      command("Life & upgrades", "◆", () => this.lifePhone.show()),
-      command("City map", "▦", () => this.minimap.toggle()),
+      command("Life & upgrades", "◆", () => this.lifePhone.show(), "", "Life"),
+      command("City map", "▦", () => this.minimap.toggle(), "", "Map"),
       command('Live city','◉',()=>this.openLiveCity(), '.dock-secondary'),
       command("Casino", "♠", () => { this.pausedBefore = this.clock.paused; this.casino.show(); }, ".casino-launch.dock-secondary"),
       command("Strip club", "♥", () => { this.pausedBefore = this.clock.paused; this.club.show("strip"); }, ".dock-secondary"),
       command("Daily life", "☀", () => this.cityLifePanel.show()),
       command("Missions", "◎", () => this.openMissions()),
+      command("Goals", "★", () => this.openGoals()),
       command("Wealth", "$", () => this.openWealth(), ".dock-secondary"),
       command("Photo", "▣", () => this.photos.open(), ".dock-secondary"),
       command("Save", "↓", () => this.openSaves(), ".dock-secondary"),
     ]);
-    this.rootEl.append(dock,this.aerialCredit,this.elevationCredit);
+    this.rootEl.append(dock,this.guide.el,this.emotes.el,this.aerialCredit,this.elevationCredit);
     return h("header.bar", null, [
       h("a.brand", { href: "/", title: "Back to MosaicScope" }, [logoImg("brand-logo")]),
       this.clockEl, h("div.spacer"), h("div.seg", { role: "group", "aria-label": "Simulation speed" }, this.speedEls), this.soundBtn,
-      h("button.btn.menu-toggle", { text: "☰ Menu", "aria-label": "Menu", "aria-expanded": "false", onclick: (e: Event) => { const bar = (e.currentTarget as HTMLElement).closest(".bar")!; const open = bar.classList.toggle("open"); if (open) this.dev.toggle(false); (e.currentTarget as HTMLElement).setAttribute("aria-expanded", String(open)); } }),
-      h("nav.game-menu", { "aria-label": "More game options", onclick: (e: Event) => { const bar = (e.currentTarget as HTMLElement).closest(".bar"); bar?.classList.remove("open"); bar?.querySelector(".menu-toggle")?.setAttribute("aria-expanded", "false"); } }, [
-        h('button.btn.acid',{text:'Resume game',onclick:()=>this.resumeGame()}),
-        h('h3.menu-group',{text:'Quick access'}),
-        h('button.btn.acid',{text:'Address search & teleport',onclick:()=>this.addressPanel.show()}),
-        h('button.btn',{text:'Nearby street activity',onclick:()=>this.openStreetLife()}),
-        h('button.btn',{text:'Life & upgrades',onclick:()=>this.lifePhone.show()}),
-        h('button.btn',{text:'City map',onclick:()=>this.minimap.toggle()}),
-        h('button.btn',{text:'Daily life',onclick:()=>this.cityLifePanel.show()}),
-        h('button.btn',{text:'Casino',onclick:()=>this.casino.show()}),
-        h('button.btn',{text:'Strip club (18+)',onclick:()=>{this.pausedBefore=this.clock.paused;this.club.show('strip');}}),
-        h('button.btn',{text:'City missions',onclick:()=>this.openMissions()}),
-        h('button.btn',{text:'Markets & wealth',onclick:()=>this.openWealth()}),
-        h('button.btn',{text:'Photo',onclick:()=>this.photos.open()}),
-        h('button.btn',{text:'Save game',onclick:()=>this.openSaves()}),
-        h('h3.menu-group',{text:'Life & city'}),
-        h('button.btn',{text:'Mobile phone',onclick:()=>this.phone.home()}),
-        h('button.btn',{text:'Live mapped city',onclick:()=>this.openLiveCity()}),
-        h('button.btn',{text:'Street play · games, walks & discoveries',onclick:()=>{void import('../ui/WorldPlay').then(m=>m.showWorldPlay(this.modal,this.sim,text=>this.toast(text),(x,y)=>{this.modal.close();this.moveTarget={x,y};this.pendingTalk=-1;this.renderer.cam.follow=this.sim.playerId;this.setSpeed(1);}));}}),
-        h('button.btn',{text:'Street life',onclick:()=>{void import('../ui/StreetLifePanel').then(m=>m.showStreetLife(this.modal,this.sim,(x,y)=>{this.moveTarget={x,y};this.pendingTalk=-1;this.renderer.cam.follow=this.sim.playerId;this.setSpeed(1);this.canvas.focus();}));}}),
-        h('button.btn',{text:'Vehicle & street workshop',onclick:()=>{void import('../ui/VehicleWorkshop').then(m=>m.showVehicleWorkshop(this.modal,this.sim));}}),
-        h('button.btn',{text:'Inventory & condition',onclick:()=>{void import('../ui/InventoryCondition').then(m=>m.showInventoryCondition(this.modal,this.sim,()=>{this.setSpeed(1);this.canvas.focus();}));}}),
-        h('button.btn',{text:'Appearance',onclick:()=>showHairStudio(this.modal,this.sim.player)}),
-        h('h3.menu-group',{text:'Activities'}),
-        h('button.btn',{text:'All activities · betting, racing, farm, UC',onclick:()=>this.activities.show('Hub')}),
-        h("button.btn", { text: "SALT story", onclick: () => { void this.openSaltStory(); } }),
-        h('h3.menu-group',{text:'Street & action'}),
-        h("button.btn", { text: "Return to player", onclick: () => this.returnToPlayer() }),
-        h("button.btn", { text: "Fight / gun controls", onclick: () => this.openCombatControls() }),
-        h("button.btn", { text: "Armory & gun store", onclick: () => this.armory.show() }),
-        h("button.btn", { text: "Online market", onclick: () => this.market.show() }), h("button.btn", { text: "Heist", onclick: () => this.heist.open() }),
-        h('h3.menu-group',{text:'Records & settings'}),
-        h("button.btn", { text: "Event log", onclick: () => this.log.toggle() }), h("button.btn", { text: "Event replay", onclick: () => this.replay.show() }),
-        h("button.btn", { text: "Me", onclick: () => this.select(this.sim.playerId) }), h("button.btn", { text: "AI brains", onclick: () => this.openBrains() }),
-        h("button.btn", { text: "Settings", onclick: () => this.openSettings() }), h("button.btn", { text: "Help", onclick: () => this.openHelp() }), h("button.btn",{text:"Developer console",onclick:()=>this.dev.toggle()}),
-      ]),
+      this.menu.toggle, this.menu.el,
     ]);
   }
 
@@ -1605,6 +1677,8 @@ export class Game {
   }
   private applySettings(): void {
     const s = this.settings;
+    this.rootEl.dataset.hud = s.hud; this.rootEl.classList.toggle("no-minimap", !s.minimap); this.rootEl.classList.toggle("lefty", s.lefty); this.rootEl.style.setProperty("--touch-op", String(s.touchOpacity));
+    this.renderer.lookSpeed = s.lookSpeed; this.renderer.invertLook = s.invertLook; this.renderer.setPerspectiveZoom(s.followZoom);
     document.documentElement.dataset.palette = s.palette;
     document.documentElement.classList.toggle("cb", s.palette !== "standard");
     this.renderer.fakeBlood = s.fakeBlood; this.sim.fakeBlood = s.fakeBlood;
@@ -1623,6 +1697,8 @@ export class Game {
   }
 
   private zoomSaveTimer=0;
+  /** Zoom whichever camera is showing: >1 moves closer. */
+  private zoomBy(f:number):void {if(this.renderer.perspectiveActive){this.renderer.setPerspectiveZoom(this.renderer.perspectiveZoom/f);this.settings.followZoom=this.renderer.perspectiveZoom;clearTimeout(this.zoomSaveTimer);this.zoomSaveTimer=window.setTimeout(()=>this.persistSettings(),350);}else this.setStreetZoom(this.renderer.cam.targetZoom*f);}
   private setStreetZoom(z:number):void {this.renderer.cam.setZoom(z);if(this.focusEl.classList.contains('on'))this.focusZoom=this.renderer.cam.targetZoom;this.settings.streetZoom=this.renderer.cam.targetZoom;clearTimeout(this.zoomSaveTimer);this.zoomSaveTimer=window.setTimeout(()=>this.persistSettings(),350);}
   private persistSettings(): void { saveSettings(this.store, this.settings); }
 
@@ -1699,14 +1775,14 @@ export class Game {
 
   private openSettings(): void {
     this.modal.show("Settings", [
-      h("div.row", null, [h("button.btn", { text: "Event replay", onclick: () => this.replay.show() }), h("button.btn", { text: "Cinema mode", onclick: () => { this.modal.close(); this.toggleCinema(); } })]),
       ...settingsBody(this.settings, (s, needsReset) => { this.settings = s; this.applySettings(); this.persistSettings(); if (needsReset) this.toast("Crowd size applies when you reset the world"); }),
       h("div.row", null, [
         h("button.btn", { onclick: () => { if (confirm("Start a fresh world? Unsaved progress is lost.")) { this.modal.close(); this.reset(Math.floor(Math.random() * 1e9)); } }, text: "New world (new seed)" }),
         h("button.btn", { onclick: () => { this.modal.close(); this.reset(); }, text: "Restart this world" }),
         h("button.btn", { onclick: () => { this.settings.tutorialDone = false; this.modal.close(); this.tutorial(0); }, text: "Replay tutorial" }),
+        h("button.btn", { text: "Cinema mode", onclick: () => { this.modal.close(); this.toggleCinema(); } }),
       ]),
-    ]);
+    ], "settings-panel");
   }
 
   private openSaves(): void {

@@ -87,7 +87,7 @@ export class ModalHost {
 export const KEY_HELP: [string, string][] = [
   ["WASD / arrows", "move (or click the ground)"], ["Shift", "hold while moving to build sprint speed"], ["Click a person", "inspect them; with a gun equipped, tap to aim instead"], ["T", "talk to the selected or nearest person"],
   ["E", "pick up / enter a shop or car / get out"], ["R", "rob the nearest person (crime!)"], ["B", "bandage yourself or someone bleeding"], ["H", "horn (while driving)"], ["Driving", "W/S accelerate or brake/reverse · A/D steer · Space handbrake"], ["F / right-click", "fire your equipped gun / throw a held toy; hold for automatic fire"], ["Space", "unarmed attack / strike with a melee weapon / fire a held gun"],
-  ["Q", "drop what you're holding"], ["Wheel / + and −", "zoom the game camera"], ["Drag", "pan the camera (C re-centres on you)"], ["P", "pause"], ["1–4", "pick a reply in conversations"],
+  ["Q", "drop what you're holding"], ["Wheel / + and −", "zoom the game camera"], ["Drag", "pan the city view, or look around in third person (C re-centres)"], ["V", "switch between city view and third person"], ["Ctrl+K or /", "find any menu command"], ["K", "goals, hidden tiles and time trials"], ["G", "emotes (then 1–8)"], ["Z", "auto-walk, or cruise control in a car"], ["N", "display: full, light or clean"], ["P", "pause"], ["1–4", "pick a reply in conversations"],
   ["O", "photo mode: filters, frames, polaroids"], ["L", "event log"], ["I", "inspect yourself"], ["`", "developer panel"], ["Esc", "close panels"],
 ];
 
@@ -112,33 +112,51 @@ export function settingsBody(s: Settings, onChange: (s: Settings, needsReset?: b
   let gpuButton:HTMLButtonElement;
   const qualityPicker=sel("Graphics quality", s.quality, [["auto", "Auto (adapts to your device)"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra (best textures, needs a strong device)"], ["ultra-ultra", "Ultra Ultra (request high-performance GPU)"]], v=>change(()=>{s.quality=v as Settings["quality"];gpuButton?.setAttribute('aria-pressed',String(v==='ultra-ultra'));}));
   gpuButton=h('button.btn',{type:'button',text:'Ultra Ultra · use high-performance GPU','aria-pressed':String(s.quality==='ultra-ultra'),onclick:()=>change(()=>{s.quality='ultra-ultra';const select=qualityPicker.querySelector('select');if(select)select.value=s.quality;gpuButton.setAttribute('aria-pressed','true');})}) as HTMLButtonElement;
-  return [
-    h("h3", { text: "Play your way" }),
-    chk("Pause when switching tabs", s.autoPause, v => change(() => { s.autoPause = v; })),
-    chk("Gamepad: left stick to move, A to interact, B to close, Start to pause", s.gamepad, v => change(() => { s.gamepad = v; })),
-    sel("Colour-blind palette", s.palette, [["standard", "Original"], ["deuteranopia", "Blue & gold"], ["protanopia", "Cyan & amber"], ["tritanopia", "Rose & teal"]], v => change(() => { s.palette = v as Settings["palette"]; })),
-    sel("Device preset", "custom", [["custom", "Custom"], ["phone", "Phone · low graphics, 60 people"], ["laptop", "Laptop · medium graphics, 150 people"], ["desktop", "Desktop · high graphics, 350 people"]], v => change(() => {
-      if (v === "phone") { s.quality = "low"; s.density = 60; }
-      if (v === "laptop") { s.quality = "medium"; s.density = 150; }
-      if (v === "desktop") { s.quality = "high"; s.density = 350; }
-    }, true)),
-    sel("Control preset", "custom", [["custom", "Custom"], ["wasd", "WASD"], ["arrows", "Arrow keys + Enter to interact"], ["left", "IJKL + U to interact"]], v => change(() => {
-      if (v === "wasd") s.keys = { ...DEFAULT_KEYS };
-      if (v === "arrows") s.keys = { ...DEFAULT_KEYS, up: "arrowup", down: "arrowdown", left: "arrowleft", right: "arrowright", pickup: "enter" };
-      if (v === "left") s.keys = { ...DEFAULT_KEYS, up: "i", down: "k", left: "j", right: "l", pickup: "u", inspect: "v", log: "g" };
-    })),
-    h("p", { text: "F5 quick-saves · F9 cinema mode · M city map. Save menu includes export and import backups." }),
-    qualityPicker, gpuButton, h("p",{text:"Ultra Ultra requests a high-performance GPU for perspective ground; the game falls back when unavailable."}),
-    rng(`Crowd size (${s.density} background people, applies on reset)`, s.density, 0, 2000, 50, (v) => change(() => { s.density = v; }, true)),
-    chk("Sound", s.sound, (v) => change(() => { s.sound = v; })),
-    rng("Volume", s.volume, 0, 1, 0.05, (v) => change(() => { s.volume = v; })),
-    chk("World sounds: footsteps, cars, weather (J)", s.sfx, (v) => change(() => { s.sfx = v; })),
-    rng("World sound volume", s.sfxVolume, 0, 1, 0.05, (v) => change(() => { s.sfxVolume = v; })),
-    sel("Reduced motion", s.reducedMotion === null ? "os" : s.reducedMotion ? "on" : "off", [["os", "Follow my device"], ["on", "On"], ["off", "Off"]], (v) => change(() => { s.reducedMotion = v === "os" ? null : v === "on"; })),
-    rng("Text size", s.textScale, 0.85, 1.5, 0.05, (v) => change(() => { s.textScale = v; })),
-    chk("Gentle toy fights (softer knockback)", s.gentle, (v) => change(() => { s.gentle = v; })),
-    chk("Fake blood and visible wounds (cartoon)", s.fakeBlood, (v) => change(() => { s.fakeBlood = v; })),
-    chk("Show names above the Mosaics", s.showNames, (v) => change(() => { s.showNames = v; })),
-    ...keyRows,
+  const pct = (n: number) => Math.round(n * 100) + "%";
+  const sections: [string, HTMLElement[]][] = [
+    ["Graphics", [
+      qualityPicker, gpuButton,
+      sel("Reduced motion", s.reducedMotion === null ? "os" : s.reducedMotion ? "on" : "off", [["os", "Follow my device"], ["on", "On"], ["off", "Off"]], (v) => change(() => { s.reducedMotion = v === "os" ? null : v === "on"; })),
+      sel("Colour-blind palette", s.palette, [["standard", "Original"], ["deuteranopia", "Blue & gold"], ["protanopia", "Cyan & amber"], ["tritanopia", "Rose & teal"]], v => change(() => { s.palette = v as Settings["palette"]; })),
+      rng(`Crowd size (${s.density} people, applies on reset)`, s.density, 0, 2000, 50, (v) => change(() => { s.density = v; }, true)),
+      sel("Device preset", "custom", [["custom", "Custom"], ["phone", "Phone · low graphics, 60 people"], ["laptop", "Laptop · medium graphics, 150 people"], ["desktop", "Desktop · high graphics, 350 people"]], v => change(() => {
+        if (v === "phone") { s.quality = "low"; s.density = 60; }
+        if (v === "laptop") { s.quality = "medium"; s.density = 150; }
+        if (v === "desktop") { s.quality = "high"; s.density = 350; }
+      }, true)),
+    ]],
+    ["Screen", [
+      sel("On-screen display", s.hud, [["full", "Full"], ["light", "Light: map and money only"], ["clean", "Clean: controls only"]], v => change(() => { s.hud = v as Settings["hud"]; })),
+      chk("Dim the corners while I'm moving", s.hudFade, v => change(() => { s.hudFade = v; })),
+      chk("Show the minimap", s.minimap, v => change(() => { s.minimap = v; })),
+      chk("Show names above the Mosaics", s.showNames, (v) => change(() => { s.showNames = v; })),
+      rng("Text size", s.textScale, 0.85, 1.5, 0.05, (v) => change(() => { s.textScale = v; })),
+      rng(`Touch button strength (${pct(s.touchOpacity)})`, s.touchOpacity, 0.35, 1, 0.05, v => change(() => { s.touchOpacity = v; })),
+    ]],
+    ["Controls", [
+      sel("Control preset", "custom", [["custom", "Custom"], ["wasd", "WASD"], ["arrows", "Arrow keys + Enter to interact"], ["left", "IJKL + U to interact"]], v => change(() => {
+        if (v === "wasd") s.keys = { ...DEFAULT_KEYS };
+        if (v === "arrows") s.keys = { ...DEFAULT_KEYS, up: "arrowup", down: "arrowdown", left: "arrowleft", right: "arrowright", pickup: "enter" };
+        if (v === "left") s.keys = { ...DEFAULT_KEYS, up: "i", down: "k", left: "j", right: "l", pickup: "u", inspect: "v", log: "g" };
+      })),
+      h("div.key-row", null, keyRows),
+      rng("Camera drag speed", s.lookSpeed, 0.4, 2, 0.1, v => change(() => { s.lookSpeed = v; })),
+      chk("Invert camera tilt", s.invertLook, v => change(() => { s.invertLook = v; })),
+      chk("Left-handed touch layout", s.lefty, v => change(() => { s.lefty = v; })),
+      chk("Gamepad: left stick moves, A interacts, B closes, Start pauses", s.gamepad, v => change(() => { s.gamepad = v; })),
+    ]],
+    ["Sound", [
+      chk("Sound", s.sound, (v) => change(() => { s.sound = v; })), rng("Volume", s.volume, 0, 1, 0.05, (v) => change(() => { s.volume = v; })),
+      chk("World sounds: footsteps, cars, weather (J)", s.sfx, (v) => change(() => { s.sfx = v; })), rng("World sound volume", s.sfxVolume, 0, 1, 0.05, (v) => change(() => { s.sfxVolume = v; })),
+    ]],
+    ["Game", [
+      chk("Pause when switching tabs", s.autoPause, v => change(() => { s.autoPause = v; })),
+      chk("Gentle toy fights (softer knockback)", s.gentle, (v) => change(() => { s.gentle = v; })),
+      chk("Fake blood and visible wounds (cartoon)", s.fakeBlood, (v) => change(() => { s.fakeBlood = v; })),
+      h("p", { text: "F5 quick-saves. Export and import backups from Save game." }),
+    ]],
   ];
+  const panes = sections.map(([name, kids], i) => h("div.settings-pane", { role: "group", "aria-label": name, hidden: i > 0 }, kids));
+  const tabs = h("div.settings-tabs", { role: "group", "aria-label": "Settings sections" }, sections.map(([name], i) => h("button.btn", { type: "button", text: name, "aria-pressed": String(i === 0), onclick: () => { panes.forEach((p, k) => { p.hidden = k !== i; }); [...tabs.children].forEach((b, k) => b.setAttribute("aria-pressed", String(k === i))); } })));
+  return [tabs, ...panes];
 }

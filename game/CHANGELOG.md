@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Rendering, menus, goals and a clear phone screen
+- The city view and third person render at the screen's real resolution, and lower sharpness before detail when a device struggles.
+- Third person has a turnable camera, smooth walking, a sky with sun, moon, stars and haze, sunlit walls, and night with street lamps and lit windows. The city view's night is neutral and keeps you readable, and buildings in front of you become a faint outline.
+- One searchable menu (Ctrl+K or /) replaces the long lists. Settings are tabbed.
+- New: daily goals, milestones, hidden tiles, foot and car time trials, waypoints with a guide, emotes, auto-walk, cruise, and full / light / clean display levels.
+- Phones: the middle of the screen stays empty in play. Pinch to zoom, drag to look, walk and look together, left-handed stick, and adjustable button opacity.
+- `e2e/play-screen.mjs` checks these on a phone and a desktop.
+
 ### 23 October 2026: live districts, persistent crush, casino rooms, driving and building life
 - Added a **Live city** dock/menu entry, direct access to real mapped Christchurch, worldwide city selection, and twenty functional street tools. Added MET Norway weather models worldwide, NZTA highway notices in New Zealand and TfL road disruptions in London, with provider/time/coverage attribution and explicit unavailable states. Vehicles and pedestrians remain simulated.
 - Map selection prioritizes water and preserves both road and pedestrian networks. River centre-lines use OSM geometry with explicitly estimated widths when no width tag exists. A verified Christchurch snapshot remains available when the map service fails.

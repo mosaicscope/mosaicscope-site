@@ -34,6 +34,13 @@ A living, isometric stick-figure parody of central Christchurch hidden inside th
 | Pause / speed | P, or the ❚❚ 1× 2× 4× buttons | Buttons |
 | Event log | L (click an entry to see what caused it) | "Log" |
 | Developer panel | ` (backtick) | |
+| Menu search | Ctrl+K or / (type a few letters, Enter) | Menu, then "Find anything" |
+| Camera | V switches city view / third person; drag to look in third person | More > Camera; drag to look, pinch to zoom |
+| Auto-walk / cruise | Z | More > Auto-walk / Cruise |
+| Emotes | G, then a number | More > Emote |
+| Goals and time trials | K | More > Goals |
+| Display: full, light, clean | N | Settings > Screen |
+| Help | ? | Menu |
 | Close panels | Esc | × |
 
 Pick-up, drop, throw and talk keys can be remapped in Settings.

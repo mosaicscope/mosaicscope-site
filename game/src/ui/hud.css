@@ -1,0 +1,151 @@
+/* The playing screen and the menus around it. Loaded last: this file owns where every piece of the HUD sits.
+   Rule of thumb: the middle of the screen belongs to the game. Corners hold what you glance at, menus open over it and close again. */
+
+/* ---- Top bar ---------------------------------------------------------- */
+#ui .bar { top: max(8px, env(safe-area-inset-top)); left: 12px; right: 12px; min-height: 0; padding: 0 !important; gap: 6px; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; pointer-events: none; }
+#ui .bar > * { pointer-events: auto; }
+#ui .bar .brand-logo { height: 32px; }
+#ui .bar .clock { padding: 6px 10px; border-radius: 8px; background: rgba(14, 11, 10, .66); font-size: calc(12px * var(--ts)); }
+#ui .bar .btn, #ui .bar .seg { min-height: 34px; height: 34px; border-radius: 8px; }
+#ui .bar .seg button { min-width: 32px; padding: 0 8px; }
+
+/* ---- Menu: search on top, five tight columns, no scrolling on a normal screen ---- */
+#ui .bar.open > .game-menu { position: fixed !important; left: 50% !important; top: calc(max(8px, env(safe-area-inset-top)) + 42px) !important; transform: translateX(-50%); display: block !important; width: min(1000px, calc(100vw - 24px)) !important; max-height: calc(100dvh - 62px) !important; padding: 10px !important; border-radius: 12px !important; }
+#ui .menu-head { display: flex; gap: 8px; }
+#ui .menu-search { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 8px; font-size: 14px; }
+#ui .game-menu .menu-head .btn { width: auto; min-height: 36px !important; padding: 0 16px !important; font-size: 13px; white-space: nowrap; }
+#ui .menu-tabs { display: none; }
+#ui .menu-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+#ui .menu-recent b { color: var(--dim); font-weight: 500; font-size: 12px; margin-right: 2px; }
+#ui .game-menu .menu-recent .btn { min-height: 28px !important; height: 28px; padding: 0 10px !important; font-size: 12px; white-space: nowrap; }
+#ui .menu-body { margin-top: 4px; }
+#ui .menu-body:has(> .menu-col ~ .menu-col) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 10px; }
+#ui .menu-body > .menu-recent { grid-column: 1 / -1; }
+#ui .menu-top { display: none; }
+#ui .menu-col:not(.menu-top) { display: grid; }
+#ui .menu-col { align-content: start; gap: 2px; min-width: 0; }
+#ui .game-menu .menu-group { margin: 8px 0 2px; padding: 0 8px 4px; font-size: 13px; letter-spacing: .04em; text-transform: none; }
+#ui .game-menu .menu-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 32px !important; height: auto; padding: 5px 8px !important; text-align: left !important; font-size: 13px; line-height: 1.2; background: transparent; border-color: transparent; box-shadow: none; }
+#ui .game-menu .menu-item.main { color: var(--paper); background: rgba(179, 52, 60, .16); }
+#ui .game-menu .menu-item:is(:hover, :focus-visible) { background: rgba(179, 52, 60, .3); }
+#ui .menu-item kbd { flex: none; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--dim); font: 500 11px/16px var(--mono); }
+#ui .game-menu.finding .menu-col { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 6px; }
+
+/* ---- Desktop corners --------------------------------------------------- */
+#ui .hud { top: 50px; right: 12px; min-width: 0; width: 176px; padding: 10px; gap: 4px; }
+#ui .hud .cash { font-size: calc(22px * var(--ts)); } #ui .hud .cash::before { display: none; }
+#ui .hud .stars { margin: 0; } #ui .hud .bars { gap: 3px 8px; grid-template-columns: auto 1fr; }
+#ui .hud > .btn { min-height: 28px; width: 100%; padding: 2px 8px; margin: 2px 0 0; font-size: 12px; }
+#ui .minimap { left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
+#ui .radio { left: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 176px); }
+#ui .game-dock { bottom: max(12px, env(safe-area-inset-bottom)); gap: 2px; padding: 4px; border-radius: 12px; width: auto; max-width: calc(100vw - 400px); }
+#ui .game-dock .dock-command { flex: 1 1 0; min-width: 52px; min-height: 44px; padding: 4px; gap: 1px; font-size: 11px; }
+#ui .game-dock .dock-command b { font-size: 11px; font-weight: 500; white-space: nowrap; } #ui .game-dock .dock-command span { font-size: 16px; line-height: 1.1; }
+@media (max-width: 1180px) { #ui .game-dock .dock-secondary { display: none; } }
+@media (min-width: 651px) { #ui .hint { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px) !important; padding: 4px 12px; font-size: calc(12px * var(--ts)); max-width: calc(100vw - 400px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+#ui.no-minimap .minimap { display: none !important; } #ui.no-minimap .radio { bottom: max(12px, env(safe-area-inset-bottom)); }
+/* Playing together starts from the menu; the pill only appears once you are connected. */
+.mp-btn:not(.live) { display: none; }
+
+/* ---- Waypoint pill ----------------------------------------------------- */
+#ui .guide-pill { position: absolute; z-index: 3; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 42px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: min(340px, calc(100vw - 420px)); height: 30px; padding: 0 4px 0 12px; border-radius: 15px; background: rgba(14, 11, 10, .8); color: var(--paper); font-size: calc(12px * var(--ts)); pointer-events: none; }
+#ui .guide-pill.hidden { display: none; }
+#ui .guide-pill i { flex: none; color: var(--gold); font-style: normal; font-size: 14px; line-height: 1; }
+#ui .guide-pill span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+#ui .guide-pill button { position: relative; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--dim); font-size: 16px; line-height: 1; pointer-events: auto; }
+#ui .guide-pill button::after { content: ""; position: absolute; inset: -9px; }
+#ui .guide-pill.fixed { padding-right: 12px; } #ui .guide-pill.fixed button { display: none; }
+#ui:is(.modal-open, .activity-open, .conversation-open, .dev-open) .guide-pill, #ui:has(.bar.open) .guide-pill { visibility: hidden; }
+
+/* ---- Emotes ------------------------------------------------------------ */
+#ui .emote-wheel { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; pointer-events: auto; background: radial-gradient(circle, rgba(14, 11, 10, .5), rgba(14, 11, 10, 0) 260px); }
+#ui .emote-wheel.hidden { display: none; }
+#ui .emote-ring { position: relative; width: min(290px, 88vw, 92dvh); aspect-ratio: 1; }
+#ui .emote { position: absolute; transform: translate(-50%, -50%); width: 64px; height: 58px; display: grid; place-items: center; align-content: center; gap: 2px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--ink2); color: var(--paper); }
+#ui .emote span { font-size: 22px; line-height: 1; } #ui .emote b { font: 500 11px/1 var(--mono); }
+#ui .emote:is(:hover, :focus-visible) { border-color: var(--red-hi); }
+#ui .emote-close { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--ink2); color: var(--paper); font-size: 20px; }
+
+/* ---- Panels: compact headers, tabs, goals ------------------------------- */
+#ui .modal-header { padding: 6px 12px !important; min-height: 0 !important; } #ui .modal-header h2 { font-size: 18px !important; margin: 0; }
+#ui .modal-header .x { width: 34px; height: 34px; min-height: 34px; }
+#ui .panel.modal { padding: 0 0 12px !important; } #ui .modal-body { padding: 10px 14px !important; }
+body #ui .btn.on, body #ui .btn[aria-pressed="true"], body #ui .btn[aria-current="page"] { color: var(--paper) !important; background: var(--red-lo) !important; border-color: var(--red) !important; }
+#ui :is(.settings-tabs, .goal-tabs) { display: flex; gap: 4px; margin-bottom: 8px; } #ui :is(.settings-tabs, .goal-tabs) .btn { flex: 1; min-width: 0; min-height: 34px; padding: 2px 6px; font-size: 13px; }
+#ui .settings-pane { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 20px; align-items: center; } #ui .settings-pane[hidden] { display: none; }
+#ui .settings-pane > label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin: 0; font-size: 13px; }
+#ui .settings-pane :is(select, input[type="range"]) { flex: 0 1 46%; min-width: 0; width: 46%; } #ui .settings-pane input[type="checkbox"] { flex: none; width: 20px; height: 20px; }
+#ui .settings-pane > :is(p, .key-row, .btn) { grid-column: 1 / -1; margin: 4px 0; } #ui .key-row { display: flex; flex-wrap: wrap; gap: 6px 16px; } #ui .key-row label { display: flex; align-items: center; gap: 6px; } #ui .key-row input { width: 52px; text-align: center; }
+#ui .goals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } #ui .goals .goal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#ui .goal-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 4px 10px; padding: 8px 10px; border-radius: 8px; background: var(--ink2); font-size: 13px; }
+#ui :is(.goal-row, .goal-card) small { display: block; color: var(--dim); font-size: 12px; } #ui .goal-row small:empty { display: none; }
+#ui .goal-row > span { color: var(--dim); font-variant-numeric: tabular-nums; } #ui .goal-row em { color: var(--gold); font-style: normal; }
+#ui .goal-meter { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: rgba(242, 239, 235, .1); overflow: hidden; } #ui .goal-meter i { display: block; height: 100%; background: var(--red-hi); } #ui .goal-row.done { opacity: .6; }
+#ui .goal-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; padding: 10px; border-radius: 8px; background: var(--ink2); font-size: 13px; } #ui .goal-card .btn { flex: none; }
+#ui .goal-note { margin: 8px 0; color: var(--dim); font-size: 13px; }
+
+/* ---- How much stays on screen ------------------------------------------- */
+#ui :is(.hud, .minimap, .radio, .game-dock, .bar, .hint) { transition: opacity .25s; }
+#ui.moving:not(:has(.bar.open)) :is(.minimap, .game-dock, .radio, .hint, .bar):not(:hover):not(:focus-within) { opacity: .45; }
+#ui[data-hud="light"] :is(.game-dock, .hint, .radio, .hud .bars, .hud > .btn, .bar .clock, .bar .brand) { display: none !important; }
+#ui[data-hud="clean"] :is(.game-dock, .hint, .radio, .hud, .minimap, .areaname, .bar .clock, .bar .brand, .bar .seg, .bar .iconbtn) { display: none !important; }
+#ui[data-hud="clean"] .bar:not(.open) .menu-toggle { opacity: .5; }
+
+/* ---- Touch: a clear middle ----------------------------------------------
+   Map top left, one status line beside it, pause and menu top right, thumbs at the bottom. Everything else is in More or the menu. */
+@media (pointer: coarse), (max-width: 650px) {
+  #ui { --edge-l: max(8px, env(safe-area-inset-left)); --edge-r: max(8px, env(safe-area-inset-right)); --edge-t: max(8px, env(safe-area-inset-top)); --edge-b: max(12px, env(safe-area-inset-bottom)); }
+  #ui .bar { left: auto; right: var(--edge-r); top: var(--edge-t); width: auto; gap: 6px; }
+  #ui .bar > :is(.brand, .clock, .spacer, .iconbtn) { display: none !important; }
+  #ui .bar > .seg { display: block !important; width: 40px; height: 40px; min-height: 40px; padding: 0; border: 1px solid var(--line); background: rgba(14, 11, 10, .6); overflow: hidden; }
+  /* one button that flips: show Pause while running and Play while paused */
+  #ui .bar > .seg button { width: 100%; height: 100%; min-height: 0; padding: 0; background: none; color: var(--paper); font-size: 14px; } #ui .bar > .seg button[aria-pressed="true"] { display: none; }
+  #ui .bar .menu-toggle { display: grid; place-items: center; width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; background: rgba(14, 11, 10, .6); }
+  #ui .minimap { left: var(--edge-l); right: auto; top: var(--edge-t); bottom: auto !important; width: 72px; height: 72px; display: block; }
+  #ui .hud { left: calc(var(--edge-l) + 80px) !important; right: calc(var(--edge-r) + 94px) !important; top: var(--edge-t); width: auto; max-width: 220px; max-height: none; padding: 0; gap: 3px; justify-items: start; overflow: visible; background: none !important; border: 0; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; pointer-events: none !important; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+  #ui .hud button { pointer-events: auto; }
+  #ui .hud .cash { font-size: calc(19px * var(--ts)); line-height: 1.1; } #ui .hud .stars { font-size: 12px; letter-spacing: 1px; }
+  #ui .hud .bars { display: flex; gap: 3px; width: min(120px, 100%); } #ui .hud .bars .gauge { height: 4px; }
+  #ui .hud > .btn, #ui .hud .car.obj, #ui .hud .heat-line small { display: none !important; }
+  #ui .hud .car { max-width: 100%; text-align: left; font-size: 11px; }
+  #ui .hud .car:has(.drive-speed) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; } #ui .hud :is(.drive-name, .drive-meta) { display: none !important; } #ui .hud .car b { font-size: 20px; }
+  #ui .hud .car { padding: 0; background: none !important; border: 0; box-shadow: none; } #ui .hud .drive-settings { width: 52px; height: 48px; overflow: hidden; min-width: 44px; margin: 0; padding: 3px; background: rgba(14, 11, 10, .6); } #ui .hud .condition-caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #ui .hud .car-diagram-wrap { height: 42px; min-width: 0; transform: scale(.62); transform-origin: center; } #ui .hud .drive-alert { flex-basis: 100%; }
+  #ui .guide-pill { top: calc(var(--edge-t) + 100px); max-width: calc(100vw - 100px); }
+  #ui .toasts { top: auto !important; bottom: calc(var(--edge-b) + 184px); left: 50%; right: auto; transform: translateX(-50%); justify-items: center; width: max-content; max-width: min(300px, calc(100vw - 32px)); }
+  #ui .toasts > *:nth-last-child(n + 3) { display: none; } #ui .toast { padding: 5px 10px; font-size: 12px; background: rgba(14, 11, 10, .82); text-align: center; }
+  #ui .aerial-credit { top: auto; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 40vw; padding: 0 4px; background: none; font-size: 9px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mp-btn.live { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 46px); left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; padding: 4px 8px; font-size: 11px; }
+
+  /* thumbs */
+  #ui .tc-cluster > .tc-btn, #ui .tc-base { opacity: var(--touch-op, .85); } #ui .tc-base:not(.live) { opacity: calc(var(--touch-op, .85) * .5); }
+  #ui .tc-cluster > .tc-ctx.idle { opacity: calc(var(--touch-op, .85) * .4); }
+  #ui.lefty .tc-zone { left: auto; right: var(--edge-r); }
+  #ui.lefty .tc-cluster, #ui.lefty .tc.in-car .tc-cluster { right: auto; left: var(--edge-l); } #ui.lefty .tc-sheet { right: auto; left: 0; }
+  #ui .tc-sheet { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(276px, calc(100vw - 20px)); max-height: max(130px, calc(100dvh - 260px)); gap: 6px; padding: 8px; border-radius: 12px; } #ui .tc-sheet .tc-item, #ui .tc-sheet .tc-sheet-hold { height: 52px; }
+  #ui[data-hud="light"] .hud .bars { display: none !important; }
+
+  /* menu becomes tabs */
+  #ui .bar.open > .game-menu { top: calc(var(--edge-t) + 46px) !important; width: calc(100vw - var(--edge-l) - var(--edge-r)) !important; max-height: calc(100dvh - var(--edge-t) - 54px) !important; }
+  #ui .menu-search { height: 40px; font-size: 16px; } #ui .game-menu .menu-head .btn { min-height: 40px !important; }
+  #ui .menu-tabs { display: flex; gap: 4px; margin-top: 8px; } #ui .menu-tabs[hidden] { display: none; } #ui .game-menu .menu-tabs .btn { flex: 1 1 auto; min-width: 0; white-space: nowrap; min-height: 38px !important; padding: 0 !important; font-size: 12px; }
+  #ui .menu-body:has(> .menu-col ~ .menu-col) { display: block; } #ui .menu-col:not(.on), #ui .menu-col .menu-group { display: none !important; }
+  #ui .menu-col.on { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px; margin-top: 8px; }
+  #ui .game-menu .menu-item { min-height: 44px !important; background: var(--ink3); } #ui .menu-item kbd { display: none; }
+  #ui .game-menu .menu-recent { flex-wrap: nowrap; overflow: hidden; } #ui .game-menu .menu-recent .btn { min-height: 36px !important; height: 36px; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #ui .settings-pane { grid-template-columns: 1fr; } #ui .settings-pane > label { min-height: 44px; } #ui :is(.settings-tabs, .goal-tabs) .btn { min-height: 40px; padding: 0 2px; font-size: 12px; }
+  #ui .goals .goal-grid { grid-template-columns: 1fr; }
+}
+/* phone on its side: no height to spare, so messages go between the status line and the menu button */
+@media (pointer: coarse) and (max-height: 500px), (max-width: 650px) and (max-height: 500px) {
+  #ui .minimap { display: block !important; width: 60px; height: 60px; } #ui.no-minimap .minimap { display: none !important; }
+  #ui .hud { left: calc(var(--edge-l) + 68px) !important; max-width: 130px; } #ui .hud .cash { display: block !important; } #ui .hud .bars { display: flex !important; }
+  #ui .guide-pill { top: var(--edge-t); left: calc(var(--edge-l) + 206px); right: calc(var(--edge-r) + 94px); width: max-content; max-width: calc(100vw - 320px); transform: none; }
+  #ui .toasts { bottom: auto; top: calc(var(--edge-t) + 36px) !important; left: calc(var(--edge-l) + 206px); transform: none; justify-items: start; max-width: calc(100vw - 320px); }
+  #ui .tc-sheet { grid-template-columns: repeat(7, minmax(0, 1fr)); width: min(440px, calc(100vw - 20px)); max-height: calc(100dvh - 190px); }
+  #ui .menu-col.on { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  #ui .settings-pane { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { #ui :is(.hud, .minimap, .radio, .game-dock, .bar, .hint) { transition: none; } }
+
+@media (min-width: 760px) { #ui .panel.modal.settings-panel { width: min(760px, 94vw); max-width: none; } }

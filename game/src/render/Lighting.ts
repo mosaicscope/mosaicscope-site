@@ -51,7 +51,7 @@ export class Lighting {
       }
       if (cyc.neon > 0.005) {
         main.globalCompositeOperation = "soft-light";
-        main.fillStyle = `rgba(120,70,230,${cyc.neon})`;
+        main.fillStyle = `rgba(246,182,44,${cyc.neon})`;
         main.fillRect(0, 0, W, H); main.globalCompositeOperation = "source-over";
       }
       if (cyc.haze > 0.005) {
@@ -59,7 +59,7 @@ export class Lighting {
       }
       if (quality >= 2) {
         const r = Math.hypot(W, H) * 0.55, vg = main.createRadialGradient(W / 2, H / 2, r * 0.55, W / 2, H / 2, r);
-        vg.addColorStop(0, "rgba(6,4,14,0)"); vg.addColorStop(1, `rgba(6,4,14,${quality >= 3 ? 0.4 : 0.28})`);
+        vg.addColorStop(0, "rgba(8,6,5,0)"); vg.addColorStop(1, `rgba(8,6,5,${quality >= 3 ? 0.4 : 0.28})`);
         main.fillStyle = vg; main.fillRect(0, 0, W, H);
       }
     }
@@ -70,7 +70,7 @@ export class Lighting {
         const g = this.g;
         g.globalCompositeOperation = "source-over";
         g.clearRect(0, 0, w, h);
-        g.fillStyle = `rgba(8,6,22,${dark})`; g.fillRect(0, 0, w, h);
+        g.fillStyle = `rgba(12,9,8,${dark})`; g.fillRect(0, 0, w, h);
         g.globalCompositeOperation = "destination-out";
         const hole = (x: number, y: number, z: number, r: number, a: number) => {
           cam.toScreen(x, y, z, this.pt);
@@ -80,6 +80,8 @@ export class Lighting {
           grd.addColorStop(0, `rgba(0,0,0,${a})`); grd.addColorStop(1, "rgba(0,0,0,0)");
           g.fillStyle = grd; g.beginPath(); g.arc(px, py, rr, 0, 6.283); g.fill();
         };
+        // you can always read yourself and the pavement you are standing on
+        { const me = sim.player, car = me.inCar >= 0 ? sim.vehicles[me.inCar] : me; if (me.inside < 0) hole(car.x, car.y, 0.5, 150, 0.88); }
         if (sim.env.power) for (const p of sim.world.pois) if (p.kind === "lamp" && p.on) hole(p.x + 0.3, p.y - 0.3, 0, 115, 0.65);
         if(sim.env.power)for(const b of sim.world.buildings)hole(b.door.x,b.door.y,0,90,.48);
         // Vehicle pools and beams live in the depth-sorted glow pass. Cutting broad holes
