@@ -1,0 +1,387 @@
+/* Movies for MosaicScope Studio: subtitles, titles, effects, sound, voices and ready-made scenes.
+
+   One function paints everything that sits on top of the picture, for the screen and for saved videos, and one
+   function schedules every sound, for the speakers and for the saved sound track, so both always match.
+   state.movie is plain data. A recorded voice is kept beside it and stays on this device. */
+window.StudioMovie = function (api) {
+  'use strict';
+  const { state } = api, anim = state.anim;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), RAD = Math.PI / 180;
+  const hash = (n) => { const s = Math.sin(n * 91.345 + 47.853) * 43758.5453; return s - Math.floor(s); };
+  const EMPTY = { subs: [], items: [], style: 'Classic', size: 100, place: 'bottom', bars: false, film: false, music: 'None', musicVol: 40, voiceAt: 0 };
+  const M = () => state.movie || (state.movie = JSON.parse(JSON.stringify(EMPTY)));
+  const STYLES = ['Classic', 'Yellow', 'Boxed', 'Karaoke', 'Typewriter', 'Comic', 'Neon'];
+  const BIG = "'Arial Black', 'Segoe UI Black', Impact, system-ui, sans-serif", TXT = "'Segoe UI', system-ui, -apple-system, Roboto, sans-serif";
+  const out = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3), back = (t) => { t = clamp(t, 0, 1) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t; };
+
+  /* ---------------------------------------------------------------- PICTURE */
+  function wrap(x, text, max) {
+    const lines = [];
+    text.split('\n').forEach(p => { let l = ''; p.split(/\s+/).forEach(w => { const t = l ? l + ' ' + w : w; if (l && x.measureText(t).width > max) { lines.push(l); l = w; } else l = t; }); lines.push(l); });
+    return lines;
+  }
+  const rounded = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
+  function star(x, cx, cy, r, n, seed) { x.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, q = r * (i % 2 ? 0.68 : 0.92 + 0.28 * hash(i + seed)); x.lineTo(cx + Math.cos(a) * q * 1.25, cy + Math.sin(a) * q); } x.closePath(); }
+  function sub(x, w, h, s, f) {
+    const m = M(), t = (f - s.f0) / Math.max(1, s.f1 - s.f0), z = Math.min(w, h * 1.3) * 0.047 * m.size / 100, st = m.style, big = st === 'Comic' || st === 'Neon';
+    x.save();
+    x.font = (big ? '800 ' : st === 'Typewriter' ? '600 ' : '650 ') + z + 'px ' + (st === 'Comic' ? "'Comic Sans MS', 'Chalkboard SE', " + BIG : st === 'Typewriter' ? "'Courier New', monospace" : TXT);
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    let text = s.text;
+    const lines = wrap(x, text, w * (st === 'Comic' ? 0.42 : 0.84)), lh = z * 1.28, bar = m.bars ? h * 0.11 : h * 0.045, H = lines.length * lh;
+    let cx = w / 2, cy = m.place === 'top' ? bar + H / 2 + z * 0.4 : m.place === 'middle' ? h / 2 : h - bar - H / 2 - z * 0.4;
+    if (st === 'Comic') {
+      // The bubble points at whoever is talking
+      const at = s.who && api.whereIs(s.who), W = Math.max(...lines.map(l => x.measureText(l).width)) + z * 2.2, B = H + z * 1.5, px = at ? at.x * w : w / 2, py = at ? at.y * h : h * 0.6;
+      cx = clamp(px + (px < w / 2 ? 1 : -1) * w * 0.16, W / 2 + z * 0.4, w - W / 2 - z * 0.4); cy = Math.max(B / 2 + z * 0.5 + (m.bars ? h * 0.09 : 0), py - h * 0.36);
+      const k = back((f - s.f0) / 5); x.translate(cx, cy); x.scale(k, k); x.translate(-cx, -cy);
+      const tail = [cx + (px - cx) * 0.55, cy + B / 2 + (py - cy - B / 2) * 0.45];
+      const shape = () => { x.beginPath(); x.ellipse(cx, cy, W / 2 * 1.08, B / 2 * 1.12, 0, 0, 7); }, wedge = () => { x.beginPath(); x.moveTo(cx - z * 0.9, cy + B * 0.42); x.lineTo(tail[0], tail[1]); x.lineTo(cx + z * 0.9, cy + B * 0.42); x.closePath(); };
+      x.lineWidth = z * 0.2; x.strokeStyle = '#111'; shape(); x.stroke(); wedge(); x.stroke(); x.fillStyle = '#fff'; shape(); x.fill(); wedge(); x.fill();
+    }
+    let n = 0;
+    const total = text.replace(/\s+/g, ' ').length, words = text.split(/\s+/).length;
+    let word = 0;
+    lines.forEach((l, i) => {
+      const y = cy - H / 2 + lh * (i + 0.5);
+      if (st === 'Boxed') { const W = x.measureText(l).width + z * 0.8; x.fillStyle = 'rgba(0,0,0,0.82)'; x.fillRect(cx - W / 2, y - lh / 2, W, lh + 1); x.fillStyle = '#fff'; x.fillText(l, cx, y); return; }
+      if (st === 'Typewriter') { const shown = Math.ceil(total * Math.min(1, t * 1.5)) - n, W = x.measureText(l).width; n += l.length + 1; if (shown <= 0) return; x.textAlign = 'left'; x.lineWidth = z * 0.2; x.strokeStyle = 'rgba(0,0,0,0.9)'; const q = l.slice(0, shown); x.strokeText(q, cx - W / 2, y); x.fillStyle = '#e9ffe4'; x.fillText(q, cx - W / 2, y); x.textAlign = 'center'; return; }
+      if (st === 'Karaoke') {
+        const W = x.measureText(l).width; let a = cx - W / 2; x.textAlign = 'left';
+        l.split(' ').forEach(q => { const on = Math.floor(t * words * 1.02) === word, was = t * words > word; word++; const qw = x.measureText(q + ' ').width; x.save(); if (on) { const mx = a + x.measureText(q).width / 2; x.translate(mx, y); x.scale(1.12, 1.12); x.translate(-mx, -y); } x.lineWidth = z * 0.24; x.strokeStyle = '#000'; x.strokeText(q, a, y); x.fillStyle = on ? '#ffe14a' : was ? '#ffffff' : '#d5d5d5'; x.fillText(q, a, y); x.restore(); a += qw; });
+        x.textAlign = 'center'; return;
+      }
+      if (st === 'Comic') { x.fillStyle = '#111'; x.fillText(l, cx, y); return; }
+      if (st === 'Neon') { x.shadowColor = '#ff2fd0'; x.shadowBlur = z * 0.9; x.lineWidth = z * 0.16; x.strokeStyle = '#3a0530'; x.strokeText(l, cx, y); x.fillStyle = '#ffe9fb'; x.fillText(l, cx, y); x.fillText(l, cx, y); return; }
+      x.lineWidth = z * 0.2; x.strokeStyle = 'rgba(0,0,0,0.92)'; x.strokeText(l, cx, y); x.fillStyle = st === 'Yellow' ? '#ffe14a' : '#fff'; x.fillText(l, cx, y);
+    });
+    x.restore();
+  }
+  const ITEMS = {
+    'Big title': (x, w, h, q, f, t) => { const k = out((f - q.f0) / 14), o = Math.min(k, clamp((q.f1 - f) / 8, 0, 1)); x.globalAlpha = o; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = h * 0.17; x.font = '900 ' + z + 'px ' + BIG; const W = x.measureText(q.text.toUpperCase()).width; if (W > w * 0.88) { z *= w * 0.88 / W; x.font = '900 ' + z + 'px ' + BIG; } x.shadowColor = 'rgba(0,0,0,0.75)'; x.shadowBlur = z * 0.4; x.fillStyle = '#fff'; if ('letterSpacing' in x) x.letterSpacing = ((1 - k) * z * 0.5 + t * z * 0.06) + 'px'; x.fillText(q.text.toUpperCase(), w / 2, h * 0.47); if (q.small) { if ('letterSpacing' in x) x.letterSpacing = z * 0.08 + 'px'; x.font = '600 ' + h * 0.042 + 'px ' + TXT; x.fillText(q.small, w / 2, h * 0.47 + z * 0.8); } },
+    'Name tag': (x, w, h, q, f) => { const k = out((f - q.f0) / 10) * out((q.f1 - f) / 8), z = h * 0.052; x.font = '800 ' + z + 'px ' + TXT; const W = Math.max(x.measureText(q.text).width, w * 0.2) + z * 1.6, y = h * 0.56; x.save(); x.beginPath(); x.rect(w * 0.05, y - z, W * k, z * 3.4); x.clip(); x.fillStyle = '#d7263d'; x.fillRect(w * 0.05, y - z * 0.1, z * 0.28, z * 2.5); x.fillStyle = 'rgba(12,14,20,0.9)'; x.fillRect(w * 0.05 + z * 0.28, y - z * 0.1, W, z * 2.5); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillText(q.text, w * 0.05 + z * 0.8, y + z * 0.7); x.font = '500 ' + z * 0.62 + 'px ' + TXT; x.fillStyle = '#d6dae3'; x.fillText(q.small || '', w * 0.05 + z * 0.8, y + z * 1.65); x.restore(); },
+    Credits: (x, w, h, q, f, t) => { const z = h * 0.05, l = q.text.split('\n'); x.fillStyle = 'rgba(0,0,0,' + 0.75 * Math.min(1, (f - q.f0) / 12) + ')'; x.fillRect(0, 0, w, h); x.textAlign = 'center'; x.fillStyle = '#fff'; l.forEach((s, i) => { const y = h * 1.05 + i * z * 1.7 - t * (h * 1.15 + l.length * z * 1.7); x.font = (i % 2 ? '700 ' + z : '500 ' + z * 0.62) + 'px ' + TXT; x.fillText(s, w / 2, y); }); },
+    Sticker: (x, w, h, q, f) => { const k = back((f - q.f0) / 6) * out((q.f1 - f) / 4), a = (hash(q.f0) - 0.5) * 0.5 + Math.sin(f * 0.9) * 0.03, r = h * 0.17, cx = w * (q.x || 0.72), cy = h * (q.y || 0.3); x.translate(cx, cy); x.rotate(a); x.scale(k, k); star(x, 0, 0, r * 1.18, 13, q.f0); x.fillStyle = '#111'; x.fill(); star(x, 0, 0, r, 13, q.f0); x.fillStyle = '#ffd91f'; x.fill(); star(x, 0, 0, r * 0.8, 13, q.f0 + 5); x.fillStyle = '#ff4b33'; x.fill(); let z = r * 0.9; x.font = '900 ' + z + 'px ' + BIG; z *= Math.min(1.2, r * 1.75 / x.measureText(q.text).width); x.font = '900 ' + z + 'px ' + BIG; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = z * 0.2; x.strokeStyle = '#111'; x.strokeText(q.text, 0, 0); x.fillStyle = '#fff'; x.fillText(q.text, 0, 0); },
+    'Fade in': (x, w, h, q, f, t) => { x.globalAlpha = 1 - t; x.fillStyle = '#000'; x.fillRect(0, 0, w, h); },
+    'Fade out': (x, w, h, q, f, t) => { x.globalAlpha = t; x.fillStyle = '#000'; x.fillRect(0, 0, w, h); },
+    Flash: (x, w, h, q, f, t) => { x.globalAlpha = 1 - t; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); },
+    Wipe: (x, w, h, q, f, t) => { const a = t * 2.6 - 0.8; x.fillStyle = '#d7263d'; x.beginPath(); x.moveTo((a - 0.5) * w, 0); x.lineTo((a + 0.35) * w, 0); x.lineTo((a + 0.15) * w, h); x.lineTo((a - 0.7) * w, h); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo((a + 0.38) * w, 0); x.lineTo((a + 0.43) * w, 0); x.lineTo((a + 0.23) * w, h); x.lineTo((a + 0.18) * w, h); x.fill(); },
+    'Iris out': (x, w, h, q, f, t) => { const r = Math.hypot(w, h) / 2 * Math.max(0, 1 - t * 1.05); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); x.arc(w / 2, h * 0.45, r, 0, 7, true); x.fill('evenodd'); },
+    'Speed lines': (x, w, h, q, f) => { x.fillStyle = 'rgba(255,255,255,0.85)'; const s = Math.floor(f / 2); for (let i = 0; i < 70; i++) { const a = i / 70 * 6.283 + hash(i + s) * 0.08, r = Math.min(w, h) * (0.42 + 0.25 * hash(i * 3 + s)), R = Math.hypot(w, h), d = 0.004 + 0.012 * hash(i + s * 7); x.beginPath(); x.moveTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); x.lineTo(w / 2 + Math.cos(a - d) * R, h / 2 + Math.sin(a - d) * R); x.lineTo(w / 2 + Math.cos(a + d) * R, h / 2 + Math.sin(a + d) * R); x.fill(); } },
+    Rain: (x, w, h, q, f) => { x.strokeStyle = 'rgba(205,222,255,0.5)'; x.lineWidth = Math.max(1, h * 0.002); x.beginPath(); for (let i = 0; i < 240; i++) { const v = 0.05 + 0.03 * hash(i + 9), y = ((hash(i) + (f - q.f0) * v) % 1.1) * h, a = ((hash(i + 500) * 1.2 - (f - q.f0) * v * 0.12) % 1.2 + 1.2) % 1.2 * w; x.moveTo(a, y); x.lineTo(a - h * 0.006, y + h * 0.055); } x.stroke(); },
+    Confetti: (x, w, h, q, f) => { for (let i = 0; i < 130; i++) { const v = 0.006 + 0.007 * hash(i + 3), y = ((f - q.f0) * v - hash(i + 60) * 0.7) * h * 1.2; if (y < -20 || y > h) continue; x.save(); x.translate(hash(i) * w + Math.sin(f * 0.1 + i) * w * 0.015, y); x.rotate(f * 0.12 * (hash(i) - 0.5) * 4 + i); x.scale(1, Math.cos(f * 0.25 + i)); x.fillStyle = ['#ff4b33', '#ffd91f', '#2fc4ff', '#5fe36c', '#ff5fc8'][i % 5]; x.fillRect(-h * 0.009, -h * 0.006, h * 0.018, h * 0.012); x.restore(); } }
+  };
+  function paint(x, w, h, f, still) {
+    const m = state.movie;
+    if (!m) return;
+    const list = (over) => m.items.forEach(q => { if (f < q.f0 || f >= q.f1 || /Fade|Iris|Flash|Wipe/.test(q.kind) !== over) return; if (still && /Fade/.test(q.kind)) return; x.save(); ITEMS[q.kind](x, w, h, q, f, (f - q.f0) / Math.max(1, q.f1 - q.f0 - 1)); x.restore(); });
+    x.save();
+    x.beginPath(); x.rect(0, 0, w, h); x.clip();
+    if (m.film) {
+      // Old film: brown and grey, a dark edge, scratches and flicker
+      x.save(); x.globalCompositeOperation = 'color'; x.fillStyle = 'hsl(35,16%,50%)'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'multiply'; x.fillStyle = 'rgb(' + [240, 226, 200].map(c => Math.round(c * (0.93 + 0.07 * hash(f)))).join() + ')'; x.fillRect(0, 0, w, h); const g = x.createRadialGradient(w / 2, h / 2, h * 0.35, w / 2, h / 2, Math.hypot(w, h) * 0.55); g.addColorStop(0, '#fff'); g.addColorStop(1, '#4a4036'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore();
+      x.strokeStyle = 'rgba(255,250,235,0.35)'; x.lineWidth = Math.max(1, w * 0.0009); for (let i = 0; i < 3; i++) if (hash(f + i * 31) > 0.5) { const a = hash(Math.floor(f / 5) + i * 7) * w; x.beginPath(); x.moveTo(a, 0); x.lineTo(a + w * 0.004, h); x.stroke(); }
+      x.fillStyle = 'rgba(20,14,8,0.6)'; for (let i = 0; i < 9; i++) { x.beginPath(); x.arc(hash(f * 3 + i) * w, hash(f * 5 + i) * h, h * 0.004 * hash(f + i), 0, 7); x.fill(); }
+    }
+    list(false);
+    if (m.bars) { x.fillStyle = '#000'; x.fillRect(0, 0, w, h * 0.105); x.fillRect(0, h * 0.895, w, h * 0.106); }
+    m.subs.forEach(s => { if (f >= s.f0 && f < s.f1 && s.text.trim()) sub(x, w, h, s, f); });
+    list(true);
+    x.restore();
+  }
+  const cv = document.createElement('canvas');
+  cv.className = 'movie-layer';
+  cv.setAttribute('aria-hidden', 'true');
+  api.viewportContainer.append(cv);
+  // Lays the words over the picture on screen
+  function draw() {
+    const m = state.movie, on = m && state.image && api.shown() && (m.subs.length || m.items.length || m.bars || m.film) && !state.holdOriginal;
+    cv.classList.toggle('hidden', !on);
+    if (!on) return;
+    const a = api.uvToScreen(0, 0), b = api.uvToScreen(1, 1), k = Math.min(window.devicePixelRatio || 1, 2), w = Math.round((b.x - a.x) * k), h = Math.round((b.y - a.y) * k), s = Math.min(1, 2400 / Math.max(w, h, 1));
+    if (cv.width !== Math.round(w * s) || cv.height !== Math.round(h * s)) { cv.width = Math.round(w * s); cv.height = Math.round(h * s); }
+    Object.assign(cv.style, { left: a.x + 'px', top: a.y + 'px', width: b.x - a.x + 'px', height: b.y - a.y + 'px' });
+    const x = cv.getContext('2d');
+    x.clearRect(0, 0, cv.width, cv.height);
+    // The film look has to mix with the picture under it
+    if (m.film) x.drawImage(api.glCanvas, 0, 0, cv.width, cv.height);
+    paint(x, cv.width, cv.height, anim.frame, !anim.playing); // a paused picture is never hidden by a fade
+  }
+
+  /* ---------------------------------------------------------------- SOUND */
+  let voice = null, ctx = null, live = null;
+  const audio = () => ctx || (ctx = new AudioContext());
+  const VOICES = { Normal: [1, 'sawtooth'], Deep: [0.55, 'sawtooth'], High: [1.6, 'sawtooth'], Chipmunk: [2.5, 'sawtooth'], Robot: [0.8, 'square', true], Whisper: [0, 'noise'], Silent: null };
+  const note = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const MUSIC = {
+    None: null,
+    Happy: { bpm: 126, chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]], bass: 1, pluck: [0, 1, 2, 1, 0, 2, 1, 2], drum: 1, wave: 'triangle' },
+    Spooky: { bpm: 72, chords: [[57, 60, 64], [56, 59, 63], [57, 60, 65], [52, 56, 59]], pad: 1, pluck: [0, null, 2, null, 1, null, null, null], wave: 'sine', high: 12 },
+    Epic: { bpm: 96, chords: [[45, 52, 57, 60], [41, 48, 53, 57], [48, 55, 60, 64], [43, 50, 55, 59]], pad: 1, bass: 1, drum: 2, wave: 'sawtooth' },
+    Chill: { bpm: 82, chords: [[60, 64, 67, 71], [57, 60, 64, 67], [62, 65, 69, 72], [55, 59, 62, 65]], pad: 1, drum: 1, bass: 1, wave: 'sine' },
+    Arcade: { bpm: 150, chords: [[60, 64, 67], [62, 65, 69], [64, 67, 71], [55, 59, 62]], pluck: [0, 1, 2, 1, 2, 1, 0, 1], bass: 1, drum: 1, wave: 'square' },
+    News: { bpm: 118, chords: [[50, 57, 62], [50, 57, 62], [48, 55, 60], [45, 52, 57]], pluck: [0, 0, 1, 0, 2, 0, 1, 0], bass: 1, drum: 2, wave: 'triangle' }
+  };
+  function noise(c, sec) { const b = c.createBuffer(1, Math.max(1, Math.floor(sec * c.sampleRate)), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = hash(i * 0.37) * 2 - 1; return b; }
+  // Puts every sound on the clock. `t0` is the moment of frame `from`
+  function schedule(c, dest, from, t0) {
+    const fps = anim.fps, end = anim.frames / fps, off = from / fps, T = (f) => t0 + f / fps - off, m = M(), nodes = [], hiss = noise(c, 2);
+    const start = (n, at, stop) => { if (stop <= t0) return false; n.start(Math.max(at, t0)); n.stop(stop); nodes.push(n); return true; };
+    const tone = (freq, at, len, vol, type, to) => { if (at + len <= t0 || at < t0 - 0.01) return; const o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(freq, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + len); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + Math.min(0.02, len / 4)); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(g).connect(dest); start(o, at, at + len); };
+    const puff = (at, len, vol, freq, type = 'highpass') => { if (at < t0 - 0.01) return; const s = c.createBufferSource(), g = c.createGain(), q = c.createBiquadFilter(); s.buffer = hiss; q.type = type; q.frequency.value = freq; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len); s.connect(q).connect(g).connect(dest); start(s, at, at + len); };
+    if (voice) { const s = c.createBufferSource(), g = c.createGain(), at = T(m.voiceAt), skip = Math.max(0, t0 - at), len = Math.min(voice.duration, end - m.voiceAt / fps); if (skip < len) { s.buffer = voice; g.gain.value = 1; s.connect(g).connect(dest); s.start(Math.max(at, t0), skip, len - skip); nodes.push(s); } }
+    // Made-up voices: a buzz shaped by the same mouth that is on screen
+    state.objs3D.forEach((e, who) => {
+      const v = VOICES[e.voice || 'Normal'], K = (k) => anim.keys[e.id + '|f|' + k];
+      if (!v || e.hide || !e.talks || !e.talks.length || (voice && e.id === m.voiceWho)) return;
+      const g = c.createGain(), src = v[1] === 'noise' ? c.createBufferSource() : c.createOscillator(), hs = c.createBufferSource(), hg = c.createGain(), hf = c.createBiquadFilter(), F = [0, 1, 2].map(i => { const q = c.createBiquadFilter(); q.type = 'bandpass'; q.Q.value = [5, 9, 11][i]; return q; }), mix = [1, 0.75, 0.32].map(a => { const q = c.createGain(); q.gain.value = a; return q; });
+      if (v[1] === 'noise') { src.buffer = hiss; src.loop = true; } else src.type = v[1];
+      hs.buffer = hiss; hs.loop = true; hf.type = 'highpass'; hf.frequency.value = 4200;
+      F.forEach((q, i) => src.connect(q).connect(mix[i]).connect(g)); hs.connect(hf).connect(hg).connect(dest); g.connect(dest);
+      g.gain.setValueAtTime(0, t0); hg.gain.setValueAtTime(0, t0);
+      const base = (e.voicePitch || 150 - (who % 3) * 28) * v[0], at = (k, f) => K(k) ? api.valueAt(K(k), f) : 0;
+      for (let f = from; f <= anim.frames; f += 0.5) {
+        const t = T(f), line = e.talks.find(l => f >= l[0] && f <= l[1]);
+        if (!line) { g.gain.linearRampToValueAtTime(0, t); hg.gain.linearRampToValueAtTime(0, t); continue; }
+        const mo = at('mouth', f), wi = at('wide', f), pr = at('press', f), tn = at('tongue', f), u = (f - line[0]) / Math.max(1, line[1] - line[0]), open = clamp((mo - 7) / 40, 0, 1) * (1 - clamp(pr / 70, 0, 1));
+        g.gain.linearRampToValueAtTime(open * (v[1] === 'noise' ? 0.5 : 0.62), t);
+        hg.gain.linearRampToValueAtTime(mo > 3 && mo < 16 && pr < 40 && Math.abs(wi) > 30 ? 0.05 : 0, t);
+        F[0].frequency.linearRampToValueAtTime(260 + clamp(mo, 0, 100) * 6.4, t);
+        F[1].frequency.linearRampToValueAtTime(clamp(1350 + wi * (wi > 0 ? 11 : 6.5) + tn * 2, 600, 2500), t);
+        F[2].frequency.linearRampToValueAtTime(2600 + wi * 3, t);
+        // The tune of a sentence: starts high, drifts down, and goes up at the end of a question
+        if (v[1] !== 'noise') src.frequency.linearRampToValueAtTime(v[2] ? base : base * (1.12 - 0.2 * u + (line[2] ? 0.4 * Math.pow(u, 5) : -0.08 * Math.pow(u, 6)) + 0.05 * Math.sin(f * 0.55 + who) + 0.012 * Math.sin(f * 1.4)), t);
+      }
+      const stop = T(anim.frames);
+      if (stop > t0) { src.start(t0); src.stop(stop); hs.start(t0); hs.stop(stop); nodes.push(src, hs); }
+    });
+    // Effects bring their own sounds
+    if (m.sounds !== false) m.items.forEach(q => {
+      const at = T(q.f0);
+      if (q.kind === 'Sticker') { tone(170, at, 0.28, 0.5, 'sine', 42); puff(at, 0.22, 0.35, 900, 'lowpass'); }
+      if (q.kind === 'Big title') { tone(62, at, 1.4, 0.5, 'sine', 34); puff(at, 0.9, 0.18, 500, 'lowpass'); }
+      if (q.kind === 'Flash') { puff(at, 0.12, 0.3, 2500); }
+      if (q.kind === 'Wipe') { puff(at, 0.45, 0.2, 1400, 'bandpass'); }
+      if (q.kind === 'Iris out') { [72, 67, 64, 60].forEach((n, i) => tone(note(n), at + i * 0.13, 0.25, 0.16, 'triangle')); }
+      if (q.kind === 'Rain') { const s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(); s.buffer = hiss; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 5200; g.gain.value = 0.05; s.connect(lp).connect(g).connect(dest); start(s, at, T(Math.min(q.f1, anim.frames))); }
+    });
+    const S = MUSIC[m.music];
+    if (S) {
+      const V = m.musicVol / 100 * 0.32, beat = 60 / S.bpm, step = beat / 2, n = Math.ceil(end / step);
+      for (let i = 0; i < n; i++) {
+        const at = t0 + i * step - off, ch = S.chords[Math.floor(i / 8) % S.chords.length];
+        if (at < t0 - 0.01) continue;
+        if (S.pad && i % 8 === 0) ch.forEach(k => tone(note(k), at, step * 8.4, V * 0.32, S.wave));
+        if (S.bass && i % 2 === 0) tone(note(ch[0] - 12 - (ch[0] > 55 ? 12 : 0)), at, beat * 0.9, V * 0.75, 'triangle');
+        if (S.pluck) { const k = S.pluck[i % 8]; if (k !== null) tone(note(ch[k] + (S.high || 0) + 12), at, step * 1.6, V * (S.wave === 'square' ? 0.22 : 0.5), S.wave); }
+        if (S.drum) { if (i % 8 === 0 || i % 8 === (S.drum === 2 ? 3 : 4)) tone(130, at, 0.22, V * 1.4, 'sine', 40); if (i % 4 === 2) puff(at, 0.14, V * 0.7, 1500); if (S.drum === 1) puff(at, 0.035, V * 0.22, 7000); }
+      }
+    }
+    return nodes;
+  }
+  const hasSound = () => { const m = state.movie; return !!voice || !!m && (m.music !== 'None' || m.items.some(q => /Sticker|title|Flash|Wipe|Iris|Rain/.test(q.kind)) && m.sounds !== false) || state.objs3D.some(e => !e.hide && e.talks && e.talks.length && e.voice !== 'Silent'); };
+  function playing(on) {
+    if (live) { live.g.gain.value = 0; live.nodes.forEach(n => { try { n.stop(); } catch (e) { /* already over */ } }); live.g.disconnect(); live = null; }
+    if (!on || !hasSound()) return;
+    const c = audio();
+    if (c.state === 'suspended') c.resume();
+    const g = c.createGain(), lim = c.createDynamicsCompressor();
+    g.gain.value = 0.9; g.connect(lim).connect(c.destination);
+    live = { g, nodes: schedule(c, g, anim.frame, c.currentTime + 0.02) };
+  }
+  // The whole sound track, for a saved video
+  async function track() {
+    if (!hasSound()) return null;
+    const rate = 48000, c = new OfflineAudioContext(2, Math.ceil(anim.frames / anim.fps * rate), rate), lim = c.createDynamicsCompressor();
+    lim.connect(c.destination);
+    schedule(c, lim, 0, 0);
+    return c.startRendering();
+  }
+  // Hands the sound to the video file in small blocks
+  async function encode(mux, codec, buf) {
+    let bad = null;
+    const enc = new AudioEncoder({ output: (k, meta) => mux.addAudioChunk(k, meta), error: e => { bad = e; } }), n = 4800, L = buf.getChannelData(0), Rr = buf.getChannelData(1);
+    enc.configure({ codec, sampleRate: buf.sampleRate, numberOfChannels: 2, bitrate: 160000 });
+    for (let i = 0; i < buf.length; i += n) { const k = Math.min(n, buf.length - i), d = new Float32Array(k * 2); d.set(L.subarray(i, i + k), 0); d.set(Rr.subarray(i, i + k), k); const a = new AudioData({ format: 'f32-planar', sampleRate: buf.sampleRate, numberOfFrames: k, numberOfChannels: 2, timestamp: Math.round(i / buf.sampleRate * 1e6), data: d }); enc.encode(a); a.close(); if (bad) throw bad; while (enc.encodeQueueSize > 20) await new Promise(r => setTimeout(r, 4)); }
+    await enc.flush(); enc.close();
+    if (bad) throw bad;
+  }
+  async function audioCodec() { if (!window.AudioEncoder) return null; for (const [codec, name] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) { try { if ((await AudioEncoder.isConfigSupported({ codec, sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 })).supported) return { codec, name }; } catch (e) { /* try the next one */ } } return null; }
+
+  /* Lips from a recording: how loud it is opens the jaw, and where the sound sits (low, middle, hiss) shapes the lips */
+  function lipsync(K, e) {
+    const d = voice.getChannelData(0), sr = voice.sampleRate, m = M(), fps = anim.fps, n = Math.min(anim.frames - m.voiceAt, Math.floor(voice.duration * fps)), raw = [];
+    let peak = 0.01;
+    for (let f = 0; f < n; f++) {
+      const a = Math.floor(f / fps * sr), b = Math.min(d.length, Math.floor((f + 1) / fps * sr));
+      let e2 = 0, z = 0, lo = 0, low = 0, diff = 0;
+      for (let i = a + 1; i < b; i++) { const s = d[i]; e2 += s * s; lo += (s - lo) * 0.09; low += lo * lo; diff += (s - d[i - 1]) ** 2; if ((s >= 0) !== (d[i - 1] >= 0)) z++; }
+      const k = Math.max(1, b - a), rms = Math.sqrt(e2 / k);
+      peak = Math.max(peak, rms);
+      raw.push({ rms, z: z / k * sr / 2, low: low / (e2 + 1e-9), hi: diff / (e2 + 1e-9) });
+    }
+    const ids = ['mouth', 'wide', 'press', 'tongue'].map(k => e.id + '|f|' + k);
+    K.wipe(ids, m.voiceAt, m.voiceAt + n);
+    let last = 0;
+    raw.forEach((q, f) => {
+      const l = clamp(q.rms / peak * 1.5, 0, 1), hiss = q.z > 2600 && l > 0.03, loud = l < 0.06 ? 0 : Math.pow(l, 0.65), mouth = hiss ? 9 : loud * 82, wide = hiss ? 45 : l < 0.06 ? 0 : clamp((q.z - 750) * 0.09 - (q.low > 0.55 ? 45 : 0), -80, 70), quick = last > 18 && l < 0.1;
+      last = mouth;
+      [mouth, wide, quick ? 85 : 0, hiss ? 35 : 0].forEach((v, i) => { K.putKey(ids[i], m.voiceAt + f, Math.round(v), 'smooth'); });
+    });
+    ids.forEach(id => K.putKey(id, Math.min(anim.frames - 1, m.voiceAt + n), 0, 'smooth'));
+    m.voiceWho = e.id;
+  }
+
+  /* ---------------------------------------------------------------- SUBTITLE FILES */
+  const stamp = (f) => { const ms = Math.round(f / anim.fps * 1000), p = (n, k) => String(n).padStart(k, '0'); return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + ',' + p(ms % 1000, 3); };
+  const toSRT = () => M().subs.slice().sort((a, b) => a.f0 - b.f0).map((s, i) => (i + 1) + '\n' + stamp(s.f0) + ' --> ' + stamp(s.f1) + '\n' + s.text + '\n').join('\n');
+  function fromSRT(t) {
+    const sec = (s) => { const q = s.replace(',', '.').split(':').map(Number); return q.reduce((a, b) => a * 60 + b, 0); }, l = [];
+    t.replace(/\r/g, '').split(/\n\s*\n/).forEach(b => { const m = b.match(/([\d:.,]+)\s*-->\s*([\d:.,]+)[^\n]*\n([\s\S]+)/); if (m) l.push({ f0: Math.round(sec(m[1]) * anim.fps), f1: Math.round(sec(m[2]) * anim.fps), text: m[3].trim().replace(/<[^>]+>/g, '') }); });
+    return l;
+  }
+  const MAXF = 7200;
+  const grow = (f) => { if (f > anim.frames) anim.frames = Math.min(MAXF, Math.ceil(f)); };
+
+  /* ---------------------------------------------------------------- READY-MADE SCENES
+     [who, words, feeling]. Who: 0 = left, 1 = right */
+  const IDEAS = {
+    Interview: { cast: ['Woman', 'Goofy'], title: ['Tonight', 'with nobody you know'], music: 'Chill', style: 'Classic', lines: [[0, 'So, you say you invented sleep?', 'Smug'], [1, 'Yes. One night I just closed my eyes.', 'Proud'], [0, 'And then what happened?', 'Surprised'], [1, 'No idea. I was asleep!', 'Happy']], tag: [['Dana Desk', 'Host'], ['Rick Pillow', 'Inventor of sleep']] },
+    Horror: { cast: ['Child', 'Elder'], title: ['Do not blink'], music: 'Spooky', style: 'Typewriter', bars: true, light: ['night', 0.7, '#9fb8ff'], rain: true, lines: [[0, 'Grandpa, who is that behind you?', 'Scared'], [1, 'There is nobody behind me.', 'Tired'], [0, 'Then who is holding your hand?', 'Scared'], [1, 'Oh no.', 'Surprised']], sting: 'AAAH!' },
+    'Breaking news': { cast: ['Man', 'Alien'], title: ['Breaking news'], music: 'News', style: 'Boxed', lines: [[0, 'Good evening. A cat has been elected mayor.', 'Calm'], [1, 'We come in peace. Take us to the cat.', 'Calm'], [0, 'The cat could not be reached. It was in a box.', 'Smug']], tag: [['Max Volume', 'Live in the studio'], ['Zorp', 'Visitor']] },
+    'Soap opera': { cast: ['Woman', 'Hero'], title: ['Hearts of cheese'], music: 'Epic', style: 'Yellow', bars: true, wind: true, lines: [[1, 'I have to tell you something.', 'Sad'], [0, 'You ate my sandwich?', 'Surprised'], [1, 'Worse. I ate both halves!', 'Sad'], [0, 'You monster!', 'Shouting']], sting: 'GASP!' },
+    'Action trailer': { cast: ['Hero', 'Heavy'], title: ['Final parking', 'This summer'], music: 'Epic', style: 'Comic', bars: true, wind: true, lines: [[0, 'That was my parking spot.', 'Angry'], [1, 'Was.', 'Smug'], [0, 'You have three seconds.', 'Angry'], [1, 'I only need two!', 'Shouting']], sting: 'BOOM!', lines2: true },
+    'Silent film': { cast: ['Goofy', 'Elder'], title: ['The big sneeze'], music: 'Happy', style: 'Classic', film: true, silent: true, lines: [[0, 'I say! Have you seen my hat?', 'Surprised'], [1, 'You are wearing it.', 'Smug'], [0, 'Then who is wearing my head?', 'Scared']], iris: true },
+    'Cooking show': { cast: ['Heavy', 'Child'], title: ['Burnt!', 'the cooking show'], music: 'Happy', style: 'Karaoke', lines: [[0, 'First, we add a little salt.', 'Happy'], [1, 'You put in the whole bag!', 'Surprised'], [0, 'It is a big soup.', 'Smug'], [1, 'It is a cup of tea!', 'Shouting']], sting: 'OOPS!' },
+    'Space crew': { cast: ['Alien', 'Man'], title: ['Lost in parking orbit'], music: 'Arcade', style: 'Neon', float: true, light: ['neon', 0.9, '#c9b8ff'], lines: [[1, 'Captain, we are out of snacks.', 'Scared'], [0, 'Impossible. Check the snack engine.', 'Angry'], [1, 'You ate the snack engine.', 'Tired'], [0, 'Then prepare to order pizza!', 'Shouting']], sting: 'PEW!' }
+  };
+  const FEEL = { Calm: {}, Happy: { smile: 70, brow: 15 }, Proud: { smile: 45, brow: 35 }, Smug: { smile: 40, brow: 25 }, Sad: { smile: -65, brow: -15 }, Angry: { smile: -25, sneer: 45, brow: -85 }, Surprised: { smile: -5, brow: 90 }, Scared: { smile: -45, brow: 75 }, Tired: { smile: -15, brow: -10 }, Shouting: { smile: 10, sneer: 40, brow: -55 } };
+  const world = (e) => ({ x: e.px * api.HALF_H * state.imgWidth / state.imgHeight, y: e.py * api.HALF_H });
+  function shot(K, f0, f1, v, push) {
+    // Holds until the next cut, with a slow push in
+    Object.entries(v).forEach(([k, val]) => { K.putKey('cam|' + k, f0, val, 'linear').ease = k === 'zoom' && push ? 'linear' : 'hold'; });
+    if (push) K.putKey('cam|zoom', Math.max(f0 + 1, f1 - 1), v.zoom * push, 'hold').ease = 'hold';
+  }
+  const WIDE = { az: 0, tilt: 2, zoom: 1.02, x: 0, y: 0, z: 0, roll: 0 };
+  function closeUp(e, i) { const w = world(e); return { az: (i % 2 ? -1 : 1) * (6 + 6 * hash(i)), tilt: [0, -7, 5][i % 3], zoom: clamp((e.head ? 1.35 : 1.7) / Math.max(0.2, e.s), 0.8, 4), x: w.x, y: w.y - 0.02, z: 0, roll: i % 4 === 3 ? 6 : 0 }; }
+  function say(K, e, text, f0, feel, max) {
+    const last = K.speak(e, text, f0, max || MAXF), F = FEEL[feel] || {};
+    (e.talks || (e.talks = [])).push([f0, last, /\?\s*$/.test(text)]);
+    ['smile', 'sneer'].forEach(k => { const id = e.id + '|f|' + k, arr = anim.keys[id] || []; K.putKey(id, Math.max(0, f0 - 3), arr.length ? arr[arr.length - 1].v : 0, 'smooth'); K.putKey(id, f0 + 4, F[k] || 0, 'smooth'); K.putKey(id, last, F[k] || 0, 'smooth'); });
+    if (F.brow) (anim.keys[e.id + '|f|brow'] || []).forEach(k => { if (k.f >= f0 && k.f <= last) k.v = clamp(k.v + F.brow, -100, 100); });
+    // Heads are never still while they talk
+    const ry = e.ry, rx = e.rx;
+    for (let f = f0, i = 0; f < last; f += Math.round(anim.fps * 0.42), i++) { K.putKey(e.id + '|rx', f, rx + (hash(f + i) - 0.4) * 9, 'smooth'); K.putKey(e.id + '|ry', f, ry + (hash(f + 7) - 0.5) * 11, 'smooth'); K.putKey(e.id + '|rz', f, (hash(f + 13) - 0.5) * 6, 'smooth'); }
+    K.putKey(e.id + '|rx', last + 6, rx, 'smooth'); K.putKey(e.id + '|ry', last + 6, ry, 'smooth'); K.putKey(e.id + '|rz', last + 6, 0, 'smooth');
+    return last;
+  }
+  async function makeIdea(name, K) {
+    const I = IDEAS[name];
+    K.say('Setting the scene…');
+    await new Promise(r => setTimeout(r, 40));
+    let heads = state.objs3D.filter(e => e.head && !e.hide);
+    // Uses the heads that are already here, and adds the ones that are missing
+    while (heads.length < 2) { const e = api.addHead(I.cast[heads.length]); if (!e) return; e.cast = JSON.stringify(e.head); heads.push(e); }
+    heads = heads.slice(0, 2);
+    K.mark();
+    // An actor that came with an earlier scene and was not changed by hand plays the new part
+    heads.forEach((e, i) => { if (e.cast && e.cast === JSON.stringify(e.head) && e.name !== I.cast[i]) { api.recast(e, I.cast[i]); e.cast = JSON.stringify(e.head); e.soft = undefined; } });
+    heads.forEach((e, i) => { Object.keys(anim.keys).forEach(id => { if (id.startsWith(e.id + '|')) delete anim.keys[id]; }); Object.assign(e, { px: i ? 0.42 : -0.42, py: -0.12, pz: 0, rx: 0, ry: i ? -32 : 32, rz: 0, s: 0.72, talks: [], voice: I.silent ? 'Silent' : e.voice || 'Normal' }); if (I.wind) e.soft = Object.assign({}, e.soft, { wind: 32, sway: 85, stiff: 14 }); if (I.float) e.soft = Object.assign({}, e.soft, { weight: -45, stiff: 3, sway: 55 }); });
+    Object.keys(anim.keys).forEach(id => { if (id.startsWith('cam|')) delete anim.keys[id]; });
+    const m = state.movie = Object.assign(JSON.parse(JSON.stringify(EMPTY)), { style: I.style, music: I.music, bars: !!I.bars, film: !!I.film, voiceAt: 0 });
+    anim.frames = MAXF; anim.frame = 0;
+    let f = 44, n = 0;
+    m.items.push({ kind: 'Fade in', f0: 0, f1: 12, text: '' }, { kind: 'Big title', f0: 4, f1: 42, text: I.title[0], small: I.title[1] || '' });
+    shot(K, 0, 42, WIDE, 1.1);
+    const seen = new Set();
+    I.lines.forEach(([who, text, feel], i) => {
+      const e = heads[who], a = f, last = say(K, e, text, f, feel);
+      m.subs.push({ f0: a, f1: last + 4, text, who: e.id });
+      if (I.tag && !seen.has(who)) { seen.add(who); m.items.push({ kind: 'Name tag', f0: a + 4, f1: Math.max(a + 40, last), text: I.tag[who][0], small: I.tag[who][1] }); }
+      shot(K, a - 2, last + 6, i % 3 === 2 ? WIDE : closeUp(e, n++), i === I.lines.length - 1 ? 1.35 : 1.09);
+      f = last + (i === I.lines.length - 2 ? 16 : 9);
+    });
+    if (I.sting) { m.items.push({ kind: 'Flash', f0: f - 2, f1: f + 5, text: '' }, { kind: 'Sticker', f0: f - 2, f1: f + 26, text: I.sting, x: 0.5, y: 0.36 }); shot(K, f - 2, f + 30, WIDE, 1.2); heads.forEach(e => { ['mouth', 'brow'].forEach(k => { K.putKey(e.id + '|f|' + k, f - 3, 0, 'smooth'); K.putKey(e.id + '|f|' + k, f + 2, k === 'mouth' ? 70 : 100, 'smooth'); }); }); f += 24; }
+    if (I.rain) m.items.push({ kind: 'Rain', f0: 0, f1: f + 30, text: '' });
+    m.items.push({ kind: I.iris ? 'Iris out' : 'Fade out', f0: f + 12, f1: f + 30, text: '' });
+    anim.frames = f + 30;
+    heads.forEach(e => { K.blinkKeys(e); K.glanceKeys(e); if (I.float) { K.putKey(e.id + '|py', 0, -0.12, 'smooth'); for (let q = 0, i = 0; q < anim.frames; q += 30, i++) K.putKey(e.id + '|py', q, -0.12 + (i % 2 ? 0.07 : -0.03), 'smooth'); } });
+    api.setLight(...(I.light || ['studio', 1.3, '#ffffff']));
+    K.done('“' + name + '” is ready. Press play, then change any line below.');
+    api.changed();
+  }
+  // Cuts between the heads and the wide view by who is talking
+  function direct(K) {
+    const list = state.objs3D.filter(e => e.kind !== 'light' && !e.hide);
+    if (!list.length) { K.say('Add a 3D object first.'); return; }
+    K.mark();
+    Object.keys(anim.keys).forEach(id => { if (id.startsWith('cam|')) delete anim.keys[id]; });
+    const cuts = [];
+    list.forEach(e => (e.talks || []).forEach(l => cuts.push([l[0], e])));
+    cuts.sort((a, b) => a[0] - b[0]);
+    if (!cuts.length || cuts[0][0] > 14) cuts.unshift([0, null]);
+    if (cuts.length < 3) { cuts.length = 0; const n = Math.max(3, Math.round(anim.frames / anim.fps / 2.2)); for (let i = 0; i < n; i++) cuts.push([Math.round(i * anim.frames / n), i % 3 === 0 ? null : list[i % list.length]]); }
+    cuts.forEach(([f, e], i) => { const end = i + 1 < cuts.length ? cuts[i + 1][0] : anim.frames; shot(K, Math.max(0, f - (i ? 2 : 0)), end - 2, e && i % 4 !== 3 ? closeUp(e, i) : { ...WIDE, az: (hash(i) - 0.5) * 24 }, 1.1); });
+    K.done(cuts.length + ' camera shots added.');
+    api.changed();
+  }
+
+  /* ---------------------------------------------------------------- PANEL (drawn by the Animate tool) */
+  let rec = null, open = new Set(['Ready-made scenes']);
+  function tab(p, K) {
+    const { el, btn, row, note: hint, head, grid, slider, check, pick, FIELD, MAIN } = K, m = M();
+    const sec = (title, ...kids) => { const d = el('details', 'sec'), s = el('summary'), b = el('div', 'sec-body'); s.append(el('h3', '', title)); d.open = open.has(title); d.addEventListener('toggle', () => { if (d.open) open.add(title); else open.delete(title); }); b.append(...kids); d.append(s, b); p.append(d); };
+    const chips = (label, names, on, fn) => { const r = row(...names.map(n => { const b = btn(n, () => fn(n)); if (on !== null) b.setAttribute('aria-pressed', on === n); return b; })); r.setAttribute('role', 'group'); r.setAttribute('aria-label', label); return r; };
+    const redraw = () => { draw(); K.redraw(); api.changed(); }, sel = api.sel3D(), talker = sel && (sel.head || sel.parts || sel.face) ? sel : null;
+    const field = (label, v, fn, type) => { const i = el(type === 'area' ? 'textarea' : 'input', FIELD); if (type === 'area') i.rows = 2; else if (type) { i.type = type; i.step = '0.1'; i.min = 0; } i.value = v; i.setAttribute('aria-label', label); i.addEventListener('change', () => { fn(i.value); draw(); api.changed(); }); return i; };
+    const sel1 = (label, list, v, fn) => { const s = el('select', FIELD); list.forEach(([a, t]) => { const o = el('option', '', t); o.value = a; s.append(o); }); s.value = v; s.addEventListener('change', () => { fn(s.value); redraw(); }); const l = el('label', 'fld', label + ' '); l.append(s); return l; };
+
+    sec('Ready-made scenes', hint('Pick one to get two actors, lines, camera cuts, music and titles. Heads you made yourself are kept as actors.'), chips('Ready-made scenes', Object.keys(IDEAS), null, n => makeIdea(n, K)));
+
+    const words = el('textarea', FIELD);
+    words.rows = 4; words.placeholder = 'One line per subtitle'; words.setAttribute('aria-label', 'Subtitle lines');
+    const add = (talk) => {
+      const l = words.value.split('\n').map(s => s.trim()).filter(Boolean);
+      if (!l.length) { K.say('Type a line first.'); return; }
+      K.mark();
+      let f = anim.frame;
+      const keep = anim.frames; anim.frames = MAXF;
+      l.forEach(text => { const a = f; f = talk ? say(K, talker, text, f) + 4 : f + Math.round(anim.fps * Math.max(1.1, text.length * 0.065)); m.subs.push({ f0: a, f1: f, text, who: talk ? talker.id : undefined }); f += 3; });
+      anim.frames = Math.max(keep, Math.min(MAXF, f + 4));
+      m.subs.sort((a, b) => a.f0 - b.f0);
+      open.add('Subtitles');
+      K.done(l.length + (l.length === 1 ? ' subtitle added.' : ' subtitles added.'));
+      api.changed();
+    };
+    const list = el('div', 'stack');
+    m.subs.forEach((s, i) => { const t = 'Subtitle ' + (i + 1); const box = el('div', 'sub-row'); box.append(field(t + ' words', s.text, v => { s.text = v; }, 'area'), field(t + ' start, seconds', +(s.f0 / anim.fps).toFixed(2), v => { s.f0 = Math.round(v * anim.fps); }, 'number'), field(t + ' end, seconds', +(s.f1 / anim.fps).toFixed(2), v => { s.f1 = Math.max(s.f0 + 1, Math.round(v * anim.fps)); grow(s.f1); }, 'number'), btn('Go to', () => K.showFrame(s.f0)), btn('Remove', () => { m.subs.splice(i, 1); redraw(); })); box.children[3].setAttribute('aria-label', 'Go to ' + t.toLowerCase()); box.children[4].setAttribute('aria-label', 'Remove ' + t.toLowerCase()); list.append(box); });
+    sec('Subtitles', words, row(btn('Add subtitles', () => add(false), MAIN), ...(talker ? [btn(talker.name + ' says them', () => add(true))] : [])), head('Style'), chips('Subtitle style', STYLES, m.style, n => { m.style = n; redraw(); }),
+      grid(slider('Size %', 50, 200, 5, () => m.size, v => { m.size = v; draw(); }), sel1('Place', [['bottom', 'Bottom'], ['middle', 'Middle'], ['top', 'Top']], m.place, v => { m.place = v; })), ...(m.subs.length ? [head('Lines: words, start and end in seconds'), list] : []),
+      row(btn('Open a subtitle file', () => pick('.srt,.vtt', async f => { const l = fromSRT(await f.text()); if (!l.length) { K.say('No subtitles found in that file.'); return; } m.subs = l; grow(Math.max(...l.map(s => s.f1))); redraw(); K.say(l.length + ' subtitles opened.'); })), ...(m.subs.length ? [btn('Save subtitle file', () => api.downloadBlob(new Blob([toSRT()], { type: 'text/plain' }), 'subtitles.srt')), btn('Remove all', () => { m.subs = []; redraw(); })] : [])));
+
+    const text = el('input', FIELD), small = el('input', FIELD);
+    text.placeholder = 'Title or name'; text.setAttribute('aria-label', 'Title or name'); small.placeholder = 'Smaller line'; small.setAttribute('aria-label', 'Smaller line');
+    const LEN = { 'Fade in': 14, 'Fade out': 16, Flash: 7, Wipe: 18, 'Iris out': 24, Sticker: 28, 'Speed lines': 24, 'Big title': 60, 'Name tag': 72 };
+    const put = (kind, t) => { const len = LEN[kind] || 96, f0 = kind === 'Fade out' || kind === 'Iris out' ? Math.max(0, anim.frames - len) : kind === 'Fade in' ? 0 : Math.min(anim.frame, Math.max(0, anim.frames - 6)); m.items.push({ kind, f0, f1: kind === 'Fade out' || kind === 'Iris out' ? anim.frames : f0 + len, text: t || text.value || (kind === 'Credits' ? 'Directed by\nYou\nStarring\nEveryone here\nSnacks\nPlenty' : kind === 'Name tag' ? 'Your name' : 'My movie'), small: small.value, x: 0.25 + 0.5 * hash(anim.frame + m.items.length), y: 0.24 + 0.2 * hash(m.items.length + 3) }); if (kind !== 'Fade out' && kind !== 'Iris out') grow(f0 + len); open.add('Titles and effects'); redraw(); K.say(kind + ' added at ' + (f0 / anim.fps).toFixed(1) + ' seconds.'); };
+    const items = el('div', 'stack');
+    m.items.forEach((q, i) => { const t = q.kind + ' ' + (i + 1), box = el('div', 'sub-row'), words = /title|tag|Credits|Sticker/.test(q.kind); box.append(words ? field(t + ' words', q.text, v => { q.text = v; }, q.kind === 'Credits' ? 'area' : '') : el('span', '', q.kind), field(t + ' start, seconds', +(q.f0 / anim.fps).toFixed(2), v => { q.f0 = Math.round(v * anim.fps); }, 'number'), field(t + ' end, seconds', +(q.f1 / anim.fps).toFixed(2), v => { q.f1 = Math.max(q.f0 + 1, Math.round(v * anim.fps)); }, 'number'), btn('Go to', () => K.showFrame(q.f0 + 6)), btn('Remove', () => { m.items.splice(i, 1); redraw(); })); box.children[3].setAttribute('aria-label', 'Go to ' + t); box.children[4].setAttribute('aria-label', 'Remove ' + t); items.append(box); });
+    sec('Titles and effects', text, small, chips('Titles', ['Big title', 'Name tag', 'Credits'], null, n => put(n)), head('Comic hits'), chips('Comic hits', ['POW!', 'BOOM!', 'WHAT?!', 'LOL', 'OOPS!', 'YES!'], null, n => put('Sticker', n)), head('Effects'), chips('Effects', ['Fade in', 'Fade out', 'Flash', 'Wipe', 'Iris out', 'Speed lines', 'Rain', 'Confetti'], null, n => put(n)), row(check('Cinema bars', m.bars, v => { m.bars = v; redraw(); }), check('Old film', m.film, v => { m.film = v; redraw(); })), ...(m.items.length ? [head('On the timeline'), items] : []));
+
+    const v = talker ? [head('Voice of ' + talker.name), chips('Voice', Object.keys(VOICES), talker.voice || 'Normal', n => { talker.voice = n; redraw(); }), slider('Pitch', 70, 320, 5, () => talker.voicePitch || 140, x => { talker.voicePitch = x; })] : [hint('Select a head to choose its voice.')];
+    const own = async (f) => { try { voice = await audio().decodeAudioData(await f.arrayBuffer()); m.voiceAt = anim.frame; grow(anim.frame + voice.duration * anim.fps); if (talker) { K.mark(); lipsync(K, talker); (talker.talks || []).length = 0; } K.done((talker ? talker.name + ' now says your recording.' : 'Sound added. Select a head, then press “Move the lips”.') + ' ' + voice.duration.toFixed(1) + ' seconds.'); api.changed(); } catch (e) { K.say('That sound could not be read.'); } };
+    const record = async () => {
+      if (rec) { rec.stop(); return; }
+      let s;
+      try { s = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { K.say('The microphone is off or not allowed. You can use a sound file instead.'); return; }
+      const r = new MediaRecorder(s), parts = [];
+      rec = r; r.ondataavailable = (e) => parts.push(e.data);
+      r.onstop = async () => { rec = null; s.getTracks().forEach(t => t.stop()); await own(new Blob(parts, { type: r.mimeType })); K.redraw(); };
+      r.start(); K.redraw(); K.say('Recording. Speak, then press Stop recording.');
+    };
+    sec('Voices and music', ...v, head('Your own voice'), hint('Record or open a sound, and the selected head says it. It stays on this device.'), row(btn(rec ? 'Stop recording' : 'Record my voice', record, MAIN), btn('Use a sound file', () => pick('audio/*,video/mp4', own)), ...(voice ? [btn('Move the lips', () => { if (!talker) { K.say('Select a head first.'); return; } K.mark(); lipsync(K, talker); K.done('Lips now follow the sound.'); api.changed(); }), btn('Remove sound', () => { voice = null; m.voiceWho = null; redraw(); })] : [])), head('Music'), chips('Music', Object.keys(MUSIC), m.music, n => { m.music = n; redraw(); }), slider('Music volume', 0, 100, 5, () => m.musicVol, x => { m.musicVol = x; }), check('Sounds for titles and effects', m.sounds !== false, x => { m.sounds = x; }));
+
+    sec('Camera and length', row(btn('Direct it for me', () => direct(K), MAIN)), hint('Cuts between close-ups and wide shots, following who is talking.'), head('Length'), chips('Length', ['3 s', '10 s', '20 s', '30 s', '60 s'], Math.round(anim.frames / anim.fps) + ' s', n => { anim.frames = Math.min(MAXF, parseInt(n, 10) * anim.fps); if (anim.frame >= anim.frames) K.showFrame(anim.frames - 1); K.refresh(); }));
+    p.append(row(btn('Save the movie', () => K.tab('export'), MAIN), btn('Start over', () => { K.mark(); state.movie = null; state.objs3D.forEach(e => { delete e.talks; }); Object.keys(anim.keys).forEach(id => { if (id.startsWith('cam|')) delete anim.keys[id]; }); redraw(); })));
+  }
+  return { paint, draw, tab, playing, track, encode, audioCodec, hasSound, spoke: (e, a, b, q) => { e.talks = (e.talks || []).filter(l => l[1] < a || l[0] > b); e.talks.push([a, b, q]); }, data: () => state.movie, restore: (d) => { state.movie = d; draw(); }, makeIdea };
+};

@@ -826,6 +826,7 @@
   <script src="headphysics.js"></script>
   <script src="sculpt.js"></script>
   <script src="physics.js"></script>
+  <script src="movie.js"></script>
   <script src="faceparts.js"></script>
   <script src="magdata.js"></script>
   <script src="magazine.js"></script>
@@ -2952,7 +2953,7 @@
         drawPhoto(glCanvas.width, glCanvas.height);
 
         drawViewportOverlays();
-        if (!state.anim.exporting) { CS.drawOverlay(); S3.drawOverlay(); }
+        if (!state.anim.exporting) { CS.drawOverlay(); S3.drawOverlay(); MV.draw(); }
         if (!state.anim.playing && !state.anim.exporting && document.getElementById('toneCurveSection').open) scheduleHistogramUpdate();
       }
 
@@ -5008,7 +5009,7 @@
         getBone: rigBone,
         setBone: (b) => { const e = rigEntry(); if (e) { rigBoneIdx = Math.max(0, e.bones.indexOf(b)); refreshRig(); } },
         resetRig,
-        faceParts: () => FP, physics: () => PH,
+        faceParts: () => FP, physics: () => PH, movie: () => MV,
         openFaceKit: () => { setTool('three'); const s = document.getElementById('faceSec'); s.open = true; s.scrollIntoView({ block: 'nearest' }); },
         tracing: { get on() { return ptOn; }, get run() { return ptRun; } }
       });
@@ -5042,6 +5043,14 @@
       const physSay = (m) => { document.getElementById('physStatus').textContent = m; };
       const PX = window.StudioPhysics({ state, sel3D, threeReady, HALF_H: CAM_HALF_H, aspect: () => state.imgWidth / state.imgHeight, say: physSay, mark: () => CS.mark(), toStart: () => CS.showFrame(0), copies: (e, n, fn) => S3.copies(e, n, fn), done: (m) => { CS.showFrame(0); refresh3DPanel(); commitSoon(); physSay(m); CS.play(true); } });
       document.getElementById('btnPhysPlay').addEventListener('click', () => CS.play());
+      const MV = window.StudioMovie({
+        state, sel3D, uvToScreen, viewportContainer, glCanvas, downloadBlob, HALF_H: CAM_HALF_H,
+        shown: () => activeTool !== 'magazine', valueAt: (k, f) => CS.valueAt(k, f), changed: () => { render(); commitSoon(); },
+        addHead: (n) => FP.addHead(n), recast: (e, n) => FP.recast(e, n),
+        // Where someone's mouth is in the picture, from 0 to 1
+        whereIs: (id) => { const e = state.objs3D.find(o => o.id === id); if (!e || !r3D) return null; const v = e.root.position.clone(); v.y -= e.s * CAM_HALF_H * 0.25; v.project(r3D.camera); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; },
+        setLight: (env, int, color) => { env3DMode = document.getElementById('selEnv3D').value = env; state.light3.int = int; state.light3.color = color; state.obj3DDirty = true; S3.drawOverlay(); }
+      });
       const PH = window.StudioHeadPhysics({ state, render, sel3D, values: (e) => FP.values(e), pose: (e) => FP.pose(e), tracing: () => ptOn, commitSoon: () => commitSoon(), showToast: (m) => showToast(m) });
       const FP = window.StudioFaceParts({
         state, render, sel3D, make3DEntry, addEntry3D, threeReady, applyLook, headFrame: (e) => CS.headFrame(e), atRest: (e, fn) => CS.atRest(e, fn),
@@ -6373,7 +6382,7 @@
           : { rev: glowRev, has: state.glow.hasPaint, data: state.glow.hasPaint ? glowCanvas2D.getContext('2d').getImageData(0, 0, glowCanvas2D.width, glowCanvas2D.height) : null };
         const text = JSON.stringify({
           global: state.global, cat: state.activeFilterCategory, variant: state.activeFilterVariant, amount: state.filterIntensity, p2: state.filterParam2, lut: state.activeLutId,
-          masks: state.masks.map(m => ({ ...m, buffer: undefined })), texts: state.texts.map(t => ({ ...t, selChar: -1 })), glowAmount: state.glow.amount, scene: scene.data, mag: MG.data(), keys: state.anim.keys
+          masks: state.masks.map(m => ({ ...m, buffer: undefined })), texts: state.texts.map(t => ({ ...t, selChar: -1 })), glowAmount: state.glow.amount, scene: scene.data, mag: MG.data(), movie: MV.data(), length: [state.anim.frames, state.anim.fps], keys: state.anim.keys
         });
         return { text, buffers, glow, objs: scene.objs, frame: state.anim.frame, keyText: JSON.stringify(state.anim.keys) };
       }
@@ -6425,6 +6434,7 @@
         S3.restore(snap.objs, d.scene);
         magBack = d.mag;
         state.anim.keys = d.keys;
+        if (d.length) [state.anim.frames, state.anim.fps] = d.length;
         document.getElementById('param-glowAmount').value = state.glow.amount;
         document.getElementById('val-glowAmount').textContent = Math.round(state.glow.amount);
         uploadLUTToGPU(state.luts.find(l => l.id === state.activeLutId) || state.luts[0]);
@@ -6442,6 +6452,7 @@
         refresh3DPanel();
         CS.refresh();
         MG.restore(magBack);
+        MV.restore(d.movie || null);
         current = snap;
         syncHistoryButtons();
         if (activeTool === 'filters') redrawPreviews();

@@ -1461,13 +1461,14 @@ window.StudioCharacter = function (api) {
     acc += last ? Math.min(ts - last, 500) : 0;
     last = ts;
     const n = Math.floor(acc / (1000 / anim.fps));
-    if (n) { acc -= n * 1000 / anim.fps; applyFrame((anim.frame + n) % anim.frames); render(); drawTransport(); drawTimeline(); } // skips frames to hold real speed
+    if (n) { acc -= n * 1000 / anim.fps; const next = (anim.frame + n) % anim.frames, again = next < anim.frame; applyFrame(next); if (again) api.movie().playing(true); render(); drawTransport(); drawTimeline(); } // skips frames to hold real speed
     raf = requestAnimationFrame(tick);
   }
   function setPlaying(on) {
     if (on === anim.playing) return;
     anim.playing = on;
     cancelAnimationFrame(raf);
+    api.movie().playing(on);
     if (on) { last = 0; acc = 0; raf = requestAnimationFrame(tick); } else { syncSnap(); state.obj3DDirty = true; render(); api.refresh3DPanel(); }
     refresh();
   }
@@ -1541,6 +1542,7 @@ window.StudioCharacter = function (api) {
     const ok = await renderFrames(async f => {
       if (f % skip) return;
       x.drawImage(glCanvas, 0, 0, c.width, c.height);
+      api.movie().paint(x, c.width, c.height, f);
       const { data } = x.getImageData(0, 0, c.width, c.height), pal = quantize(data, 256);
       gif.writeFrame(applyPalette(data, pal), c.width, c.height, { palette: pal, delay: (cs(Math.min(f + skip, anim.frames)) - cs(f)) * 10 });
     });
@@ -1557,13 +1559,15 @@ window.StudioCharacter = function (api) {
     let cfg = null;
     for (const codec of ['avc1.640033', 'avc1.4d0033', 'avc1.42003e', 'avc1.42001f']) { const q = Object.assign({ codec }, base); if ((await VideoEncoder.isConfigSupported(q)).supported) { cfg = q; break; } }
     if (!cfg) { say('This browser cannot encode video at this size. Try a smaller size.'); return; }
-    const target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: 'avc', width: c.width, height: c.height, frameRate: anim.fps }, fastStart: 'in-memory' });
+    const sound = await api.movie().track(), ac = sound ? await api.movie().audioCodec() : null;
+    const target = new ArrayBufferTarget(), mux = new Muxer({ target, video: { codec: 'avc', width: c.width, height: c.height, frameRate: anim.fps }, fastStart: 'in-memory', ...(ac ? { audio: { codec: ac.name, sampleRate: 48000, numberOfChannels: 2 } } : {}) });
     let bad = null;
     const enc = new VideoEncoder({ output: (chunk, meta) => mux.addVideoChunk(chunk, meta), error: err => { bad = err; } });
     enc.configure(cfg);
     const ok = await renderFrames(async f => {
       if (bad) throw bad;
       x.drawImage(glCanvas, 0, 0, c.width, c.height);
+      api.movie().paint(x, c.width, c.height, f);
       const vf = new VideoFrame(c, { timestamp: Math.round(f * 1e6 / anim.fps), duration: Math.round(1e6 / anim.fps) });
       enc.encode(vf, { keyFrame: f % (anim.fps * 2) === 0 });
       vf.close();
@@ -1572,15 +1576,20 @@ window.StudioCharacter = function (api) {
     if (!ok) { enc.close(); return; }
     await enc.flush();
     if (bad) throw bad;
+    if (ac) { say('Adding the sound…'); await api.movie().encode(mux, ac.codec, sound); }
     mux.finalize();
     const b = new Blob([target.buffer], { type: 'video/mp4' });
     api.downloadBlob(b, 'mosaic-animation.mp4');
-    say('MP4 saved, ' + (b.size / 1048576).toFixed(1) + ' MB.');
+    say('MP4 saved, ' + (b.size / 1048576).toFixed(1) + ' MB' + (ac ? ', with sound.' : sound ? '. This browser could not add the sound.' : '.'));
   });
   const exportPNG = guard(async () => {
     const files = [];
     const ok = await renderFrames(async f => {
-      const b = await new Promise(r => glCanvas.toBlob(r, 'image/png'));
+      const c = document.createElement('canvas'), x = c.getContext('2d');
+      c.width = glCanvas.width; c.height = glCanvas.height;
+      x.drawImage(glCanvas, 0, 0);
+      api.movie().paint(x, c.width, c.height, f);
+      const b = await new Promise(r => c.toBlob(r, 'image/png'));
       files.push({ name: 'frame_' + String(f).padStart(4, '0') + '.png', data: new Uint8Array(await b.arrayBuffer()) });
     });
     if (!ok) return;
@@ -1616,7 +1625,7 @@ window.StudioCharacter = function (api) {
   function check(label, on, fn) { const l = el('label', 'check'), i = el('input'); i.type = 'checkbox'; i.checked = on; i.addEventListener('change', () => fn(i.checked)); l.append(i, label); return l; }
   function pick(accept, fn, multi) { const i = el('input'); i.type = 'file'; i.accept = accept; i.multiple = !!multi; i.addEventListener('change', async () => { for (const f of i.files) await fn(f); }); i.click(); }
 
-  const TABS = { rig: 'Skeleton', pose: 'Pose', face: 'Face', motion: 'Motion', scene: 'Scene', export: 'Save video', time: 'Timeline' };
+  const TABS = { rig: 'Skeleton', pose: 'Pose', face: 'Face', motion: 'Motion', movie: 'Movie', scene: 'Scene', export: 'Save video', time: 'Timeline' };
   const phone = () => window.innerWidth < 768;
   // A group that opens and closes, and stays the way you left it
   const opened = new Set(['Body']);
@@ -1677,7 +1686,7 @@ window.StudioCharacter = function (api) {
     ui.paste = btn('Paste keys', pasteKeys);
     ui.mode = btn('Curves', () => { graph = !graph; drawTimeline(); }, BTN, 'Switch between the key list and the graph');
     const more = el('details', 'pop'), box = el('div'), sum = el('summary', BTN, 'Options');
-    box.append(num('Length in frames', 'frames', 2, 1200), num('Frames per second', 'fps', 1, 60),
+    box.append(num('Length in frames', 'frames', 2, 7200), num('Frames per second', 'fps', 1, 60),
       check('Record changes as I make them', anim.autokey, v => { anim.autokey = v; syncSnap(); }),
       check('Show ghosts of nearby frames', anim.onion, v => { anim.onion = v; state.obj3DDirty = true; render(); }),
       btn('Clear the whole animation', () => { mark(); anim.keys = {}; selKeys = []; syncSnap(); state.obj3DDirty = true; render(); refresh(); say('Animation cleared. Undo brings it back.'); }));
@@ -1728,13 +1737,13 @@ window.StudioCharacter = function (api) {
     const p = ui.panel, e = active();
     p.textContent = '';
     if (tab === 'time') { drawTimeline(); return; }
-    if (tab !== 'scene' && tab !== 'export' && !e) {
+    if (tab !== 'scene' && tab !== 'export' && tab !== 'movie' && !e) {
       p.append(note(state.image ? 'Add a 3D character to start. GLB, FBX and OBJ files work, with or without a skeleton.' : 'Open a photo first, then add a 3D character.'), row(btn('Import a character', () => pick('.glb,.gltf,.fbx,.obj', async f => { await api.import3DFile(f); if (active()) { tab = rigged() ? 'pose' : 'rig'; refresh(); } }), MAIN)));
       if (state.objs3D.length) p.append(head('Or use one you added'), row(...state.objs3D.map(o => btn(o.name, () => { state.sel3D = o.id; api.refresh3DPanel(); render(); }))));
       if (tab === 'motion') { p.append(head('Animate something else')); effectGroups(p, true); }
       return;
     }
-    ({ rig: tabRig, pose: tabPose, face: tabFace, motion: tabMotion, scene: tabScene, export: tabExport })[tab](p, e);
+    ({ rig: tabRig, pose: tabPose, face: tabFace, motion: tabMotion, movie: tabMovie, scene: tabScene, export: tabExport })[tab](p, e);
   }
 
   function tabRig(p, e) {
@@ -1773,7 +1782,7 @@ window.StudioCharacter = function (api) {
       words.rows = 2;
       words.placeholder = 'Type words to say';
       words.setAttribute('aria-label', 'Words to say');
-      p.append(words, row(btn('Say it', () => { mark(); const [f0, end] = span(); talkKeys(e, words.value || 'hello there', f0, end); done('Talking added from frame ' + f0 + '.'); }, MAIN), btn('Auto blink', () => { mark(); blinkKeys(e); done('Blinking added.'); }), btn('Eyes look around', () => { mark(); glanceKeys(e); done('Eye movement added.'); })));
+      p.append(words, row(btn('Say it', () => { mark(); const [f0, end] = span(); const text = words.value || 'hello there', last = talkKeys(e, text, f0, end); api.movie().spoke(e, f0, last || end, /\?\s*$/.test(text)); done('Talking added from frame ' + f0 + '. Press play to hear it.'); api.movie().draw(); }, MAIN), btn('Auto blink', () => { mark(); blinkKeys(e); done('Blinking added.'); }), btn('Eyes look around', () => { mark(); glanceKeys(e); done('Eye movement added.'); })));
       // One click sets the whole face; what a set does not name goes back to rest
       const chips = (title, set) => { const r = row(...Object.keys(set).map(k => btn(k, () => { mark(); const v = {}; FACE.forEach(q => { if (q !== 'expr' && (title === 'Feelings' || ['mouth', 'wide', 'press', 'tongue'].includes(q))) v[id + q] = set[k][q] || 0; }); setMany(v); render(); drawTab(); }))); r.setAttribute('role', 'group'); r.setAttribute('aria-label', title); p.append(head(title), r); };
       const T4 = (s) => ({ mouth: s[0], wide: s[1], press: s[2], tongue: s[3] });
@@ -1872,6 +1881,12 @@ window.StudioCharacter = function (api) {
     const t = api.selectedText();
     if (t) { const id = 't:' + t.id + '|'; p.append(head('Selected text'), grid(track('Letters shown %', id + 'reveal', 0, 100, 1), track('Opacity %', id + 'opacity', 0, 100, 1), track('Left / right', id + 'x', -0.5, 1.5, 0.01), track('Up / down', id + 'y', -0.5, 1.5, 0.01))); }
   }
+
+  const kit = {
+    el, btn, row, note, head, grid, slider, check, pick, FIELD, MAIN, say, mark, putKey, wipe, speak, blinkKeys, glanceKeys, showFrame, refresh, redraw: () => { if (isOpen) drawTab(); },
+    done: (m) => { if (anim.frame >= anim.frames) anim.frame = 0; syncSnap(); applyFrame(anim.frame); refresh(); api.refresh3DPanel(); render(); say(m); }, tab: (t) => { tab = t; refresh(); }
+  };
+  function tabMovie(p) { api.movie().tab(p, kit); }
 
   function tabExport(p) {
     if (anim.exporting) { p.append(note('Rendering. You can stop at any time.'), row(btn('Stop', () => { stopExport = true; }, MAIN))); return; }
@@ -2108,5 +2123,5 @@ window.StudioCharacter = function (api) {
     return f;
   }
 
-  return { mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
+  return { kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };

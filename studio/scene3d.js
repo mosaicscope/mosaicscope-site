@@ -490,7 +490,7 @@ window.StudioScene3D = function (api) {
   }
 
   /* ---------------------------------------------------------------- UNDO */
-  const KEEP = [...FIELDS, 'name', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts', 'head', 'soft', 'fx', 'phys', 'shape'];
+  const KEEP = [...FIELDS, 'name', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts', 'head', 'soft', 'fx', 'phys', 'shape', 'talks', 'voice', 'voicePitch', 'cast'];
   function snapshot() {
     return { objs: state.objs3D.slice(), data: { list: state.objs3D.map(e => [e.id, ...KEEP.map(k => e[k])]), cam: { ...cam }, light: { ...state.light3 }, shadow: { ...state.shadow3 }, shots: shots() } };
   }

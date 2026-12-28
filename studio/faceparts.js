@@ -388,6 +388,15 @@ window.StudioFaceParts = function (api) {
     api.commitSoon();
     return e;
   }
+  // Turns one built-in head into another, keeping its place and its animation
+  function recast(e, name) {
+    const t = HEADS.TYPES[name];
+    e.head = Object.assign({}, HEADS.BASE, t.look);
+    e.parts = { items: t.parts.map(a => fresh(...a)) };
+    e.name = name; e.partsFor = null;
+    placeEyes(e);
+    state.obj3DDirty = true;
+  }
   // On a built-in head the eyes belong in the sockets
   function placeEyes(e) { e.parts.items.forEach(i => { if (i.type === 'eyes') { i.x = +(HEADS.EYE.x * (1 + e.head.width * 0.14) / 0.8).toFixed(3); i.y = 0.083; i.size *= i.style === 'Dot' ? 1 : i.style === 'Big' ? 0.72 : 0.8; } if (i.type === 'brows') { i.x = 0.4; i.y = 0.255; i.size *= 0.82; } if (i.type === 'ears') { i.x = -0.1; i.y = -0.02; i.size *= 0.92; } if (i.type === 'glasses') { i.y = 0.09; i.size = 0.95; } if (i.type === 'tash') { i.y = -0.4; i.size = 0.8; } }); }
 
@@ -512,5 +521,5 @@ window.StudioFaceParts = function (api) {
     z.normalize();
     api.lookAt(c, Math.max(e.partHalf.x, e.partHalf.y) * k, Math.atan2(z.x, z.z) * 180 / Math.PI, Math.asin(clamp(z.y, -1, 1)) * 180 / Math.PI * 0.6);
   });
-  return { addHead, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset };
+  return { addHead, recast, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset };
 };

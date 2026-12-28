@@ -255,3 +255,9 @@ textarea.field { resize: vertical; font: inherit; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (forced-colors: active) { .tool.on, .item.on, .btn[aria-pressed="true"], .tabs button[aria-selected="true"] { outline: 2px solid Highlight; } }
+
+/* Movie */
+.movie-layer { position: absolute; pointer-events: none; }
+.sub-row { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 6px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.sub-row > :first-child { grid-column: 1 / -1; }
+.sub-row .field { min-width: 0; }
