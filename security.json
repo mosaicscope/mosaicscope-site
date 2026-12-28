@@ -1,10 +1,10 @@
 {
- "at": 1798441301144,
+ "at": 1798452055534,
  "counts": {
   "critical": 0,
   "high": 0,
   "medium": 0,
-  "low": 155
+  "low": 149
  },
  "findings": [
   {
