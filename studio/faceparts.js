@@ -548,6 +548,15 @@ window.StudioFaceParts = function (api) {
     done();
     if (type === 'held' || type === 'held2') { api.holdPose(e, type === 'held' ? 'R' : 'L'); render(); }
   }
+  // Puts a named thing in the right hand of whoever is chosen
+  function give(style) {
+    const e = target(); if (!e || !e.head || !TYPES.held.styles.includes(style)) return false;
+    e.parts.items = e.parts.items.filter(i => i.type !== 'held');
+    e.parts.items.push(fresh('held', style));
+    if (!e.body) setBody(e, true);
+    done(); api.holdPose(e, 'R'); render();
+    return true;
+  }
   function preset(name) {
     const e = target();
     if (!e) { api.showToast('Pick a 3D object first'); return; }
@@ -739,5 +748,5 @@ window.StudioFaceParts = function (api) {
     z.normalize();
     api.lookAt(c, Math.max(e.partHalf.x, e.partHalf.y) * k, Math.atan2(z.x, z.z) * 180 / Math.PI, Math.asin(clamp(z.y, -1, 1)) * 180 / Math.PI * 0.6);
   });
-  return { slide, HEADS, BODY, PROPS, TYPES, fresh, placeEyes, setBody, bodyFor, target, done, showMuscles, addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset };
+  return { slide, HEADS, BODY, PROPS, TYPES, fresh, placeEyes, setBody, bodyFor, target, done, showMuscles, addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset, give };
 };

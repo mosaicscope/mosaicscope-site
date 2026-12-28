@@ -80,7 +80,7 @@ window.StudioCreatures = (function () {
     if (k % 3 === 0) add('nose', ['Snout', 'Pointed', 'Button', 'Cat'][(k / 3) % 4], skin);
     FP.placeEyes(e);
     window.StudioEyes.crazy(e, k * 7919 + 31);
-    e.name = name; e.partsFor = null;
+    e.name = name; e.creature = true; e.partsFor = null;
   }
 
   function panel(api) {
