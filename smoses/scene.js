@@ -375,7 +375,7 @@ export class Scene {
       if (this.count >= 60 || t - this.last < 260) return; this.last = t; return this.draw(this.at, 1, false);
     }
     if (t - this.last < 31) return;
-    const took = this.last ? t - this.last : 0; this.last = t;
+    const took = this.last ? t - this.last : 0; this.last = t; this.onFrame?.(took);
     // too slow for this device: fewer dots first, then one careful picture a minute, which costs almost nothing
     // quality: Low keeps the clock light on older machines, High lets fast graphics chips take more rays per dot
     const cap = Scene.TIERS[this.quality] || Scene.TIERS.balanced; this.rays = Math.min(this.rays || 1, cap.rays); this.scale = Math.min(this.scale, cap.scale);

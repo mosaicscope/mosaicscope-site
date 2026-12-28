@@ -12,6 +12,7 @@ import { Log } from "./log.js";
 import { toneOf } from "./mood.js";
 import { Rest } from "./rest.js";
 import { FACES } from "./scene.js";
+import { Hardware } from "./hardware.js";
 import { isQuiet, sayTime, slot, worthSaying } from "./schedule.js";
 import { setup } from "./setup.js";
 import { Camera, readPicture } from "./camera.js";
@@ -20,6 +21,7 @@ import { Listener, Speaker, parseCommand, sentences, setNicknames } from "./voic
 AbortSignal.timeout ??= (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };       // older devices
 
 const $ = (id) => document.getElementById(id);
+const hw = new Hardware(); hw.onChange = () => { if ($("settings").open && !$("p-computer").hidden) drawComputer(); };
 const diary = new Log(), log = (text, kind) => diary.add(text, kind);
 const REFRESH = 2 * 60e3, PAGE = 30, KEEP = 1200, MAX_SITES = 20;
 const AWAKE = 9000;                    // after a command you can follow up without the name for this long
@@ -27,7 +29,7 @@ const AWAKE = 9000;                    // after a command you can follow up with
 /* ---------- what's remembered on this device ---------- */
 const recall = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or off: carry on without it */ } };
-const prefs = { ...emptyPrefs(), sites: [], names: [], saved: [], opened: [], rate: 1, pitch: 1, volume: 1, voice: "", cohost: "", ai: [], noAi: false, freeOnly: false, mic: false, setUp: false, how: "big", every: 0, clock: 0, quietFrom: "22:00", quietTo: "07:00", expressive: true, cast: false, face: "diver", quality: "balanced", restAfter: 10, kiosk: false, h24: false, place: null, font: "standard", size: 1, light: true, keys: true, brain: "", google: "", power: 1, full: false, scan: true, pics: true, blocked: 0, ...recall("smoses-prefs", {}) };
+const prefs = { ...emptyPrefs(), sites: [], names: [], saved: [], opened: [], rate: 1, pitch: 1, volume: 1, voice: "", cohost: "", ai: [], noAi: false, freeOnly: false, mic: false, setUp: false, how: "big", every: 0, clock: 0, quietFrom: "22:00", quietTo: "07:00", expressive: true, cast: false, face: "diver", quality: "auto", restAfter: 10, kiosk: false, h24: false, place: null, font: "standard", size: 1, light: true, keys: true, brain: "", google: "", power: 1, full: false, scan: true, pics: true, blocked: 0, ...recall("smoses-prefs", {}) };
 const savePrefs = () => { prefs.opened = prefs.opened.slice(-400); prefs.hidden = prefs.hidden.slice(-400); store("smoses-prefs", prefs); account?.touch(); };
 let account = null;
 
@@ -518,7 +520,9 @@ function announce(arrived) {
   if (!later.length) { /* nothing more */ } else if (prefs.every || quiet) { held = [...later, ...held].slice(0, 40); log(`Holding ${held.length} ${held.length === 1 ? "story" : "stories"} to tell you ${quiet ? "after quiet hours" : "at the next update"}`); } else announcements.push(...later.slice(0, 3));
   speakAnnouncements();
 }
+function applyQuality() { rest.scene.quality = prefs.quality === "auto" || !prefs.quality ? hw.suggest() : prefs.quality; }
 function tick() {
+  applyQuality(); rest.scene.onFrame = (ms) => hw.frame(ms);
   const now = new Date(), quiet = isQuiet(now, prefs.quietFrom, prefs.quietTo), c = `${prefs.clock} ${slot(now, prefs.clock)}`, n = `${prefs.every} ${slot(now, prefs.every)}`;
   if (lastClock !== null && c !== lastClock && c.split(" ")[0] === lastClock.split(" ")[0] && prefs.clock && !quiet) timeDue = true;
   if (held.length && !quiet && (n !== lastSlot || !prefs.every)) { announcements.push(...held.splice(0).sort((a, b) => b.score - a.score).slice(0, 5)); }
@@ -781,7 +785,7 @@ function applyLook() { const r = document.documentElement; r.dataset.font = pref
 const clockPicker = () => { const box = el("div", { className: "faces faces--clock" }); const paint = () => box.replaceChildren(...[...FACES, ["glow", "Soft glow"], ["black", "Plain black"]].map(([id, name], i) => { const face = el("span", { className: `face face--clock${id === "glow" || id === "black" ? ` is-${id}` : ""}` }); if (i < FACES.length) face.style.backgroundPosition = `${(i / (FACES.length - 1)) * 100}% 0`; const b = el("button", { type: "button", className: "voicecard", onclick() { prefs.face = id; savePrefs(); paint(); [...box.children][i].focus({ preventScroll: true }); } }, face, el("b", { textContent: name })); b.setAttribute("aria-pressed", String(prefs.face === id)); return b; })); paint(); return box; };
 function drawScreen() {
   const spot = el("p", { className: "note" }), w = el("input", { type: "checkbox", checked: !!prefs.place, async onchange() { if (!w.checked) prefs.place = null; else try { await rest.place(); spot.textContent = ""; } catch { w.checked = false; spot.textContent = "Your browser didn't share where you are. Allow location for this site and try again."; } savePrefs(); rest.weather(); } });
-  $("screen-look").replaceChildren(el("h3", { textContent: "Sleep screen" }), clockPicker(), pickRow("Clock quality", [["Low, for older computers", "low"], ["Balanced", "balanced"], ["High, for fast graphics chips", "high"]], "quality", () => { rest.scene.quality = prefs.quality; }), pickRow("Comes on after", [["Never", 0], ["2 min", 2], ["10 min", 10], ["30 min", 30]], "restAfter"),
+  $("screen-look").replaceChildren(el("h3", { textContent: "Sleep screen" }), clockPicker(), pickRow("Clock quality", [["Automatic", "auto"], ["Low", "low"], ["Balanced", "balanced"], ["High", "high"]], "quality", () => applyQuality()), pickRow("Comes on after", [["Never", 0], ["2 min", 2], ["10 min", 10], ["30 min", 30]], "restAfter"),
     el("p", { textContent: "The parts really move: gears turn, the tourbillon goes round once a minute, and the roulette ball drops into a new number every minute. A slower device refreshes the picture once a minute instead." }), flick("24-hour clock", "h24"), el("label", { className: "switch" }, w, el("span", { textContent: "Show the weather" })), spot, flick("Always on: this device just runs Smoses, resting on the clock", "kiosk", keepScreenOn), key("Show the clock now", () => rest.open()),
     el("h3", { textContent: "Reading" }), pickRow("Text size", [["Normal", 1], ["Large", 1.15], ["Largest", 1.3]], "size", applyLook), pickRow("Lettering", [["Standard", "standard"], ["Easy to read", "easy"]], "font", applyLook),
     flick("Metal catches the light from my pointer or finger", "light", applyLook), flick("Keyboard shortcuts", "keys"), el("p", { textContent: "Space play or pause, J and K next and previous story, / ask, B brief me, S save, M mic, C camera, Z clock, F full screen." }));
@@ -794,9 +798,9 @@ async function runSpeed() {
 }
 function drawComputer() {
   const line = (a, b) => el("div", { className: "spec" }, el("span", { textContent: a }), el("b", { textContent: b })), big = (n) => `${n >= 10 ? Math.round(n).toLocaleString("en") : n.toFixed(1)} billion sums a second`;
-  if (!specs) { specs = []; about().then((x) => { specs = x; drawComputer(); }); }
+  const d = hw.describe();
   const c = speed?.cpu, test = key(speed?.busy ? "Testing" : c ? "Test again" : "Test the speed", runSpeed); test.disabled = !!speed?.busy; test.classList.add("key--live");
-  $("computer").replaceChildren(...[el("div", { className: "specs" }, ...specs.map(([a, b]) => line(a, b))), test, c ? el("div", { className: "specs" }, line("One core", big(c.one)), line(`All ${cores()} working together`, big(c.all)), line("Graphics chip", speed.gpu ? big(speed.gpu) : "This browser won't let me use it")) : null, c ? el("p", { textContent: rival(Math.max(c.all, speed.gpu || 0)) }) : null,
+  $("computer").replaceChildren(...[el("p", { className: "note", textContent: `Smoses is drawing the clock at ${d.tier} quality${prefs.quality === "auto" ? ", chosen automatically" : ", chosen by you"}.` }), el("div", { className: "specs" }, ...d.rows.map(([a, b]) => line(a, b))), el("p", { className: "who", textContent: d.limits }), test, c ? el("div", { className: "specs" }, line("One core", big(c.one)), line(`All ${cores()} working together`, big(c.all)), line("Graphics chip", speed.gpu ? big(speed.gpu) : "This browser won't let me use it")) : null, c ? el("p", { textContent: rival(Math.max(c.all, speed.gpu || 0)) }) : null,
     pickRow("Smoses may use", [["Half the processor", 0.5], ["All of it", 1]], "power", () => setShare(prefs.power)), el("p", { textContent: "Ask for a sum and this computer works it out. For a big one, try “How many primes below 100 million”. A browser can't show temperatures or control other programs." })].filter(Boolean));
 }
 function drawHelper() {

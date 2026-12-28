@@ -198,7 +198,7 @@ export class Speaker {
       if (this.ai && /^ai:/.test(voice)) this.sayAi(parts, voice, run, finish); else this.sayDevice(parts, voice, run, finish);
     });
   }
-  mood(line) { return this.expressive === false ? { speed: 1, pitch: 1, lively: 1, rest: 0.26 } : moodOf(line, this.tone); }
+  mood(line, at = 0) { return this.expressive === false ? { speed: 1, pitch: 1, lively: 1, rest: 0.26 } : moodOf(line, this.tone, at); }
   sayDevice(parts, voice, run, finish) {
     if (!this.device) return finish(false);
     const step = (i) => {
@@ -207,7 +207,7 @@ export class Speaker {
       const u = (this.now = new SpeechSynthesisUtterance(speakable(parts[i])));   // kept on "this" so it isn't collected mid-sentence
       const v = this.voices().find((x) => x.voiceURI === voice);
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-GB";
-      const m = this.mood(parts[i]); u.rate = Math.min(2, this.rate * m.speed); u.pitch = Math.min(2, this.pitch * m.pitch ** 2); u.volume = this.volume;
+      const m = this.mood(parts[i], i); u.rate = Math.min(2, this.rate * m.speed); u.pitch = Math.min(2, this.pitch * m.pitch ** 2); u.volume = this.volume;
       u.onend = () => step(i + 1);
       u.onerror = (e) => {
         if (run === this.run && e.error === "not-allowed") this.onBlocked();
@@ -227,7 +227,7 @@ export class Speaker {
     if (this.audio.state !== "running") await Promise.race([this.audio.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
     if (run !== this.run) return finish(false);
     if (this.audio.state !== "running") { this.onBlocked(); return finish(false); }
-    const base = 1 + (this.pitch - 1) * 0.35, clips = [], moods = parts.map((p) => this.mood(p)), pitch = (i) => base * moods[i].pitch;       // pitch is a playback shift, with the speed corrected for it
+    const base = 1 + (this.pitch - 1) * 0.35, clips = [], moods = parts.map((p, i) => this.mood(p, i)), pitch = (i) => base * moods[i].pitch;       // pitch is a playback shift, with the speed corrected for it
     const ask = (i) => { if (i < parts.length && !clips[i]) { clips[i] = this.ai.make(voice, speakable(parts[i]), (this.rate * moods[i].speed) / pitch(i), moods[i].lively); clips[i].catch(() => {}); } };
     for (let i = 0; i < parts.length; i++) {
       ask(i); ask(i + 1); ask(i + 2);
