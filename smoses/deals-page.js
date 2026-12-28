@@ -147,7 +147,9 @@ function grab(to) {
   const out = [], done = new Set();
   for (const a of document.querySelectorAll("a[href]")) {
     let box = a;
-    while (box.parentElement && !/\$\s?\d/.test(box.innerText) && box.innerText.length < 300) box = box.parentElement;
+    // never climb into a block that holds other products' links, or one link borrows another's price
+    const alone = (n) => [...n.querySelectorAll("a[href]")].every((x) => x.href === a.href);
+    while (box.parentElement && !/\$\s?\d/.test(box.innerText) && box.innerText.length < 300 && alone(box.parentElement)) box = box.parentElement;
     const text = box.innerText || "", prices = [...text.matchAll(/\$\s?(\d[\d,]*(?:\.\d\d)?)/g)].map((m) => Number(m[1].replace(/,/g, "")));
     if (!prices.length || text.length > 500 || done.has(a.href)) continue;
     const img = box.querySelector("img"), title = (a.title || img?.alt || a.innerText.split("\n").find((l) => l.trim().length > 8 && !l.includes("$")) || "").trim();
