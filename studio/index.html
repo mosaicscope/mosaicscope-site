@@ -933,6 +933,7 @@
   <script src="gameexport.js"></script>
   <script src="catalog.js"></script>
   <script src="presets.js"></script>
+  <script src="creatures.js"></script>
   <script src="setkit.js"></script>
   <script src="magbig.js"></script>
   <script src="magdata.js"></script>
@@ -5193,6 +5194,7 @@
       ELP = window.StudioElements.panel({ state, render: () => render(), commit: () => commitSoon(), add: (n) => SE.add(n), tracing: () => ptOn, showing: () => !document.hidden && !!state.image, readout: () => { if (ELP) ELP.read(); } });
       XP = window.StudioExpressions({ target: () => FP.target(), values: (e) => FP.values(e), pose: (e) => FP.pose(e), done: () => FP.done() });
       window.StudioPresets.panel({ start: (I) => CS.start(I), last: () => MV.lastStart(), showToast: (m) => showToast(m) });
+      window.StudioCreatures.panel({ start: (I) => CS.start(I) });
       window.StudioCatalog.panel({ add: (n) => SE.add(n), build: (n) => SE.build(n), ready: () => threeReady() });
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 

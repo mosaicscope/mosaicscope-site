@@ -358,6 +358,7 @@ window.StudioMovie = function (api) {
     if (!keep) state.objs3D.filter(e => e.head).forEach(e => { if (e.starter) api.drop(e); else e.hide = true; });
     const team = keep ? had.slice(0, I.who.length) : I.who.map(n => { const e = api.addHead('Woman'); if (!e) return null; FP.setBody(e, true); FA.wear(e, FA.recipe(n)); e.starter = name; return e; }); if (team.includes(null)) return;
     anim.keys = Object.fromEntries(Object.entries(anim.keys).filter(([id]) => !id.startsWith('cam|')));
+    if (I.look !== undefined) window.StudioCreatures.become(team[0], I.look, FP);
     if (!keep) SE.world(I.world, true);
     const n = team.length, spot = state.objs3D.filter(e => e.head && !e.hide), k = 1 / (api.HALF_H * state.imgWidth / state.imgHeight);
     spot.forEach((e, i) => { e.px = +((i - (n - 1) / 2) * 0.95 * k).toFixed(4); e.ry = n > 1 ? (i ? -22 : 22) : 0; if (I.go) e.pz = +(1.25 / api.HALF_H).toFixed(4); });
