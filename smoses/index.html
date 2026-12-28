@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Public+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Public+Sans:wght@400;500;600;700;800&family=Atkinson+Hyperlegible:wght@400;700&family=Nunito:wght@500;600&display=swap">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -21,13 +21,14 @@
 <header class="mast">
   <div class="mast__in">
     <h1>Smoses</h1>
-    <p class="live"><span id="live-dot" aria-hidden="true"></span><span id="live">Loading</span></p>
+    <p class="live"><span id="live-dot" aria-hidden="true"></span><button type="button" id="live" title="See what it's doing">Loading</button></p>
     <nav class="mast__nav" aria-label="Settings">
       <button class="key" data-open="sites" type="button">Websites</button>
       <button class="key" data-open="topics" type="button">Topics</button>
       <button class="key" data-open="voices" type="button">Voices</button>
-      <button class="key" data-open="ads" type="button">Ads &amp; pages</button>
-      <button class="key" data-open="mic" type="button">Mic</button>
+      <button class="key" data-open="screen" type="button">Screen</button>
+      <button class="key" data-open="helper" type="button">Helper</button>
+      <button class="key" data-open="computer" type="button">Computer</button>
       <button class="key" data-open="account" type="button">Account</button>
     </nav>
     <button class="key mast__one" data-open="sites" type="button">Settings</button>
@@ -42,8 +43,10 @@
     <div class="tools">
       <button class="key key--live" id="brief" type="button">Brief me</button>
       <button class="key" id="cam" type="button">Camera</button>
+      <button class="key" id="clock" type="button">Clock</button>
+      <a class="key" href="office.html">Write</a>
       <form id="scan"><label for="scan-url">Scan a page</label><input id="scan-url" type="text" inputmode="url" placeholder="Paste a web address" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="key" type="submit">Scan</button></form>
-      <form id="search" role="search"><label for="q">Look up</label><input id="q" type="search" placeholder="Anything: a story, topic or book" autocomplete="off"><button class="key" type="submit">Research</button><button class="key" id="find-book" type="submit">Books</button></form>
+      <form id="search" role="search"><label for="q">Ask me</label><input id="q" type="search" placeholder="A question, a word, a sum, a claim to check" autocomplete="off" spellcheck="true" enterkeyhint="send"><button class="key key--live" type="submit">Ask</button><button class="key" id="find-out" type="submit">Research</button><button class="key" id="find-book" type="submit">Books</button></form>
     </div>
     <button class="key key--live fresh" id="fresh" type="button" hidden></button>
     <p class="safety" id="safety" hidden>Official alerts, checked every two minutes while Smoses is open. It can miss things or run late, so keep your phone’s government alerts switched on, and in danger call your emergency number.</p>
@@ -78,6 +81,10 @@
     <button type="button" role="tab" id="tab-voices" aria-controls="p-voices">Voices</button>
     <button type="button" role="tab" id="tab-ads" aria-controls="p-ads">Ads &amp; pages</button>
     <button type="button" role="tab" id="tab-mic" aria-controls="p-mic">Mic</button>
+    <button type="button" role="tab" id="tab-screen" aria-controls="p-screen">Screen</button>
+    <button type="button" role="tab" id="tab-helper" aria-controls="p-helper">Helper</button>
+    <button type="button" role="tab" id="tab-computer" aria-controls="p-computer">Computer</button>
+    <button type="button" role="tab" id="tab-activity" aria-controls="p-activity">Activity</button>
     <button type="button" role="tab" id="tab-account" aria-controls="p-account">Account</button>
   </div>
 
@@ -99,19 +106,18 @@
   <div class="panel" id="p-voices" role="tabpanel" aria-labelledby="tab-voices" hidden>
     <label class="field"><span>Speed <b id="rate-label"></b></span><input type="range" id="set-rate" min="0.7" max="1.8" step="0.1"></label>
     <label class="field"><span>Pitch <b id="pitch-label"></b></span><input type="range" id="set-pitch" min="0.6" max="1.4" step="0.1"></label>
-    <label class="switch"><input type="checkbox" id="set-auto"><span>Read big new stories out as they arrive</span></label>
-    <p>Pick a main voice. Add a co-host and the two take turns, story by story.</p>
-    <h3>AI voices</h3>
-    <p>Open source and free. Each one downloads once, then runs on your device, so what you listen to is never sent anywhere.</p>
-    <ul class="voices" id="ai-voices"></ul>
+    <div id="ai-voices"></div>
+    <p>AI voices are free and open source. What you listen to never leaves this device. The faces are drawings, not the real speakers.</p>
     <button class="key" id="forget-ai" type="button" hidden>Delete downloaded voices</button>
+    <h3>When it speaks up</h3>
+    <div class="rows" id="speak-up"></div>
     <h3>Voices already on your device</h3>
     <ul class="voices" id="voices"></ul>
   </div>
 
   <div class="panel" id="p-ads" role="tabpanel" aria-labelledby="tab-ads" hidden>
     <p>Smoses opens stories in its own reader, with the ads, trackers and pop-ups taken out. So far it has blocked <b id="blocked-total">0</b>. If you tap through to the original website, that site shows its own ads.</p>
-    <p>Free websites always lead. When a story turns out to be locked for subscribers, Smoses looks for the same story free on your other websites and reads you that one.</p>
+    <p>Free websites always lead. When a story turns out to be locked for subscribers, Smoses looks for the same story free on your other websites. If nobody has it, it gathers the information itself from free places and gives you that.</p>
     <label class="switch"><input type="checkbox" id="set-scan"><span>Scan the full page when I open a story</span></label>
     <label class="switch"><input type="checkbox" id="set-free"><span>Hide stories only found on websites that charge</span></label>
     <label class="switch"><input type="checkbox" id="set-junk"><span>Hide shopping deals and sponsored posts</span></label>
@@ -127,12 +133,30 @@
     <p>Say “Smoses”, then:</p>
     <ul class="cmds">
       <li>Brief me</li><li>Just the facts</li><li>Read the news</li><li>Read emergency alerts</li><li>Read world news</li><li>Read whistleblowers</li><li>Read the full story</li><li>Read the top five</li><li>Read AI news</li><li>What’s new</li><li>Next</li><li>Go back</li><li>Pause</li><li>Continue</li><li>Stop</li>
-      <li>Tell me more</li><li>Open number three</li><li>Save this</li><li>More like this</li><li>Not interested</li><li>Search for Apple</li><li>Research solar storms</li><li>Find the book Frankenstein</li><li>Faster</li><li>Louder</li><li>Change voice</li><li>Use Norman</li><li>Open the camera</li><li>Take a picture</li><li>Scan bbc.com</li><li>Add wired.com</li><li>Turn off Sky News</li><li>Follow security</li><li>Full stories</li><li>Voice settings</li><li>Scroll down</li><li>Close</li><li>What time is it</li><li>Stop listening</li>
+      <li>Tell me more</li><li>Open number three</li><li>Save this</li><li>More like this</li><li>Not interested</li><li>Search for Apple</li><li>Research solar storms</li><li>Find the book Frankenstein</li><li>Faster</li><li>Louder</li><li>Change voice</li><li>Use Norman</li><li>Open the camera</li><li>Take a picture</li><li>Scan bbc.com</li><li>Add wired.com</li><li>Turn off Sky News</li><li>Follow security</li><li>Full stories</li><li>Voice settings</li><li>Scroll down</li><li>Close</li><li>What time is it</li><li>Go to sleep</li><li>Show the clock</li><li>Define ephemeral</li><li>Fact check this</li><li>What’s 15 percent of 80</li><li>Why did this happen</li><li>What are you doing</li><li>Test my computer</li><li>Open the writer</li><li>Stop listening</li>
     </ul>
     <label class="stack"><span>Also answer to</span><input id="set-names" type="text" placeholder="computer, newsroom" autocomplete="off"></label>
     <p>“Smoses” isn’t a dictionary word, so your browser may hear something else. The bar at the bottom shows what it heard; add that here and it will answer to it.</p>
     <p>The mic stays on while Smoses is open and on screen. Your browser turns the speech into text, and most browsers send the audio to their maker to do it (Chrome uses Google). Smoses never receives or stores it. Your choices and saved stories stay on this device.</p>
   </div>
+
+  <div class="panel" id="p-screen" role="tabpanel" aria-labelledby="tab-screen" hidden><div class="rows" id="screen-look"></div><button class="key" id="again" type="button">Go through setup again</button></div>
+
+  <div class="panel" id="p-helper" role="tabpanel" aria-labelledby="tab-helper" hidden>
+    <p>Ask me works straight away: it finds the lines in real sources that answer you. Add an AI below and it writes the answer out too.</p>
+    <h3>Google Gemini, with Google Search</h3>
+    <p>The best answers. It needs a free key: open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>, sign in, press Create API key, and paste it here. Google sees what you ask and, on the free plan, may use it to improve its products.</p>
+    <form class="adder" id="google-form"><input id="google-key" type="password" placeholder="Paste your key" aria-label="Google key" autocomplete="off"><button class="key key--live" type="submit">Connect</button></form>
+    <div id="google-on" hidden><button class="key" id="google-off" type="button">Disconnect Google</button></div>
+    <p class="note" id="google-note" role="status"></p>
+    <h3>Private AI on this computer</h3>
+    <p>Free, open source, and nothing you ask leaves this device. It's a small AI, so Smoses checks what it writes against the sources and drops anything they don't back up.</p>
+    <div class="rows" id="helper-local"></div>
+  </div>
+
+  <div class="panel" id="p-computer" role="tabpanel" aria-labelledby="tab-computer" hidden><div class="rows" id="computer"></div></div>
+
+  <div class="panel" id="p-activity" role="tabpanel" aria-labelledby="tab-activity" hidden><p>What Smoses has been doing. This list is only on this device and clears when you close the app.</p><ol class="diary" id="diary"></ol></div>
 
   <div class="panel" id="p-account" role="tabpanel" aria-labelledby="tab-account" hidden>
     <p>Sign in and your websites, topics and saved stories follow you to every device. Smoses works fine without an account.</p>
@@ -160,6 +184,27 @@
     <label class="key cam__file">Choose a photo<input type="file" id="cam-file" accept="image/*"></label>
   </div>
 </dialog>
+
+<dialog id="setup" aria-label="Setting up Smoses"></dialog>
+
+<dialog id="rest" aria-label="Clock" tabindex="-1">
+  <canvas id="rest-scene" aria-hidden="true"></canvas><div class="rest__glow" aria-hidden="true"></div>
+  <div class="rest__in">
+    <div class="rest__top"><p id="rest-date"></p><p id="rest-time"></p><div class="rest__widgets" id="rest-widgets"></div></div>
+    <div class="rest__mid">
+      <button type="button" id="rest-alert" hidden></button>
+      <p id="rest-hello"></p><p id="rest-weather"></p><p id="rest-note"></p>
+      <form id="rest-ask" hidden><div class="adder"><input type="text" id="rest-q" placeholder="Ask me anything" aria-label="Ask me anything" autocomplete="off" enterkeyhint="send"><button class="key key--live" type="submit">Ask</button></div>
+        <div class="chips-row"><button class="key" type="button" id="rest-brief">Brief me</button><button class="key" type="button" id="rest-news">Top stories</button><button class="key" type="button" id="rest-alerts">Emergencies</button><button class="key" type="button" id="rest-write">Write</button></div></form>
+    </div>
+    <div class="rest__foot">
+      <button type="button" class="orb" id="rest-mic" aria-pressed="false" aria-label="Microphone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.500 3.500 0 0 0 3.500-3.500v-5a3.500 3.500 0 0 0-7 0v5A3.500 3.500 0 0 0 12 15z" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button type="button" id="rest-new"></button>
+      <button type="button" class="orb" id="rest-cam" aria-label="Camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9 5l-1.500 2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2.500L15 5zm3 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 1.800a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400z"/></svg></button>
+    </div>
+  </div>
+</dialog>
+<button class="key" id="define" type="button" hidden>Look it up</button>
 
 <noscript><p class="empty">Smoses needs JavaScript to load the stories.</p></noscript>
 <script type="module" src="app.js"></script>

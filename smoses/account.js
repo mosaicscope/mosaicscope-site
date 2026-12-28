@@ -1,5 +1,5 @@
 // Sign in, and keep your choices in step across devices. Everything is scrambled here before it's sent (see functions/api/account.js).
-const SYNC = ["sites", "off", "rank", "topics", "learned", "muted", "names", "saved", "junk", "freeOnly", "scan", "pics", "full", "auto", "rate", "pitch"];
+const SYNC = ["sites", "off", "rank", "topics", "learned", "muted", "names", "saved", "junk", "freeOnly", "scan", "pics", "full", "rate", "pitch", "setUp", "how", "every", "clock", "quietFrom", "quietTo", "expressive", "cast", "face", "restAfter", "h24", "font", "size", "voice", "cohost"];
 const b64 = (bytes) => { let s = ""; for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b); return btoa(s); };
 const raw = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
@@ -17,7 +17,7 @@ export async function unseal(lock, box) {
   const [iv, body] = box.split(".").map(raw);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await aes(lock), body)));
 }
-export const pickSync = (prefs) => { const o = Object.fromEntries(SYNC.map((k) => [k, prefs[k]])); return { ...o, saved: o.saved.slice(0, 100) }; };
+export const pickSync = (prefs) => { const o = Object.fromEntries(SYNC.map((k) => [k, prefs[k]])); const ai = (v) => (/^ai:/.test(v || "") ? v : ""); return { ...o, saved: o.saved.slice(0, 100), voice: ai(o.voice), cohost: ai(o.cohost) }; };
 /** Two devices changed things at once: this device's choices win, but websites and saved stories from both are kept. */
 export function combine(theirs, mine) {
   const both = (k) => [...new Map([...(theirs[k] || []), ...(mine[k] || [])].map((x) => [x.id, x])).values()];

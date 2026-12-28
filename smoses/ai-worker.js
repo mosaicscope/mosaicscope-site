@@ -42,18 +42,21 @@ async function loadPiper(path, progress) {
   while (loaded.size > 2) { const [old, gone] = loaded.entries().next().value; loaded.delete(old); await gone.session.release?.(); }
   return v;
 }
-async function sayPiper(path, text, speed) {
+async function sayPiper(path, text, speed, lively, speaker) {
   const { ort, phonemize, config, session } = await loadPiper(path);
-  const ids = await new Promise((done, fail) => {
-    phonemize({ print: (d) => { try { done(JSON.parse(d).phoneme_ids); } catch (e) { fail(e); } }, printErr: (e) => fail(new Error(e)), locateFile: (f) => (f.endsWith(".wasm") ? PHONE_DATA + ".wasm" : f.endsWith(".data") ? PHONE_DATA + ".data" : f) })
+  const said = await new Promise((done, fail) => {
+    phonemize({ print: (d) => { try { done(JSON.parse(d)); } catch (e) { fail(e); } }, printErr: (e) => fail(new Error(e)), locateFile: (f) => (f.endsWith(".wasm") ? PHONE_DATA + ".wasm" : f.endsWith(".data") ? PHONE_DATA + ".data" : f) })
       .then((m) => m.callMain(["-l", config.espeak.voice, "--input", JSON.stringify([{ text }]), "--espeak_data", "/espeak-ng-data"])).catch(fail);
   });
+  // newer voices learned sounds like the "i" in "rise" as one piece, not two, so join those before looking them up
+  const sounds = (said.phonemes || []).reduce((all, p) => { const pair = all.length && all.at(-1) + p; if (pair && config.vowel_clusters?.some((c) => c.join("") === pair) && config.phoneme_id_map[pair]) all[all.length - 1] = pair; else all.push(p); return all; }, []);
+  const map = config.phoneme_id_map, pad = map._ || [0], ids = sounds.length ? [...map["^"], ...pad, ...sounds.flatMap((p) => (map[p] ? [...map[p], ...pad] : [])), ...map.$] : said.phoneme_ids;
   const { noise_scale, length_scale, noise_w } = config.inference;
   const feeds = {
     input: new ort.Tensor("int64", ids, [1, ids.length]), input_lengths: new ort.Tensor("int64", [ids.length]),
-    scales: new ort.Tensor("float32", [noise_scale, length_scale / speed, noise_w]),
+    scales: new ort.Tensor("float32", [Math.min(0.9, noise_scale * lively), length_scale / speed, Math.min(1, noise_w * lively)]),
   };
-  if (config.num_speakers > 1) feeds.sid = new ort.Tensor("int64", [0]);
+  if (config.num_speakers > 1) feeds.sid = new ort.Tensor("int64", [Number(speaker) || 0]);
   const { output } = await session.run(feeds);
   return { pcm: new Float32Array(output.data), rate: config.audio.sample_rate };
 }
@@ -79,7 +82,7 @@ const engines = {
 
 onmessage = ({ data: m }) => {
   if (m.type === "clear") { epoch++; return; }
-  const [, engine, name] = m.voice.split(":"), mine = epoch;
+  const [, engine, name, speaker] = m.voice.split(":"), mine = epoch;
   // one job at a time: the engines share the processor, and order matters when reading
   line = line.then(async () => {
     try {
@@ -89,7 +92,7 @@ onmessage = ({ data: m }) => {
         return postMessage({ type: "ready", unit: m.unit });
       }
       if (mine !== epoch) return postMessage({ type: "made", id: m.id, error: "cancelled" });
-      const { pcm, rate } = await engines[engine].say(name, m.text, m.speed);
+      const { pcm, rate } = await engines[engine].say(name, m.text, m.speed, m.lively, speaker);
       postMessage({ type: "made", id: m.id, pcm, rate }, [pcm.buffer]);
     } catch (e) {
       postMessage({ type: m.type === "load" ? "failed" : "made", unit: m.unit, id: m.id, error: String(e?.message || e) });

@@ -13,11 +13,18 @@ export function decode(s) {
 }
 
 /** Feed markup to one line of plain text. The app only ever shows this as text, never as HTML. */
+/** Novelty lettering back to ordinary letters: 𝓯𝓪𝓷𝓬𝔂, ｗｉｄｅ and ⓑⓤⓑⓑⓛⓔ text, stacked accents, and the "â€™" mess of a badly saved page. */
+export function tidyLetters(t) {
+  return t.replace(/[\u{1D400}-\u{1D7FF}\uFF01-\uFF5E\u24B6-\u24E9\u{1F130}-\u{1F149}\u{1F150}-\u{1F169}\u{1F170}-\u{1F189}\u2102-\u2149]+/gu, (m) => [...m].map((c) => { const n = c.codePointAt(0); for (const a of [0x1f130, 0x1f150, 0x1f170]) if (n >= a && n < a + 26) return String.fromCharCode(65 + n - a); return /[\u2116\u2122\u2126]/.test(c) ? c : c.normalize("NFKC"); }).join(""))
+    .replace(/([\u0300-\u036f]{1,2})[\u0300-\u036f]+/g, "$1").replace(/â€™/g, "’").replace(/â€˜/g, "‘").replace(/â€œ/g, "“").replace(/â€\u009d/g, "”").replace(/â€“/g, "–").replace(/â€”/g, "—").replace(/â€¦/g, "…").replace(/Ã©/g, "é").replace(/Â(?=[ £©®°])/g, "");
+}
+/** A headline shouted entirely in capitals, calmed down to Title Case. */
+export const calmCaps = (t) => (t.length > 24 && t === t.toUpperCase() && /[A-Z]{4}/.test(t) ? t.toLowerCase().replace(/(^|[\s“"(-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : t);
 export function plain(s) {
   let t = String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
   if (!/<[a-z]/i.test(t)) t = decode(t);          // escaped HTML inside the feed
   t = t.replace(/<(script|style|figure)\b[\s\S]*?<\/\1\s*>/gi, " ").replace(/<\/?[a-z!][^>]*>/gi, " ");
-  return decode(t).replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, "").replace(/\s+/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
+  return tidyLetters(decode(t)).replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, "").replace(/\s+/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
 }
 
 /** The first sentence or two, so every story is quick to read and quick to say out loud. */

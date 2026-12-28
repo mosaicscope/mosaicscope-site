@@ -1,21 +1,64 @@
 // The page's side of the AI voices: the list to choose from, downloads, and handing text to ai-worker.js.
 // Only voices with an open licence are listed; several popular Piper voices are non-commercial and were left out.
-const P = (path, name, about, licence) => ({ id: `ai:piper:${path}`, name, about, licence, mb: 63 });
-const K = (key, name, about) => ({ id: `ai:kokoro:${key}`, name, about, licence: "Apache 2.0", mb: 325, studio: true });
+// Each has: who they sound like (woman or man), where from, and its place in pictures/voices.png.
+const P = (path, name, who, from, licence, mb = 63) => ({ id: `ai:piper:${path}`, name, who, from, licence, mb });
+const PACK = "ai:piper:en_GB/vctk/medium";
+const W = (n, name, who, from) => ({ id: `${PACK}:${n}`, name, who, from, licence: "CC BY 4.0", mb: 77, pack: true });
+const K = (key, name, who, from) => ({ id: `ai:kokoro:${key}`, name, who, from, licence: "Apache 2.0", mb: 325, studio: true });
 export const AI_VOICES = [
-  P("en_GB/cori/medium", "Cori", "British woman", "CC BY 4.0"),
-  P("en_GB/northern_english_male/medium", "Northern", "Northern English man", "CC BY-SA 4.0"),
-  P("en_GB/alba/medium", "Alba", "Scottish woman", "CC BY 4.0"),
-  P("en_US/kristin/medium", "Kristin", "American woman", "public domain"),
-  P("en_US/norman/medium", "Norman", "American man", "public domain"),
-  P("en_US/bryce/medium", "Bryce", "American man", "public domain"),
-  P("en_US/joe/medium", "Joe", "American man", "CC0"),
-  K("af_heart", "Heart", "American woman"), K("af_bella", "Bella", "American woman"), K("am_michael", "Michael", "American man"),
-  K("am_fenrir", "Fenrir", "American man"), K("bf_emma", "Emma", "British woman"), K("bm_george", "George", "British man"),
+  P("en_GB/cori/high", "Cora", "woman", "England", "public domain", 114),
+  P("en_US/ljspeech/high", "Linda", "woman", "USA", "public domain", 114),
+  P("en_GB/cori/medium", "Cori", "woman", "England", "CC BY 4.0"),
+  P("en_GB/northern_english_male/medium", "Northern", "man", "Northern England", "CC BY-SA 4.0"),
+  P("en_GB/alba/medium", "Alba", "woman", "Scotland", "CC BY 4.0"),
+  P("en_US/kristin/medium", "Kristin", "woman", "USA", "public domain"),
+  P("en_US/norman/medium", "Norman", "man", "USA", "public domain"),
+  P("en_US/bryce/medium", "Bryce", "man", "USA", "public domain"),
+  P("en_US/joe/medium", "Joe", "man", "USA", "CC0"),
+  // the world pack: one download, all of these (VCTK corpus, University of Edinburgh). The names are made up; the speakers are anonymous volunteers.
+  W(107, "Amelia", "woman", "Southern England"),
+  W(95, "Oliver", "man", "Surrey"),
+  W(81, "Harry", "man", "London"),
+  W(60, "Theo", "man", "Southern England"),
+  W(18, "Grace", "woman", "Southern England"),
+  W(1, "Poppy", "woman", "Manchester"),
+  W(104, "Callum", "man", "Birmingham"),
+  W(74, "Ellie", "woman", "Teesside"),
+  W(4, "Jack", "man", "Nottingham"),
+  W(102, "Fraser", "man", "Fife, Scotland"),
+  W(80, "Isla", "woman", "Edinburgh, Scotland"),
+  W(2, "Eilidh", "woman", "West Lothian, Scotland"),
+  W(88, "Carys", "woman", "Cardiff, Wales"),
+  W(17, "Orla", "woman", "Belfast, Northern Ireland"),
+  W(28, "Conor", "man", "Belfast, Northern Ireland"),
+  W(97, "Cian", "man", "Dublin, Ireland"),
+  W(41, "Niamh", "woman", "Athlone, Ireland"),
+  W(8, "Aoife", "woman", "Cork, Ireland"),
+  W(87, "Priya", "woman", "India"),
+  W(26, "Arjun", "man", "India"),
+  W(92, "Rohan", "man", "India"),
+  W(39, "Sofia", "woman", "San Francisco, USA"),
+  W(72, "Ava", "woman", "California, USA"),
+  W(24, "Mason", "man", "New Jersey, USA"),
+  W(38, "Wyatt", "man", "Iowa, USA"),
+  W(99, "Chloe", "woman", "Toronto, Canada"),
+  W(47, "Liam", "man", "Alberta, Canada"),
+  W(35, "Naledi", "woman", "Cape Town, South Africa"),
+  W(32, "Pieter", "man", "South Africa"),
+  W(71, "Lachlan", "man", "Sydney, Australia"),
+  W(25, "Cooper", "man", "Australia"),
+  W(42, "Aroha", "woman", "New Zealand"),
+  K("af_heart", "Heart", "woman", "USA"), K("af_bella", "Bella", "woman", "USA"), K("af_nicole", "Nicole", "woman", "USA"), K("am_michael", "Michael", "man", "USA"),
+  K("am_fenrir", "Fenrir", "man", "USA"), K("am_puck", "Puck", "man", "USA"), K("bf_emma", "Emma", "woman", "England"), K("bm_george", "George", "man", "England"),
 ];
+AI_VOICES.forEach((v, i) => { v.face = i; v.about = `${v.who === "man" ? "Man" : "Woman"}, ${v.from}`; });
+export const PACK_UNIT = PACK, STUDIO_UNIT = "ai:kokoro";
+/** Which voice suits which kind of story when "a different voice for each kind" is on. Needs the world pack. */
+export const CAST = { alert: 95, world: 88, watch: 102, security: 97, business: 39, ai: 107, policy: 28, space: 71 };
+export const castFor = (topics) => { const t = topics.find((x) => CAST[x] !== undefined); return t ? `${PACK}:${CAST[t]}` : ""; };
 export const isAi = (id) => /^ai:/.test(id || "");
-/** What gets downloaded: each Piper voice on its own, or the studio set in one go. */
-export const unitOf = (id) => (id.startsWith("ai:kokoro:") ? "ai:kokoro" : id);
+/** What gets downloaded: a voice on its own, or the world pack or studio set in one go. */
+export const unitOf = (id) => (id.startsWith("ai:kokoro:") ? STUDIO_UNIT : id.startsWith(PACK) ? PACK : id);
 const WHY = { nogpu: "This browser can't use a graphics chip, which studio voices need.", slow: "This device is too slow for studio voices. The quick ones will run well.", silent: "Studio voices don't work with this graphics chip." };
 
 export class AiVoices {
@@ -51,9 +94,9 @@ export class AiVoices {
     if (now !== "loading") { this.set(unit, { is: "loading", part: 0, why: "" }); this.worker().postMessage({ type: "load", voice: id, unit }); }
     return wait;
   }
-  make(id, text, speed) {
+  make(id, text, speed, lively = 1) {
     const n = ++this.count;
-    return new Promise((done, fail) => { this.jobs.set(n, { done, fail }); this.worker().postMessage({ type: "make", id: n, voice: id, text, speed }); });
+    return new Promise((done, fail) => { this.jobs.set(n, { done, fail }); this.worker().postMessage({ type: "make", id: n, voice: id, text, speed, lively }); });
   }
   clear() { this.w?.postMessage({ type: "clear" }); }
   async forget() {

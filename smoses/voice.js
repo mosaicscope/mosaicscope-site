@@ -1,3 +1,5 @@
+import { calculate } from "./calc.js";
+import { moodOf, polish } from "./mood.js";
 // Ears and mouth for Smoses. Listening uses the browser's own speech features; speaking uses those or the AI voices in ai-voice.js.
 // Listener: keeps the microphone open and restarts itself. It only acts on a sentence with the wake word "Smoses" in it, or on
 // one said within a few seconds of the last command, so it ignores the room and its own voice.
@@ -35,6 +37,16 @@ export function parseCommand(said, awake = false) {
   // web addresses, before their dots are lost: "scan bbc.com", "add techcrunch dot com"
   const spoken = (hit ? text.slice(hit.index + hit[0].length) : text).toLowerCase().trim().replace(/[.!?]+$/, "").match(/^(?:please )?(add|scan|read|open|go to)(?: the| my)?(?: website| site| page)?\s+((?:[a-z0-9-]+(?:\s?dot\s?|\.))+[a-z]{2,}(?:\/\S*)?)$/);
   if (spoken) return out(spoken[1] === "add" ? "addsite" : "address", { arg: spoken[2].replace(/\s?dot\s?/g, ".") });
+  const raw = (hit ? text.slice(hit.index + hit[0].length) : text).trim().replace(/^(please|can you|could you) /i, "");
+  if (is(/^(go to sleep|sleep( mode| now)?|good ?night|(show|open)( me)?( the)? clock|clock|sleep screen)$/)) return out("rest");
+  if (is(/^(wake up|good morning|hello|hey|hi)$/)) return out("wake");
+  if (is(/^((go |make it )?full ?screen|(exit|leave|close) full ?screen)$/)) return out("fullscreen");
+  if (is(/^(what('?s| is| are you)( happening| going on| doing)( in the background| right now)?|what are you (up to|doing)|activity( log)?|show( me)?( the)? (activity|log))$/)) return out("log");
+  if (is(/^(what'?s|what is|how'?s) the (weather|temperature)\b/)) return out("weather");
+  if (is(/^(how fast is|test|show( me)?|check) (my|this|the) (computer|pc|laptop|phone|device|machine)\b/) || is(/^(computer|system) (stats|info|speed)$/)) return out("computer");
+  if (is(/^(open |start |show )?(the |a |my |new )*(writer|document|word|spreadsheet|sheet|excel|studio)s?$/)) return out("studio", { arg: /sheet|excel/.test(t) ? "sheet" : "doc" });
+  if (is(/^(fact ?check|check) (this|that|it|the (story|headline))$/)) return out("check");
+  if (calculate(raw) || /\bprimes? .*(below|under|up to|less than)\b/.test(t) || is(/^(define|definition of|meaning of|what does .+ mean$|fact[- ]?check|is it true|ask )/)) return out("ask", { arg: raw.replace(/^ask (me |you |about )?/i, "") });
   if (is(/^(close|turn off|stop)( the| my)? (web ?)?cam(era)?\b/)) return out("close");
   if (is(/^((open|turn on|use|start|show)( me)? )?(the |my )?(web ?)?cam(era)?$/) || is(/^(scan|read)( this| that| it)? (with|using|on|from) (the |my )?(web ?)?cam(era)?\b/)) return out("camera");
   if (is(/^(snap|capture|take (a |the )?(picture|photo|shot))\b/)) return out("snap");
@@ -52,7 +64,7 @@ export function parseCommand(said, awake = false) {
   if (flip && !/\bmic(rophone)?\b/.test(flip[2])) return out("site", { arg: flip[2].replace(/^the /, ""), on: flip[1] === "on" });
   const taste = t.match(/^(follow|unfollow|mute|unmute) (.+)$/);
   if (taste && topicIn(taste[2])) return out("taste", { arg: topicIn(taste[2]), value: { follow: 2, mute: -3 }[taste[1]] || 0 });
-  if (is(/^(stop listening|go to sleep|mic(rophone)? off|turn off the mic(rophone)?)\b/)) return out("sleep");
+  if (is(/^(stop listening|mic(rophone)? off|turn off the mic(rophone)?)\b/)) return out("sleep");
   if (is(/^(stop|quiet|shut up|shush|enough|cancel|be quiet)\b/)) return out("stop");
   if (is(/^(pause|hold on|wait)\b/)) return out("pause");
   if (is(/^(resume|continue|carry on|keep going|unpause)\b/)) return out("resume");
@@ -79,6 +91,7 @@ export function parseCommand(said, awake = false) {
   const find = t.match(/^(?:search|look|find|show me stories|any news|what'?s happening|what about|news)(?: for| about| on| with)*\s+(.+)$/);
   if (find && !/^(new|the latest)$/.test(find[1])) return out("search", { arg: find[1].replace(/^(anything|stories|news) (about|on) /, ""), read: !is(/^(search|show)/) });
   if (is(/\b(what'?s new|anything new|new stories|latest)\b/)) return out("filter", { arg: "new", read: !is(/^show/) });
+  if (is(/^(who|what|why|when|where|which|how|is|are|was|were|does|do|did|will|should)\b.* .+/)) return out("ask", { arg: raw });
   const topic = topicIn(t), read = is(/^(read|play|tell|give|brief)\b/);
   if (topic && (read || is(/^(show|open|go to|switch to|filter)\b/) || t.split(" ").length <= 3)) return out("filter", { arg: topic, read });
   if (is(/^(show|go to)\b.*\b(everything|all|top|home)\b/)) return out("filter", { arg: "top", read: false });
@@ -174,9 +187,9 @@ export class Speaker {
     if (this.audio?.state === "suspended") this.audio.resume().catch(() => {});
   }
   /** Resolves true when everything was said, false when it was cut short. */
-  say(text, voice = this.voice) {
+  say(text, voice = this.voice, tone = "calm") {
     if (!this.supported) return Promise.resolve(false);
-    this.stop();
+    this.stop(); this.tone = tone;
     const run = this.run, parts = [text].flat().flatMap((t) => sentences(t));
     this.speaking = true;
     return new Promise((done) => {
@@ -185,6 +198,7 @@ export class Speaker {
       if (this.ai && /^ai:/.test(voice)) this.sayAi(parts, voice, run, finish); else this.sayDevice(parts, voice, run, finish);
     });
   }
+  mood(line) { return this.expressive === false ? { speed: 1, pitch: 1, lively: 1, rest: 0.26 } : moodOf(line, this.tone); }
   sayDevice(parts, voice, run, finish) {
     if (!this.device) return finish(false);
     const step = (i) => {
@@ -193,7 +207,7 @@ export class Speaker {
       const u = (this.now = new SpeechSynthesisUtterance(speakable(parts[i])));   // kept on "this" so it isn't collected mid-sentence
       const v = this.voices().find((x) => x.voiceURI === voice);
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-GB";
-      u.rate = this.rate; u.pitch = this.pitch; u.volume = this.volume;
+      const m = this.mood(parts[i]); u.rate = Math.min(2, this.rate * m.speed); u.pitch = Math.min(2, this.pitch * m.pitch ** 2); u.volume = this.volume;
       u.onend = () => step(i + 1);
       u.onerror = (e) => {
         if (run === this.run && e.error === "not-allowed") this.onBlocked();
@@ -213,23 +227,30 @@ export class Speaker {
     if (this.audio.state !== "running") await Promise.race([this.audio.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
     if (run !== this.run) return finish(false);
     if (this.audio.state !== "running") { this.onBlocked(); return finish(false); }
-    const pitch = 1 + (this.pitch - 1) * 0.35, clips = [];       // pitch is a playback shift, with the speed corrected for it
-    const ask = (i) => { if (i < parts.length && !clips[i]) { clips[i] = this.ai.make(voice, speakable(parts[i]), this.rate / pitch); clips[i].catch(() => {}); } };
+    const base = 1 + (this.pitch - 1) * 0.35, clips = [], moods = parts.map((p) => this.mood(p)), pitch = (i) => base * moods[i].pitch;       // pitch is a playback shift, with the speed corrected for it
+    const ask = (i) => { if (i < parts.length && !clips[i]) { clips[i] = this.ai.make(voice, speakable(parts[i]), (this.rate * moods[i].speed) / pitch(i), moods[i].lively); clips[i].catch(() => {}); } };
     for (let i = 0; i < parts.length; i++) {
       ask(i); ask(i + 1); ask(i + 2);
       let clip; try { clip = await clips[i]; } catch { return run === this.run ? this.sayDevice(parts.slice(i), "", run, finish) : finish(false); }
       if (run !== this.run) return finish(false);
       this.onPart?.(parts[i]);
-      await this.playClip(clip, pitch);
+      await this.playClip(clip, pitch(i));
+      if (run === this.run && i < parts.length - 1) await new Promise((r) => setTimeout(r, (moods[i].rest * 1000) / this.rate));
       if (run !== this.run) return finish(false);
     }
     finish(true);
   }
-  playClip({ pcm, rate }, pitch) {
+  /** A little studio: takes out rumble, adds clarity, and keeps loud and quiet words close together. */
+  desk() {
+    if (this.gain) return; const a = this.audio, low = new BiquadFilterNode(a, { type: "highpass", frequency: 75 }), air = new BiquadFilterNode(a, { type: "highshelf", frequency: 5200, gain: 2 });
+    this.gain = new GainNode(a); this.input = low; low.connect(air).connect(new DynamicsCompressorNode(a, { threshold: -20, ratio: 2.6, attack: 0.004, release: 0.16, knee: 10 })).connect(this.gain).connect(a.destination);
+  }
+  playClip({ pcm: rough, rate }, pitch) {
+    const pcm = polish(rough, rate); this.desk();
     return new Promise((done) => {
       const buffer = this.audio.createBuffer(1, Math.max(1, pcm.length), rate), node = (this.node = this.audio.createBufferSource());
       buffer.copyToChannel(pcm, 0);
-      node.buffer = buffer; node.playbackRate.value = pitch; this.gain ??= new GainNode(this.audio); this.gain.gain.value = this.volume; this.gain.disconnect(); this.gain.connect(this.audio.destination); node.connect(this.gain);
+      node.buffer = buffer; node.playbackRate.value = pitch; this.gain.gain.value = this.volume; node.connect(this.input);
       node.onended = done; node.start();
     });
   }

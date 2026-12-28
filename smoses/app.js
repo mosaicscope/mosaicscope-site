@@ -1,20 +1,33 @@
 // Smoses: loads the news, keeps it fresh, scans pages without their ads, reads it out and does what you say.
-import { TOPICS, ago, briefing, buildStories, canonical, cluster, emptyPrefs, freshStories, frontPage, current as stillOn, learn, topicsOf } from "./engine.js";
-import { AI_VOICES, AiVoices, isAi, unitOf } from "./ai-voice.js";
+import { TOPICS, words, ago, briefing, buildStories, canonical, cluster, emptyPrefs, freshStories, frontPage, current as stillOn, learn, topicsOf } from "./engine.js";
+import { AI_VOICES, AiVoices, PACK_UNIT, STUDIO_UNIT, castFor, isAi, unitOf } from "./ai-voice.js";
 import { Account } from "./account.js";
 import { askWiki } from "./wiki.js";
 import { justFacts } from "./digest.js";
+import { about, cores, rival, setShare, testCpu, testGpu } from "./bench.js";
+import { Brain } from "./brain.js";
+import { companion } from "./companion.js";
+import { askGoogle } from "./google.js";
+import { Log } from "./log.js";
+import { toneOf } from "./mood.js";
+import { Rest } from "./rest.js";
+import { FACES } from "./scene.js";
+import { isQuiet, sayTime, slot, worthSaying } from "./schedule.js";
+import { setup } from "./setup.js";
 import { Camera, readPicture } from "./camera.js";
 import { Listener, Speaker, parseCommand, sentences, setNicknames } from "./voice.js";
 
+AbortSignal.timeout ??= (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };       // older devices
+
 const $ = (id) => document.getElementById(id);
+const diary = new Log(), log = (text, kind) => diary.add(text, kind);
 const REFRESH = 2 * 60e3, PAGE = 30, KEEP = 1200, MAX_SITES = 20;
 const AWAKE = 9000;                    // after a command you can follow up without the name for this long
 
 /* ---------- what's remembered on this device ---------- */
 const recall = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or off: carry on without it */ } };
-const prefs = { ...emptyPrefs(), sites: [], names: [], saved: [], opened: [], rate: 1, pitch: 1, volume: 1, voice: "", cohost: "", ai: [], noAi: false, freeOnly: true, auto: false, mic: false, full: false, scan: true, pics: true, blocked: 0, ...recall("smoses-prefs", {}) };
+const prefs = { ...emptyPrefs(), sites: [], names: [], saved: [], opened: [], rate: 1, pitch: 1, volume: 1, voice: "", cohost: "", ai: [], noAi: false, freeOnly: false, mic: false, setUp: false, how: "big", every: 0, clock: 0, quietFrom: "22:00", quietTo: "07:00", expressive: true, cast: false, face: "diver", restAfter: 10, kiosk: false, h24: false, place: null, font: "standard", size: 1, light: true, keys: true, brain: "", google: "", power: 1, full: false, scan: true, pics: true, blocked: 0, ...recall("smoses-prefs", {}) };
 const savePrefs = () => { prefs.opened = prefs.opened.slice(-400); prefs.hidden = prefs.hidden.slice(-400); store("smoses-prefs", prefs); account?.touch(); };
 let account = null;
 
@@ -41,7 +54,7 @@ async function loadSite(site, now) {
 async function refresh(byHand = false) {
   if (loading) return;
   loading = true;
-  const voice = lastByVoice;
+  const voice = lastByVoice; log("Checking your websites for news", "busy");
   try {
     const now = Date.now(), first = !feed.items.length, mine = prefs.sites.filter((s) => switchedOn(s.id));
     const desks = ["tech", "world", "watch", "alert"], got = await Promise.allSettled([...desks.map((d) => api(`api/news?desk=${d}`)), ...mine.map((s) => loadSite(s, now))]), own = got.slice(4);
@@ -57,15 +70,17 @@ async function refresh(byHand = false) {
     const all = new Map([...feed.items.filter((i) => !live.has(i.source)), ...base.items, ...own.flatMap((o) => o.value || [])].map((i) => [i.source + " " + canonical(i.url), i]));
     feed = { updated: now, sources, items: [...all.values()].filter((i) => by.has(i.source) && stillOn(i, by.get(i.source), now)).sort((a, b) => /watch|alert/.test(by.get(b.source).desk) - /watch|alert/.test(by.get(a.source).desk) || b.time - a.time).slice(0, KEEP) };
     store("smoses-feed", feed);
+    for (const s of sources) { const was = down.has(s.id); if (!switchedOn(s.id)) continue; if (!s.ok && !was) { down.add(s.id); log(`${s.name} isn't answering. I'll keep trying it.`, "bad"); } else if (s.ok && was) { down.delete(s.id); log(`${s.name} is back.`); } }
     failed = false;
     rebuild();
     const arrived = first ? [] : freshStories(stories, seen);
     for (const s of arrived) fresh.set(s.id, s);
     if (arrived.length && !byHand && busyReading()) waiting += arrived.length; else { waiting = 0; render(); }
     if (byHand) await tell(arrived.length ? `${arrived.length} new ${arrived.length === 1 ? "story" : "stories"}.` : "You're up to date.", voice);
-    if (arrived.length && prefs.auto) announce(arrived);
+    log(`Checked ${sources.filter((s) => switchedOn(s.id) && s.ok).length} websites. ${arrived.length ? `${arrived.length} new ${arrived.length === 1 ? "story" : "stories"}` : "Nothing new"}.`);
+    if (arrived.length) announce(arrived);
   } catch {
-    failed = true;
+    failed = true; log("Couldn't reach the news. I'll try again in two minutes.", "bad");
     if (byHand) tell("I couldn't reach the news. I'll keep trying.", voice);
     if (!feed.items.length) render();
   }
@@ -73,6 +88,7 @@ async function refresh(byHand = false) {
   status();
   if ($("settings").open) drawSites();
 }
+const down = new Set();
 // don't shuffle the page under someone who is partway down it
 const busyReading = () => scrollY > 300 || document.body.classList.contains("is-open") || $("stories").contains(document.activeElement) || $("settings").open;
 const rebuild = () => { stories = buildStories(feed.items, feed.sources, prefs); };
@@ -152,7 +168,7 @@ function show(next, q = "") {
 const fetched = new Map();             // address to the page, shared by the reader and Just the facts
 function getPage(url) {
   if (!fetched.has(url)) {
-    const p = api(`api/page?url=${encodeURIComponent(url)}`).then((page) => { prefs.blocked += page.blocked.ads + page.blocked.trackers; savePrefs(); return page; });
+    const p = api(`api/page?url=${encodeURIComponent(url)}`).then((page) => { prefs.blocked += page.blocked.ads + page.blocked.trackers; savePrefs(); const n = page.blocked.ads + page.blocked.trackers; log(`Read a page on ${new URL(url).hostname.replace(/^www\./, "")}${n ? ` and blocked ${n} ads and trackers` : ""}`); return page; });
     p.catch(() => fetched.delete(url));                  // a failure can be tried again
     fetched.set(url, p);
     if (fetched.size > 80) fetched.delete(fetched.keys().next().value);
@@ -171,13 +187,28 @@ function scan(s) {
     // locked, or closed to apps: see whether another website has the same story free to read in full
     if (!page || page.partial) for (const l of rivals(s, page)) {
       const other = await getPage(l.url).catch(() => null);
-      if (other?.body.length && !other.partial) { Object.assign(job, { from: l, locked: true }); page = other; error = ""; break; }
+      if (other?.body.length && !other.partial) { Object.assign(job, { from: l, locked: true }); page = other; error = ""; log(`${nameOf(s.source)} keeps this one locked. Found it free at ${nameOf(l.source)}.`); break; }
     }
+    if (!job.from && (!page || page.partial) && !s.id.startsWith("scan ")) { Object.assign(job, { digging: true }); infoFor(s, job); }
     Object.assign(job, page ? { busy: false, page } : { busy: false, error });
   })().then(() => { if (current?.id === s.id) drawReader(true); });
   pages.set(s.id, job);
   if (pages.size > 60) pages.delete(pages.keys().next().value);
   return job.wait;
+}
+/** Locked everywhere you follow: leave the article alone, and gather the same information from places that give it away. */
+async function infoFor(s, job) {
+  log(`${nameOf(s.source)} keeps this one locked. Gathering the information from free places.`, "busy");
+  const want = [...words(s.title)].slice(0, 7).join(" "), found = [];
+  const [r, wiki, google] = await Promise.all([api(`api/research?q=${encodeURIComponent(want || s.title)}`).catch(() => null), askWiki(s.title), prefs.google ? askGoogle(prefs.google, `What are the key facts behind this news story, from sources that are free to read? "${s.title}". ${s.text}`).catch(() => null) : null]);
+  const reads = await Promise.all((r?.news || []).slice(0, 5).map((n) => getPage(n.url).then((page) => ({ source: `page:${n.site}`, body: page.partial ? [] : page.body }), () => null)));
+  if (s.text) found.push({ source: s.source, body: [{ kind: "text", text: s.text }] });
+  found.push(...reads.filter((p) => p?.body.length), ...(wiki || []).slice(0, 2).map((w) => ({ source: "page:Wikipedia", body: [{ kind: "text", text: w.text }] })));
+  const d = justFacts(s.title, found);
+  if (d.facts.length) job.digest = { ...d, read: found.map((p) => p.source) };
+  job.info = google?.text || ""; job.infoFrom = google?.sources || []; job.digging = false;
+  log(d.facts.length || job.info ? "Got the information without the locked page." : "Nobody else has published this one yet.", d.facts.length || job.info ? "ok" : "bad");
+  if (current?.id === s.id) drawReader(true);
 }
 /** Other websites' versions of this story: the ones already merged with it, or the closest match in today's news. */
 function rivals(s, page) {
@@ -341,6 +372,7 @@ const spans = (text) => sentences(text).flatMap((t) => [el("span", { className: 
 function drawReader(keepPlace = false) {
   const s = current, box = $("reader"), top = box.scrollTop;
   if (!s) return box.replaceChildren();
+  if (s.tool) { box.replaceChildren(...helper.draw(s)); if (keepPlace) box.scrollTop = top; return; }
   if (s.research) { drawResearch(s, pages.get(s.id)); if (keepPlace) box.scrollTop = top; return; }
   const job = pages.get(s.id), page = job?.page, others = s.links.filter((l) => l.url !== s.url);
   if (job?.from) others.sort((a, b) => (b.url === job.from.url) - (a.url === job.from.url));
@@ -351,16 +383,17 @@ function drawReader(keepPlace = false) {
   else if (page) {
     const n = page.blocked.ads + page.blocked.trackers;
     bar = page.note ? el("p", { className: "scanbar", textContent: page.note }) : el("p", { className: "scanbar" }, n ? el("b", { textContent: `${n} ads and trackers blocked. ` }) : "No ads found. ",
-      job.from ? `${nameOf(s.source)} keeps this story locked, so here is ${nameOf(job.from.source)}'s free version.` : page.partial ? "This website keeps the rest for subscribers, and none of your other websites has a free version yet." : "");
+      job.from ? `${nameOf(s.source)} keeps this story locked, so here is ${nameOf(job.from.source)}'s free version.` : page.partial ? `${nameOf(s.source)} keeps the article for subscribers. ${job.digging ? "Gathering the information from free places." : job.digest || job.info ? "Here's the information from free places instead." : "No free website has this information yet."}` : "");
   }
   const copy = page?.body.length ? page.body.map((b) => el(b.kind === "heading" ? "h3" : "p", { className: b.kind === "item" ? "item" : "" }, ...spans(b.text))) : s.text ? [el("p", {}, ...spans(s.text))] : [];
   box.replaceChildren(...[
     image && prefs.pics ? picture(image) : null,
     el("p", { className: "meta" }, el("b", { textContent: nameOf(s.source) }), el("span", { textContent: when(s) }), topics ? el("span", { textContent: topics }) : null),
     el("h2", { className: "line", textContent: s.title }),
-    el("div", { className: "acts" }, key("Listen", () => play([s], 0, { full: true })), s.whole || page?.note ? null : key("Just the facts", () => showFacts(s, false)), page || job?.busy || s.whole ? null : key("Scan full page", () => { scan(s); drawReader(); }),
+    el("div", { className: "acts" }, key("Listen", () => play([s], 0, { full: true })), s.whole || page?.note ? null : key("Just the facts", () => showFacts(s, false)), s.id.startsWith("text ") ? null : key("Ask about it", () => helper.guide(s)), page || job?.busy || s.whole ? null : key("Scan full page", () => { scan(s); drawReader(); }),
       key(isSaved(s) ? "Saved" : "Save", () => toggleSave(s), isSaved(s)), key("More like this", () => like(s)), key("Not interested", () => dislike(s))),
-    bar, job?.digest?.facts.length ? factsBox(job.digest) : null,
+    bar, job?.info ? el("section", { className: "facts" }, el("h3", { textContent: "The information" }), ...job.info.split(/\n+/).map((t) => el("p", {}, ...spans(t))), el("p", { className: "who", textContent: "Written by Google Gemini from a live search. It can be wrong, so check the sources." }), el("ul", { className: "others" }, ...job.infoFrom.map((x) => el("li", {}, link(x.url, x.title))))) : null,
+    job?.digest?.facts.length ? factsBox(job.digest) : null,
     copy.length ? el("div", { className: "copy" }, ...copy) : null,
     page?.headlines.length ? el("h4", { textContent: "On this page" }) : null,
     page?.headlines.length ? el("ul", { className: "others" }, ...page.headlines.map((h) => el("li", {}, el("a", { href: h.url, textContent: h.title, className: "line", onclick(e) { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); scanAddress(h.url); } })))) : null,
@@ -398,9 +431,9 @@ function dislike(s) { learn(prefs, s, -2); if (current?.id === s.id) current = n
 /* ---------- reading out loud ---------- */
 const player = { list: [], at: -1, on: false, facts: false, headlines: false, full: false, run: null };
 let announcements = [], lastByVoice = false;
-const ai = new AiVoices(onVoice);
+const ai = new AiVoices(onVoice), brain = new Brain(onBrain);
 const speaker = new Speaker({ ai, onPart: glow, onBlocked() { player.on = false; caption("Your browser is blocking sound. Tap play once to allow it."); controls(); } });
-Object.assign(speaker, { rate: prefs.rate, pitch: prefs.pitch, volume: prefs.volume, voice: prefs.voice });
+Object.assign(speaker, { rate: prefs.rate, pitch: prefs.pitch, volume: prefs.volume, voice: prefs.voice, expressive: prefs.expressive });
 setNicknames(prefs.names);
 
 const caption = (text) => { $("say").textContent = text; };
@@ -409,6 +442,7 @@ async function tell(text, aloud = false) { caption(text); if (aloud && !player.o
 
 function script(s) {
   const title = /[.?!…]$/.test(s.title) ? s.title : `${s.title}.`;
+  if (s.tool) return pages.get(s.id)?.speak || [title];
   if (player.headlines) return [title];
   if (s.research) {
     const { found: r, digest: g, mine } = pages.get(s.id) || {}; if (!r) return [title];
@@ -419,10 +453,12 @@ function script(s) {
   if (d) return [title, d.read.length > 1 ? `Here's what ${d.read.length} websites report.` : `This is from ${nameOf(d.read[0])} alone.`, ...d.facts.map((f) => f.text), ...(d.why.length ? ["And why.", ...d.why.map((f) => f.text)] : [])];
   const others = s.outlets.filter((o) => o !== s.source && o !== "hn").length;
   const job = player.full ? pages.get(s.id) : null, page = job?.page;
+  if (player.full && page?.partial && (job.info || job.digest)) return [`${nameOf(s.source)} keeps this article for subscribers, so here's the information.`, title, ...(job.info ? [job.info] : job.digest.facts.map((f) => f.text))];
   const body = page?.body.length ? page.body.map((b) => b.text) : page?.headlines.length ? ["Here's what's on the page.", ...page.headlines.map((h) => (/[.?!…]$/.test(h.title) ? h.title : `${h.title}.`))] : [s.text];
   return [`From ${nameOf(job?.from?.source || s.source)}${others ? ` and ${others} other${others === 1 ? "" : "s"}` : ""}.`, title, ...body].filter(Boolean);
 }
 async function play(list, from, { headlines = false, facts = false, full = prefs.full } = {}) {
+  if (speaker.supported && list.length) log(`Reading ${list.length === 1 ? `“${list[0].title.slice(0, 60)}”` : `${list.length} stories`} to you`);
   if (!speaker.supported) return caption("This browser can't read out loud. Try Chrome, Edge or Safari.");
   if (!list.length) return tell("There's nothing here to read.", lastByVoice);
   speaker.stop();
@@ -438,7 +474,8 @@ async function play(list, from, { headlines = false, facts = false, full = prefs
     }
     caption(list.length > 1 ? `Reading ${player.at + 1} of ${list.length}` : "Reading");
     // with a co-host, the two voices take turns
-    const done = await speaker.say(script(s), prefs.cohost && player.at % 2 ? prefs.cohost : prefs.voice);
+    const role = prefs.cast && prefs.ai.includes(PACK_UNIT) ? castFor(s.topics) : "";
+    const done = await speaker.say(script(s), role || (prefs.cohost && player.at % 2 ? prefs.cohost : prefs.voice), s.tool || s.research ? "calm" : toneOf(s));
     if (player.run !== run) return;             // something else took over
     if (!done) { player.on = false; mark(); return controls(); }
     if (!prefs.opened.includes(s.id)) { prefs.opened.push(s.id); savePrefs(); }
@@ -473,16 +510,28 @@ function mark(scroll = false) {
   }
 }
 
-/** Speak up about new arrivals, but only ones worth interrupting for: several websites, or straight into the top ten. */
+/** New arrivals: say them now, or hold them for the next slot or until quiet hours end. Emergencies never wait. */
+let held = [], lastClock = null, lastSlot = null, timeDue = false;
 function announce(arrived) {
-  const top = new Set(stories.slice(0, 10).map((s) => s.id));
-  announcements.push(...arrived.filter((s) => s.urgent || s.outlets.length > 1 || top.has(s.id)).sort((a, b) => b.urgent - a.urgent).slice(0, 3));
+  const list = worthSaying(arrived, prefs.how, new Set(stories.slice(0, 10).map((s) => s.id))), now = list.filter((s) => s.urgent), later = list.filter((s) => !s.urgent), quiet = isQuiet(new Date(), prefs.quietFrom, prefs.quietTo);
+  announcements.push(...now.slice(0, 3));
+  if (!later.length) { /* nothing more */ } else if (prefs.every || quiet) { held = [...later, ...held].slice(0, 40); log(`Holding ${held.length} ${held.length === 1 ? "story" : "stories"} to tell you ${quiet ? "after quiet hours" : "at the next update"}`); } else announcements.push(...later.slice(0, 3));
   speakAnnouncements();
 }
-function speakAnnouncements() {
-  if (player.on || speaker.speaking || !announcements.length) return;
-  const list = announcements.splice(0);
-  speaker.say(list[0].urgent ? "Emergency alert." : "New story.").then((ok) => ok && !player.on && play(list, 0, { full: false }));
+function tick() {
+  const now = new Date(), quiet = isQuiet(now, prefs.quietFrom, prefs.quietTo), c = `${prefs.clock} ${slot(now, prefs.clock)}`, n = `${prefs.every} ${slot(now, prefs.every)}`;
+  if (lastClock !== null && c !== lastClock && c.split(" ")[0] === lastClock.split(" ")[0] && prefs.clock && !quiet) timeDue = true;
+  if (held.length && !quiet && (n !== lastSlot || !prefs.every)) { announcements.push(...held.splice(0).sort((a, b) => b.score - a.score).slice(0, 5)); }
+  lastClock = c; lastSlot = n; speakAnnouncements(); keepScreenOn();
+  if (prefs.restAfter && !rest.on && Date.now() - touched > prefs.restAfter * 60e3 && !player.on && !speaker.speaking && !document.hidden && !$("camera").open && !$("setup").open) rest.open();
+}
+async function speakAnnouncements() {
+  if (player.on || speaker.speaking || $("setup").open || !(announcements.length || timeDue)) return;
+  if (timeDue) { timeDue = false; log("Said the time"); if (!(await speaker.say(sayTime(new Date()))) || player.on) return; }
+  const list = announcements.splice(0); if (!list.length) return;
+  log(`Told you about ${list.length} new ${list.length === 1 ? "story" : "stories"}`);
+  const ok = await speaker.say(list[0].urgent ? "Emergency alert." : list.length === 1 ? "New story." : `${list.length} new stories.`, undefined, list[0].urgent ? "urgent" : "calm");
+  if (ok && !player.on) play(list, 0, { full: false });
 }
 
 /* ---------- listening ---------- */
@@ -503,11 +552,11 @@ const listener = new Listener({
     if (state === "retrying") caption("Lost the speech service. Reconnecting.");
     if (state === "blocked") caption("The microphone is blocked. Allow it for this site in your browser's settings, then press the mic again.");
     if (state === "nomic") caption("No microphone found.");
-    if (!on) { wakeLock?.release().catch(() => {}); wakeLock = null; }
+    if (!on && !rest.on && !prefs.kiosk) { wakeLock?.release().catch(() => {}); wakeLock = null; }
   },
 });
 async function keepScreenOn() {        // a phone that locks its screen stops listening
-  if (!listener.on || wakeLock || document.visibilityState !== "visible") return;
+  if (!(listener.on || rest.on || prefs.kiosk) || wakeLock || document.visibilityState !== "visible") return;
   try { wakeLock = await navigator.wakeLock?.request("screen"); wakeLock?.addEventListener("release", () => { wakeLock = null; }); } catch { /* battery saver says no */ }
 }
 async function setMic(on) {
@@ -522,8 +571,17 @@ function obey(c, said) {
   const playing = player.on || player.at >= 0 ? player.list[player.at] : null;
   const pick = (n) => (n ? visible()[n - 1] : (player.on ? playing : current) || visible()[0]);
   const say = (t) => { if (player.on) halt(null); return tell(t, true); };
+  if (rest.on && !["wake", "rest", "time", "weather", "stop", "volume"].includes(c.cmd)) rest.close();
   switch (c.cmd) {
-    case "wake": return say("Yes?");
+    case "wake": if (rest.on) { rest.wake(); return; } return say("Yes?");
+    case "rest": halt(null); return rest.open();
+    case "log": openSettings("activity"); return say(diary.latest(3).join(". ") || "Nothing yet.");
+    case "weather": { const w = rest.sky; return say(w ? `It's ${w.now} degrees. ${w.word}. High of ${w.high}, low of ${w.low}.` : "Turn on weather in Screen settings and I'll tell you."); }
+    case "computer": openSettings("computer"); return runSpeed().then((t) => say(t));
+    case "studio": location.href = `office.html#${c.arg}`; return;
+    case "fullscreen": return fullScreen();
+    case "check": { const s = pick(0); return s ? helper.ask(`Fact check: ${s.title}`, { aloud: true, about: s }) : say("Pick a story first."); }
+    case "ask": return helper.ask(c.arg, { aloud: true, about: /\b(this|that|it|they|he|she|them)\b/i.test(c.arg) ? (current?.tool ? current : pick(0)) : null });
     case "sleep": halt(null); return setMic(false);
     case "stop": halt(); player.list = []; player.at = -1; return controls();
     case "pause": return halt("Paused. Say “Smoses, continue”.");
@@ -605,10 +663,10 @@ function openSettings(tab) {
   $("set-topics").replaceChildren(...TOPICS.map((t) => el("div", { className: "taste" }, el("span", { textContent: t.name }),
     choices(t.name, [["Mute", -3], ["Normal", 0], ["Follow", 2]], prefs.topics[t.id] || 0, (v) => { prefs.topics[t.id] = v; savePrefs(); redraw(); }))));
   $("set-muted").value = prefs.muted.join(", "); $("set-names").value = prefs.names.join(", ");
-  $("set-auto").checked = prefs.auto; $("set-scan").checked = prefs.scan; $("set-junk").checked = !prefs.junk; $("set-free").checked = prefs.freeOnly; $("set-pics").checked = prefs.pics;
+  $("set-scan").checked = prefs.scan; $("set-junk").checked = !prefs.junk; $("set-free").checked = prefs.freeOnly; $("set-pics").checked = prefs.pics;
   $("bookmarklet").href = `javascript:(()=>{const a=[...document.querySelectorAll('article,main')].sort((a,b)=>b.innerText.length-a.innerText.length)[0]||document.body;window.open(${JSON.stringify(new URL("./#read=", location.href.split(/[?#]/)[0]).href)}+encodeURIComponent(JSON.stringify({t:document.title,u:location.href,x:a.innerText.slice(0,80000)})),'smoses')})()`;
   $("blocked-total").textContent = prefs.blocked.toLocaleString();
-  setRate(prefs.rate); setPitch(prefs.pitch); drawSites(); drawVoices(); note("");
+  setRate(prefs.rate); setPitch(prefs.pitch); drawSites(); drawVoices(); drawSpeak(); drawScreen(); drawComputer(); drawHelper(); drawLog(); note("");
   pickTab(tab);
   if (!$("settings").open) $("settings").showModal();
 }
@@ -659,52 +717,113 @@ async function addSite(text) {
     refresh();
   } catch (e) { note(e.known ? e.message : "Couldn't reach the scanner. Try again.", true); }
 }
-const HELLO = "Good evening. Here is the latest from Smoses News.";
-function voiceRow(id, name, about, known) {
-  const isMain = id === prefs.voice && known, isCo = id === prefs.cohost;
-  const set = (main, co) => { prefs.voice = speaker.voice = main; prefs.cohost = co; savePrefs(); drawVoices(); };
-  const keys = [key("Hear it", () => { if (player.on) halt(null); speaker.say(HELLO, id); }),
-    key("Main", () => set(isMain ? "" : id, isCo ? "" : prefs.cohost), isMain), key("Co-host", () => set(isMain ? "" : prefs.voice, isCo ? "" : id), isCo)];
-  for (const k of keys) k.setAttribute("aria-label", `${k.textContent}: ${name}`);
-  return el("li", { className: "voice" }, el("div", { className: "voice__name" }, el("b", { textContent: name }), el("span", { textContent: about })), ...keys);
+const hello = (v) => `${greeting(new Date().getHours()).replace("night", "evening")}. I'm ${v?.name || "your newsreader"}, and here is the latest from Smoses News.`;
+const voiceOf = (id) => AI_VOICES.find((v) => v.id === id);
+let choosingCo = false, voiceKind = "all", gpu = null;       // gpu is null until we know whether this browser can use a graphics chip
+const portrait = (v, big) => { const p = el("span", { className: `face${big ? " face--big" : ""}` }); p.style.backgroundPosition = `${((v.face % 8) / 7) * 100}% ${(Math.floor(v.face / 8) / 6) * 100}%`; return p; };
+function voiceCard(v) {
+  const s = ai.of(v.id), have = prefs.ai.includes(unitOf(v.id)), busy = s.is === "loading" && !have;
+  const b = el("button", { type: "button", className: `voicecard${have ? "" : " is-away"}`, onclick: () => chooseVoice(v) }, portrait(v), el("b", { textContent: v.name }), el("span", { textContent: v.id === prefs.cohost ? "Second voice" : busy ? (s.part ? `${Math.round(s.part * 100)}%` : "Starting") : s.is === "failed" && !have ? "Try again" : v.from }));
+  b.dataset.voice = v.id; b.setAttribute("aria-pressed", String(v.id === prefs.voice || v.id === prefs.cohost)); b.setAttribute("aria-label", `${v.name}, ${v.about.toLowerCase()}${have ? "" : `, download ${v.mb} megabytes`}`);
+  return b;
 }
-function aiRow(v) {
-  const s = ai.of(v.id), have = prefs.ai.includes(unitOf(v.id));
-  if (have && s.is !== "failed") return voiceRow(v.id, v.name, `${v.about}, ${v.licence}`, true);
-  const busy = s.is === "loading", b = key(busy ? (s.part ? `${Math.round(s.part * 100)}%` : "Starting") : s.is === "failed" ? "Try again" : `Get, ${v.mb} MB`, () => getVoice(v.id));
-  b.disabled = busy; b.setAttribute("aria-label", `${b.textContent}: ${v.name}`);
-  return el("li", { className: "voice" }, el("div", { className: "voice__name" }, el("b", { textContent: v.name }), el("span", { className: s.is === "failed" ? "is-bad" : "", textContent: s.is === "failed" ? s.why : `${v.about}, ${v.licence}` })), b);
+async function chooseVoice(v) {
+  speaker.unlock(); if (player.on) halt(null);
+  if (!prefs.ai.includes(unitOf(v.id)) || ai.of(v.id).is === "failed") return getVoice(v.id, choosingCo);
+  useVoice(v.id, choosingCo); speaker.say(hello(v), v.id, "bright");
 }
-async function getVoice(id) {
-  speaker.unlock();
-  if (!(await ai.load(id))) return;
+function useVoice(id, second) { if (second) prefs.cohost = prefs.voice === id ? "" : id; else { prefs.voice = speaker.voice = id; if (prefs.cohost === id) prefs.cohost = ""; } choosingCo = false; savePrefs(); drawVoices(); status(); }
+async function getVoice(id, second = false, silent = false) {
+  if (!silent) speaker.unlock(); const v = voiceOf(id); log(`Downloading ${v.pack ? "the world voices" : v.studio ? "the studio voices" : `${v.name}'s voice`}`, "busy");
+  if (!(await ai.load(id))) { log("That voice didn't finish downloading. Tap it to try again.", "bad"); return; }
   if (!prefs.ai.includes(unitOf(id))) prefs.ai.push(unitOf(id));
-  if (!isAi(prefs.voice)) prefs.voice = speaker.voice = id;       // you asked for it, so it takes over from the device's voice
-  savePrefs(); drawVoices(); status();
-  if (!player.on && $("settings").open) speaker.say(HELLO, id);
+  log(`${v.pack ? "World voices" : v.studio ? "Studio voices" : `${v.name}'s voice`} ready to use`);
+  if (silent) { savePrefs(); return status(); }
+  useVoice(id, second); if (!player.on && ($("settings").open || $("setup").open)) speaker.say(hello(v), id, "bright");
 }
 /** Called as a voice downloads. */
 function onVoice(unit, s) {
-  if (!$("settings").open) return;
-  const first = AI_VOICES.find((v) => unitOf(v.id) === unit), b = first && $("ai-voices").querySelector(`[aria-label$=": ${first.name}"]`);
-  if (s.is === "loading" && s.part && b?.disabled) b.textContent = `${Math.round(s.part * 100)}%`; else drawVoices();
+  const card = document.querySelector(`dialog[open] .voicecard[data-voice^="${unit}"]`); if (!card) return;
+  if (s.is === "loading" && s.part) for (const c of document.querySelectorAll(`dialog[open] .voicecard[data-voice^="${unit}"]`)) c.lastChild.textContent = `${Math.round(s.part * 100)}%`; else drawVoices();
 }
-let gpu = null;                          // null until we know whether this browser can use a graphics chip
+function faces(short = false) {
+  const fits = (v) => voiceKind === "all" || v.who === voiceKind, group = (title, text, list) => (list.length ? [el("h3", { textContent: title }), el("p", { textContent: text }), el("div", { className: "faces" }, ...list.map(voiceCard))] : []);
+  const list = AI_VOICES.filter(fits), now = voiceOf(prefs.voice), box = el("div", { className: "voicebox" });
+  if (!ai.supported) { box.append(el("p", { textContent: "This browser can't run AI voices, so your device's own voice will read." })); return box; }
+  box.append(el("div", { className: "nowvoice" }, now ? portrait(now, true) : null, el("div", {}, el("b", { textContent: now ? now.name : "Your device's own voice" }), el("span", { className: "who", textContent: now ? `${now.about}, ${now.licence}` : "Pick a face below for a natural AI voice" }), prefs.cohost ? el("span", { className: "who", textContent: `Second voice: ${voiceOf(prefs.cohost)?.name || "a device voice"}` }) : null),
+    short ? null : key("Hear it", () => { if (player.on) halt(null); speaker.say(hello(now), prefs.voice, "bright"); }), short ? null : key(choosingCo ? "Now tap a face" : prefs.cohost ? "Remove second voice" : "Add a second voice", () => { if (prefs.cohost) { prefs.cohost = ""; savePrefs(); } else choosingCo = !choosingCo; drawVoices(); }, choosingCo)));
+  box.append(choices("Show", [["All", "all"], ["Women", "woman"], ["Men", "man"]], voiceKind, (v) => { voiceKind = v; drawVoices(); }));
+  box.append(...group("Clearest", "The cleanest recordings. 114 MB each.", list.filter((v) => v.mb === 114)), ...group("Quick to get", "Good on older devices. 63 MB each.", list.filter((v) => v.mb === 63)),
+    ...group("Voices of the world", "One 77 MB download gets you all of them.", list.filter((v) => v.pack)), ...(gpu || prefs.ai.includes(STUDIO_UNIT) ? group("Studio", "The richest, for computers with a graphics chip. One 325 MB download gets all of them.", list.filter((v) => v.studio)) : []));
+  return box;
+}
 function drawVoices() {
-  if (gpu === null) { gpu = false; navigator.gpu?.requestAdapter().then((a) => { gpu = !!a; if (gpu) drawVoices(); }).catch(() => {}); }
-  const studioReady = prefs.ai.includes("ai:kokoro"), studio = AI_VOICES.filter((v) => v.studio);
-  $("ai-voices").replaceChildren(...(ai.supported ? AI_VOICES.filter((v) => !v.studio).map(aiRow) : [el("li", { className: "voice" }, "This browser can't run AI voices.")]));
-  if (ai.supported && (gpu || studioReady)) $("ai-voices").append(...(studioReady ? studio.map(aiRow) : [aiRow({ ...studio[0], name: "Studio set", about: `${studio.length} richer voices, for computers with a graphics chip` })]));
+  if (gpu === null) { gpu = false; navigator.gpu?.requestAdapter().then((a) => { gpu = !!a; if (gpu) { drawVoices(); drawHelper(); } }).catch(() => {}); }
+  if ($("setup").open) return welcome.redraw();
+  const focus = document.activeElement?.dataset?.voice; $("ai-voices").replaceChildren(faces());
+  if (focus) $("ai-voices").querySelector(`[data-voice="${focus}"]`)?.focus({ preventScroll: true });
   $("forget-ai").hidden = !prefs.ai.length;
   const list = speaker.voices(), region = (l) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(l.split(/[-_]/)[1]); } catch { return l; } };
-  if (!list.length) return $("voices").replaceChildren(el("li", { className: "voice" }, el("div", { className: "voice__name" }, el("b", { textContent: "Your device's standard voice" }), el("span", { textContent: speaker.device ? "This browser hasn't offered any others." : "This browser has no voices of its own. Get an AI voice above." }))));
-  $("voices").replaceChildren(...list.map((v) => voiceRow(v.voiceURI, v.name.replace(/^(Microsoft|Google) /, "").replace(/ Online \(Natural\).*| - English.*/, ""), region(v.lang) || v.lang, true)));
+  const row = (id, name, from) => el("li", { className: "voice" }, el("div", { className: "voice__name" }, el("b", { textContent: name }), el("span", { textContent: from })), key("Hear it", () => { if (player.on) halt(null); speaker.say(hello(), id); }), key("Use", () => useVoice(id, false), prefs.voice === id));
+  $("voices").replaceChildren(...(list.length ? list.map((v) => row(v.voiceURI, v.name.replace(/^(Microsoft|Google) /, "").replace(/ Online \(Natural\).*| - English.*/, ""), region(v.lang) || v.lang)) : [row("", "Standard voice", speaker.device ? "The one your device came with" : "This browser has no voice of its own")]));
+}
+
+/* ---------- speaking up, screen, computer, activity ---------- */
+const pickRow = (name, options, k, after) => el("div", { className: "taste" }, el("span", { textContent: name }), choices(name, options, prefs[k], (v) => { prefs[k] = v; savePrefs(); after?.(); }));
+const flick = (name, k, after) => { const i = el("input", { type: "checkbox", checked: !!prefs[k], onchange() { prefs[k] = i.checked; savePrefs(); after?.(); } }); return el("label", { className: "switch" }, i, el("span", { textContent: name })); };
+const clockField = (name, k) => { const i = el("input", { type: "time", value: prefs[k], onchange() { prefs[k] = i.value; savePrefs(); } }); i.setAttribute("aria-label", name); return i; };
+function drawSpeak() {
+  $("speak-up").replaceChildren(pickRow("Tell me about", [["Nothing", "none"], ["Emergencies", "alerts"], ["Big stories", "big"], ["Everything", "all"]], "how"), pickRow("How often", [["Right away", 0], ["15 min", 15], ["30 min", 30], ["Hourly", 60]], "every"),
+    pickRow("Say the time", [["Never", 0], ["15 min", 15], ["30 min", 30], ["Hourly", 60]], "clock"), el("div", { className: "taste" }, el("span", { textContent: "Quiet hours" }), el("div", { className: "times" }, clockField("Quiet from", "quietFrom"), "to", clockField("Quiet until", "quietTo"))),
+    flick("Change the voice to suit the story: slower for sad news, brighter for good news", "expressive", () => { speaker.expressive = prefs.expressive; }), flick("Give each kind of story its own voice (needs the voices of the world)", "cast"));
+}
+function applyLook() { const r = document.documentElement; r.dataset.font = prefs.font; r.style.fontSize = prefs.size === 1 ? "" : `${prefs.size * 100}%`; r.classList.toggle("has-light", prefs.light); }
+const clockPicker = () => { const box = el("div", { className: "faces faces--clock" }); const paint = () => box.replaceChildren(...[...FACES, ["glow", "Soft glow"], ["black", "Plain black"]].map(([id, name], i) => { const face = el("span", { className: `face face--clock${id === "glow" || id === "black" ? ` is-${id}` : ""}` }); if (i < FACES.length) face.style.backgroundPosition = `${(i / (FACES.length - 1)) * 100}% 0`; const b = el("button", { type: "button", className: "voicecard", onclick() { prefs.face = id; savePrefs(); paint(); [...box.children][i].focus({ preventScroll: true }); } }, face, el("b", { textContent: name })); b.setAttribute("aria-pressed", String(prefs.face === id)); return b; })); paint(); return box; };
+function drawScreen() {
+  const spot = el("p", { className: "note" }), w = el("input", { type: "checkbox", checked: !!prefs.place, async onchange() { if (!w.checked) prefs.place = null; else try { await rest.place(); spot.textContent = ""; } catch { w.checked = false; spot.textContent = "Your browser didn't share where you are. Allow location for this site and try again."; } savePrefs(); rest.weather(); } });
+  $("screen-look").replaceChildren(el("h3", { textContent: "Sleep screen" }), clockPicker(), pickRow("Comes on after", [["Never", 0], ["2 min", 2], ["10 min", 10], ["30 min", 30]], "restAfter"),
+    el("p", { textContent: "The parts really move: gears turn, the tourbillon goes round once a minute, and the roulette ball drops into a new number every minute. A slower device refreshes the picture once a minute instead." }), flick("24-hour clock", "h24"), el("label", { className: "switch" }, w, el("span", { textContent: "Show the weather" })), spot, flick("Always on: this device just runs Smoses, resting on the clock", "kiosk", keepScreenOn), key("Show the clock now", () => rest.open()),
+    el("h3", { textContent: "Reading" }), pickRow("Text size", [["Normal", 1], ["Large", 1.15], ["Largest", 1.3]], "size", applyLook), pickRow("Lettering", [["Standard", "standard"], ["Easy to read", "easy"]], "font", applyLook),
+    flick("Metal catches the light from my pointer or finger", "light", applyLook), flick("Keyboard shortcuts", "keys"), el("p", { textContent: "Space play or pause, J and K next and previous story, / ask, B brief me, S save, M mic, C camera, Z clock, F full screen." }));
+}
+let speed = null, specs = null;
+async function runSpeed() {
+  if (speed?.busy) return ""; speed = { busy: true }; drawComputer(); log("Testing how fast this computer is", "busy");
+  const cpu = await testCpu(), g = await testGpu().catch(() => null); speed = { cpu, gpu: g }; drawComputer(); log("Finished the speed test");
+  return `Your processor does about ${Math.max(1, Math.round(cpu.all))} billion sums a second.${g ? ` Your graphics chip does about ${Math.round(g).toLocaleString("en")} billion.` : ""} ${rival(Math.max(cpu.all, g || 0))}`;
+}
+function drawComputer() {
+  const line = (a, b) => el("div", { className: "spec" }, el("span", { textContent: a }), el("b", { textContent: b })), big = (n) => `${n >= 10 ? Math.round(n).toLocaleString("en") : n.toFixed(1)} billion sums a second`;
+  if (!specs) { specs = []; about().then((x) => { specs = x; drawComputer(); }); }
+  const c = speed?.cpu, test = key(speed?.busy ? "Testing" : c ? "Test again" : "Test the speed", runSpeed); test.disabled = !!speed?.busy; test.classList.add("key--live");
+  $("computer").replaceChildren(...[el("div", { className: "specs" }, ...specs.map(([a, b]) => line(a, b))), test, c ? el("div", { className: "specs" }, line("One core", big(c.one)), line(`All ${cores()} working together`, big(c.all)), line("Graphics chip", speed.gpu ? big(speed.gpu) : "This browser won't let me use it")) : null, c ? el("p", { textContent: rival(Math.max(c.all, speed.gpu || 0)) }) : null,
+    pickRow("Smoses may use", [["Half the processor", 0.5], ["All of it", 1]], "power", () => setShare(prefs.power)), el("p", { textContent: "Ask for a sum and this computer works it out. For a big one, try “How many primes below 100 million”. A browser can't show temperatures or control other programs." })].filter(Boolean));
+}
+function drawHelper() {
+  const s = brain, row = (id, name, text, mb) => { const mine = prefs.brain === id, busy = mine && s.is === "loading"; const b = key(busy ? (s.part ? `${Math.round(s.part * 100)}%` : "Starting") : mine ? "Turn off" : `Get, ${mb}`, async () => { if (mine) { prefs.brain = ""; brain.off(); savePrefs(); return drawHelper(); } brain.off(); prefs.brain = id; savePrefs(); log("Downloading the AI helper", "busy"); drawHelper(); if (await brain.load(id)) log("The AI helper is ready"); else { log("The AI helper couldn't start", "bad"); prefs.brain = ""; savePrefs(); } drawHelper(); }, mine && s.is === "ready"); b.disabled = busy; return el("div", { className: "voice" }, el("div", { className: "voice__name" }, el("b", { textContent: name }), el("span", { textContent: text })), b); };
+  $("helper-local").replaceChildren(row("quick", "Quick", "Works on most computers. Best for simple questions.", "512 MB"), ...(gpu ? [row("strong", "Strong", "Better answers. Needs a graphics chip.", "1.2 GB")] : []), s.why ? el("p", { className: "note is-bad", textContent: s.why }) : "");
+  $("google-on").hidden = !prefs.google; $("google-form").hidden = !!prefs.google;
+}
+function onBrain() { if ($("settings").open) drawHelper(); }
+function drawLog() {
+  if (!$("settings").open && $("diary").childElementCount) return;
+  $("diary").replaceChildren(...(diary.list.length ? diary.list.map((e) => el("li", { className: `is-${e.kind}` }, el("time", { textContent: new Date(e.time).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" }) }), el("span", { textContent: e.text + (e.times > 1 ? ` (${e.times} times)` : "") }))) : [el("li", {}, "Nothing yet.")]));
+}
+diary.onChange = () => { if ($("settings").open) drawLog(); };
+function fullScreen() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => caption("Your browser wants a tap or key press for full screen. Press F.")); }
+function shortcuts(e) {
+  if (e.key === "Escape" && !document.querySelector("dialog[open]")) return document.body.classList.remove("is-open");
+  if (!prefs.keys || e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector("dialog[open]") || e.target.closest("input, textarea, select, [contenteditable]")) return;
+  const step = (by) => { const list = visible(), s = list[Math.max(0, Math.min(list.length - 1, list.findIndex((x) => x.id === current?.id) + by))]; if (s) { if (list.indexOf(s) >= limit) { limit += PAGE; render(); } select(s, innerWidth > 860); $("stories").querySelector(".is-current")?.scrollIntoView({ block: "nearest" }); } };
+  const run = { " ": () => { if (e.target.closest("button, a")) return true; $("read").click(); }, j: () => step(1), k: () => step(-1), "/": () => $("q").focus(), b: () => $("brief").click(), s: () => current && !current.tool && !current.research && toggleSave(current), m: () => $("mic").click(), c: openCamera, z: () => rest.open(), f: fullScreen }[e.key.toLowerCase()];
+  if (run && run() !== true) e.preventDefault();
 }
 
 /* ---------- your account ---------- */
 account = new Account({
   get: () => prefs,
-  apply(changes) { Object.assign(prefs, changes); Object.assign(speaker, { rate: prefs.rate, pitch: prefs.pitch }); setNicknames(prefs.names); savePrefs(); redraw(); refresh(); },
+  apply(changes) { if (!isAi(changes.voice)) changes = { ...changes, voice: prefs.voice, cohost: prefs.cohost }; Object.assign(prefs, changes); speaker.voice = prefs.voice; applyLook();
+    for (const id of new Set([prefs.voice, prefs.cohost])) if (isAi(id) && voiceOf(id) && !prefs.ai.includes(unitOf(id))) getVoice(id, false, true); Object.assign(speaker, { rate: prefs.rate, pitch: prefs.pitch }); setNicknames(prefs.names); savePrefs(); redraw(); refresh(); },
   onChange: () => drawAccount(),
   memory: { read: () => recall("smoses-account", null), write: (v) => store("smoses-account", v), clear: () => { try { localStorage.removeItem("smoses-account"); } catch { /* storage is off */ } } },
 });
@@ -721,7 +840,40 @@ async function enter(isNew) {
   try { await account.enter(user, pass, isNew); $("acct-pass").value = ""; if ($("settings").open) openSettings("account"); } catch (e) { note(e.name === "OperationError" ? "That username and password don't match." : e.message, true); }
 }
 
+/* ---------- the helper, the sleep screen and the first-time setup ---------- */
+const blank = (x) => ({ url: "", text: "", source: "page:Smoses", image: "", time: 0, outlets: [], topics: [], score: 0, points: 0, comments: 0, discuss: "", links: [], whole: true, tool: true, ...x });
+const helper = companion({ el, key, link, spans, pages, prefs, brain, nameOf, log, scan, getPage, api, lookUp, caption, stories: () => stories, page: blank, open: (s) => { if (player.on) halt(null); select(s); }, redraw: (s) => current === s && drawReader(true), play: (s) => play([s], 0, { full: false }) });
+let touched = Date.now(), urgentShown = 0;
+for (const e of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) addEventListener(e, () => { touched = Date.now(); }, { passive: true });
+const rest = new Rest({ prefs,
+  info: () => { const on = feed.sources.filter((s) => switchedOn(s.id)); return { fresh: fresh.size, urgent: [...fresh.values()].filter((s) => s.urgent && s.time > urgentShown)[0]?.title || "", mic: listener.on, up: on.filter((s) => s.ok).length, of: on.length, note: navigator.userActivation?.hasBeenActive === false && (prefs.how !== "none" || prefs.clock) ? "Tap once so I'm allowed to speak" : player.on ? $("say").textContent : "" }; },
+  onOpen() { log("Went to sleep, still watching the news"); keepScreenOn(); }, onClose() { touched = Date.now(); status(); },
+  onWake() { awakeUntil = Date.now() + 25000; if (listener.on) speaker.say("What would you like?").then(() => { awakeUntil = Date.now() + 20000; }); }, onAsk: (q) => helper.ask(q) });
+const awakeKey = (id, run) => { $(id).onclick = () => { rest.close(); run(); }; };
+awakeKey("rest-brief", () => play(briefing(stories), 0, { full: false })); awakeKey("rest-news", () => show("top")); awakeKey("rest-alerts", () => show("alert")); awakeKey("rest-write", () => { location.href = "office.html"; }); awakeKey("rest-cam", openCamera); awakeKey("rest-new", () => show("new")); awakeKey("rest-alert", () => { urgentShown = Date.now(); show("alert"); });
+$("rest-mic").onclick = () => setMic(!listener.on).then(() => rest.draw());
+function signInForm(after) {
+  const user = el("input", { type: "text", autocomplete: "username", autocapitalize: "off", spellcheck: false, maxLength: 30 }), pass = el("input", { type: "password", autocomplete: "current-password", maxLength: 200 }), said = el("p", { className: "note" }), make = el("button", { type: "submit", className: "key", textContent: "Create account" });
+  said.setAttribute("role", "status");
+  return el("form", { className: "acct", async onsubmit(e) { e.preventDefault(); const isNew = e.submitter === make; if (!user.value.trim() || !pass.value) { said.textContent = "Type a username and a password."; return; } said.textContent = isNew ? "Creating your account" : "Signing in"; try { await account.enter(user.value, pass.value, isNew); after(); } catch (x) { said.textContent = x.name === "OperationError" ? "That username and password don't match." : x.message; said.classList.add("is-bad"); } } },
+    el("label", { className: "stack" }, el("span", { textContent: "Username" }), user), el("label", { className: "stack" }, el("span", { textContent: "Password" }), pass), el("div", { className: "bulk" }, el("button", { type: "submit", className: "key key--live", textContent: "Sign in" }), make), said);
+}
+const welcome = setup({ box: $("setup"), el, key, choices, prefs, save: savePrefs, faces, clocks: clockPicker, signIn: signInForm, rest, setMic, done() { redraw(); applyLook(); caption("You're in. Press play, or ask me anything."); log("All set up"); if (prefs.kiosk) rest.open(); } });
+$("setup").addEventListener("cancel", (e) => e.preventDefault());
+
 /* ---------- wiring ---------- */
+setShare(prefs.power); applyLook();
+addEventListener("pointermove", (e) => { if (!prefs.light || lit) return; lit = requestAnimationFrame(() => { lit = 0; const r = document.documentElement.style; r.setProperty("--mx", `${e.clientX}px`); r.setProperty("--my", `${e.clientY}px`); }); }, { passive: true });
+let lit = 0;
+$("clock").onclick = () => rest.open(); $("live").onclick = () => openSettings("activity"); $("again").onclick = () => { $("settings").close(); welcome.open(); };
+$("google-form").onsubmit = async (e) => { e.preventDefault(); const k = $("google-key").value.trim(); if (!k) return; $("google-note").textContent = "Checking the key with Google"; try { await askGoogle(k, "Reply with the word ready.", { search: false }); prefs.google = k; savePrefs(); $("google-key").value = ""; $("google-note").textContent = "Connected. Questions now go to Google."; log("Connected Google's helper"); } catch (x) { $("google-note").textContent = x.message; } drawHelper(); };
+$("google-off").onclick = () => { prefs.google = ""; savePrefs(); $("google-note").textContent = "Disconnected, and the key is gone from this device."; drawHelper(); };
+{ // on a phone, swipe right to go back to the list; pick a word in a story to look it up
+  let from = null; $("reader").addEventListener("touchstart", (e) => { from = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  $("reader").addEventListener("touchend", (e) => { if (!from || !getSelection().isCollapsed) return; const t = e.changedTouches[0]; if (t.clientX - from[0] > 90 && Math.abs(t.clientY - from[1]) < 45) document.body.classList.remove("is-open"); }, { passive: true });
+  document.addEventListener("selectionchange", () => { const s = getSelection(), w = s.toString().trim(), ok = /^[\p{L}'’-]{2,30}$/u.test(w) && $("reader").contains(s.anchorNode); $("define").hidden = !ok; if (ok) { const r = s.getRangeAt(0).getBoundingClientRect(); $("define").dataset.word = w; Object.assign($("define").style, { left: `${Math.max(8, Math.min(innerWidth - 130, r.left))}px`, top: `${r.bottom + 10}px` }); } });
+  $("define").onpointerdown = (e) => { e.preventDefault(); helper.ask(`Define ${$("define").dataset.word}`); getSelection().removeAllRanges(); };
+}
 $("views").replaceChildren(...["top", "new", ...TOPICS.map((t) => t.id), "saved"].map((id) => {
   const b = el("button", { type: "button", onclick: () => show(id) }, el("span", { textContent: label(id) }), el("i"));
   b.dataset.view = id; return b;
@@ -732,11 +884,11 @@ $("next").onclick = () => skip(1);
 $("mic").onclick = $("mic-big").onclick = () => setMic(!listener.on);
 for (const b of $("depth").children) b.onclick = () => { prefs.full = b.dataset.full === "true"; player.full = prefs.full; savePrefs(); if (player.on) resume(); else controls(); };
 $("close").onclick = () => document.body.classList.remove("is-open");
-addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("settings").open) document.body.classList.remove("is-open"); });
+addEventListener("keydown", shortcuts);
 $("more").onclick = () => { limit += PAGE; render(); };
 $("fresh").onclick = () => show("new");
 $("scan").onsubmit = (e) => { e.preventDefault(); scanAddress($("scan-url").value); };
-$("search").onsubmit = (e) => { e.preventDefault(); lookUp($("q").value, { books: e.submitter?.id === "find-book" }); };
+$("search").onsubmit = (e) => { e.preventDefault(); const q = $("q").value, by = e.submitter?.id; if (query) { query = ""; render(); } if (by === "find-book") lookUp(q, { books: true }); else if (by === "find-out") lookUp(q); else helper.ask(q); };
 $("acct-in").onsubmit = (e) => { e.preventDefault(); enter(e.submitter?.id === "acct-new"); };
 $("acct-out").onclick = () => account.leave();
 $("acct-gone").onclick = async () => { if (confirm("Delete this account? Your choices stay on this device.")) try { await account.remove(); } catch (e) { $("acct-note").textContent = e.message; } };
@@ -747,11 +899,11 @@ $("cam-snap").onclick = () => readShot(camera.frame());
 $("cam-flip").onclick = () => camera.flip().catch(() => { $("cam-note").textContent = "There's no other camera to switch to."; });
 $("cam-file").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; readShot(f); };
 $("brief").onclick = () => play(briefing(stories), 0, { full: false });
-$("offer-yes").onclick = () => { openSettings("voices"); getVoice(AI_VOICES[0].id); };
+$("offer-yes").onclick = () => { openSettings("voices"); getVoice("ai:piper:en_GB/cori/medium"); };
 $("offer-no").onclick = () => { prefs.noAi = true; savePrefs(); status(); };
 $("forget-ai").onclick = async () => { halt(null); await ai.forget(); prefs.ai = []; if (isAi(prefs.voice)) prefs.voice = speaker.voice = ""; if (isAi(prefs.cohost)) prefs.cohost = ""; savePrefs(); drawVoices(); };
 for (const e of ["pointerdown", "keydown"]) addEventListener(e, () => (isAi(prefs.voice) || isAi(prefs.cohost) || $("settings").open) && speaker.unlock(), { passive: true });
-$("q").oninput = (e) => { query = e.target.value.trim(); limit = PAGE; render(); };
+$("q").oninput = (e) => { query = e.target.value.trim(); limit = PAGE; if (query && !visible().length) query = ""; render(); };      // narrows the list as you type, unless nothing matches
 for (const b of document.querySelectorAll("[data-open]")) b.onclick = () => openSettings(b.dataset.open);
 for (const b of $("tabs").children) b.onclick = () => pickTab(b.id.slice(4));
 $("tabs").onkeydown = (e) => {
@@ -766,7 +918,6 @@ $("all-off").onclick = () => setSites(feed.sources.map((s) => s.id), false);
 const commas = (t) => t.split(",").map((w) => w.trim()).filter(Boolean);
 $("set-muted").onchange = (e) => { prefs.muted = commas(e.target.value); savePrefs(); redraw(); };
 $("set-names").onchange = (e) => { prefs.names = commas(e.target.value); setNicknames(prefs.names); savePrefs(); };
-$("set-auto").onchange = (e) => { prefs.auto = e.target.checked; savePrefs(); if (prefs.auto) tell("I'll read big new stories as they arrive.", true); };
 $("set-scan").onchange = (e) => { prefs.scan = e.target.checked; savePrefs(); };
 $("set-junk").onchange = (e) => { prefs.junk = !e.target.checked; savePrefs(); redraw(); };
 $("set-free").onchange = (e) => { prefs.freeOnly = e.target.checked; savePrefs(); redraw(); };
@@ -789,9 +940,10 @@ for (const id of new Set([prefs.voice, prefs.cohost])) if (isAi(id) && prefs.ai.
   const q = new URLSearchParams(location.search), sent = q.get("scan") || q.get("url") || (q.get("text") || "").match(/https?:\/\/\S+/)?.[0];
   takeSent(); addEventListener("hashchange", takeSent);
   if (sent) { history.replaceState(null, "", location.pathname); scanAddress(sent); }
+  else if (!prefs.setUp && !sent) welcome.open(); else if (prefs.kiosk) rest.open();
 }
 setInterval(refresh, REFRESH);
-setInterval(status, 30e3);
+setInterval(status, 30e3); setInterval(tick, 5e3); tick();
 // if you left the mic on last time and the browser still allows it, carry on listening
 if (prefs.mic && listener.supported) navigator.permissions?.query({ name: "microphone" }).then((p) => { if (p.state === "granted") setMic(true); }).catch(() => {});
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
