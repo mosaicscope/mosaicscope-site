@@ -449,6 +449,12 @@ window.StudioFaceParts = function (api) {
   const holds = (e, t) => !!(e.parts && e.parts.items.some(i => i.type === t));
   const hairOf = (e) => ((e.parts && e.parts.items.find(i => i.type === 'hair' || i.type === 'brows')) || {}).color;
   const bodyKey = (e) => e.body ? JSON.stringify([e.body, e.head.neck, e.head.skin, hairOf(e), holds(e, 'held'), holds(e, 'held2')]) : '';
+  // Gives someone a body, or changes it: a ready shape starts from an ordinary one
+  function dressBody(e, changes, reshape) {
+    setBody(e, true);
+    if (reshape) { const who = (e.name || '').replace(/ \d+$/, ''), d = Object.assign({ chest: who === 'Woman' ? 0.4 : -0.8 }, BODY.FOR[who]); BODY.SLIDERS.forEach(([k]) => { e.body[k] = d[k] !== undefined ? d[k] : BODY.BASE[k] || 0; }); e.body.soft = 45; }
+    Object.assign(e.body, changes); done();
+  }
   const bodyFor = (e) => Object.assign({}, BODY.BASE, e.dress || BODY.FOR[(e.name || '').replace(/ \d+$/, '')] || {});
   // Builds the body, or takes it away. The pose stays, because the bones are always the same ones
   function rebody(e) {
@@ -748,5 +754,5 @@ window.StudioFaceParts = function (api) {
     z.normalize();
     api.lookAt(c, Math.max(e.partHalf.x, e.partHalf.y) * k, Math.atan2(z.x, z.z) * 180 / Math.PI, Math.asin(clamp(z.y, -1, 1)) * 180 / Math.PI * 0.6);
   });
-  return { slide, HEADS, BODY, PROPS, TYPES, fresh, placeEyes, setBody, bodyFor, target, done, showMuscles, addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset, give };
+  return { dressBody, slide, HEADS, BODY, PROPS, TYPES, fresh, placeEyes, setBody, bodyFor, target, done, showMuscles, addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset, give };
 };
