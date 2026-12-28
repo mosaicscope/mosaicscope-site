@@ -1,5 +1,5 @@
 {
- "at": 1798428627278,
+ "at": 1798428918619,
  "totals": {
   "duplicate-code": 11,
   "long-function": 29,
@@ -428,9 +428,9 @@
    "kind": "oversized-module",
    "severity": "low",
    "where": "game/src/sim/Traffic.ts",
-   "detail": "1007 lines",
+   "detail": "1008 lines",
    "fix": "consider splitting",
-   "fp": "oversized-module|7l3cfo"
+   "fp": "oversized-module|em18rl"
   },
   {
    "kind": "long-function",
