@@ -38,7 +38,7 @@ window.StudioDirector = function (api) {
     return { place, light, people: people.map((kind, i) => ({ kind, body: '', act: act[i % Math.max(1, act.length)] || 'chat', face: (seed + i * 7) % 30 })), mood, lines, hits, cam, shape, title: title.trim(), music: /dance|party|concert|disco/.test(s) ? 'Happy' : /scary|horror|\bnight/.test(s) ? 'Spooky' : 'Chill' };
   }
 
-  /* ---------------------------------------------------------------- SEVENTY WRITTEN SCENES
+  /* ---------------------------------------------------------------- THE WRITTEN SCENES
      Title | place | who | light | mood | action | first line | second line. W woman, M man, C child, E elder, S strong, X monster, A alien */
   const BOOK = `The Last Biscuit|Kitchen|WM|Day|Angry|chat|There was one biscuit. One.|I was looking after it for you.
 Night Shift|Office|M|Night|Calm|idle|The printer started on its own again.|It is printing my name.
@@ -109,7 +109,67 @@ Robot Butler|Living room|ME|Day|Calm|chat|Your tea, sir. It is soup.|Carry on.
 Galactic Court|Space station|AAE|Dreamy|Angry|chat|The accused parked on a comet.|It was not signposted.
 The Comeback|Music video|E|Sunset|Happy|dance|They said I was finished.|I was only sitting down.
 Graveyard Shift|Forest|SX|Scary|Calm|zombie|You dig, I will hold the lamp.|You are what I was digging up.
-End Credits|Film studio|WMEC|Sunset|Happy|wave|That is a wrap, everyone.|Can we go home now?`.trim().split('\n').map(l => l.split('|'));
+End Credits|Film studio|WMEC|Sunset|Happy|wave|That is a wrap, everyone.|Can we go home now?
+Elevator Truce|Office|MM|Day|Angry|idle|Press any floor you like, I am not speaking to you.|You pressed all of them.
+Soup Diplomacy|Kitchen|AW|Day|Calm|chat|Your envoy has fallen in the minestrone.|Then we are at war, and also hungry.
+Paper Planes|Classroom|CE|Day|Happy|cheer|It flew all the way to the clock!|Do it again before I remember I am the teacher.
+Sock Parliament|Bedroom|WM|Day|Angry|chat|There are nine left socks and no right ones.|The washing machine has a government now.
+Bench Statues|Park|EE|Day|Calm|idle|If we do not move, the pigeons will think we are famous.|One already asked for my autograph.
+Owl Census|Forest|SE|Night|Calm|sneak|Forty one owls, and one man in a coat.|Do not count me. I am off duty.
+Parking Meter Opera|City street|M|Sunset|Sad|wave|Seven minutes late, and you give me a ticket.|I had brought you coins.
+Jellyfish Verdict|Beach|WC|Day|Surprised|jump|The jellyfish winked at me.|It has no eyes. Start running anyway.
+Yeti Manners|Snowy village|XW|Day|Happy|clap|I have been practising saying please.|Say it again, without the growl.
+Curtain Trouble|Theatre stage|C|Day|Surprised|wave|I am a tree and nobody told me when to stop.|Keep being a tree. They love you.
+Encore for Nobody|Music video|S|Night|Sad|idle|The crowd went home an hour ago.|Then this one is for the mop.
+Moat Inspector|Castle|WM|Day|Smug|chat|Your moat has failed on crocodiles.|They are on their lunch.
+Gravity Lesson|Space station|CW|Dreamy|Happy|jump|I poured the juice and it stayed there.|Drink it before it gets ideas.
+Crater Golf|Moon base|MM|Day|Happy|cheer|That ball is not coming back.|Put it down as a hole in one.
+Scarecrow Union|Farm|XE|Sunset|Angry|chat|We want hats, breaks and fewer crows.|You may have one of the three.
+Candle Arithmetic|Birthday party|EC|Night|Happy|clap|How many candles is that?|Enough to need the fire brigade.
+Green Screen Blues|Film studio|AM|Toxic|Sad|idle|I was hired to be invisible.|Then why can I see you crying?
+White Room Riddle|Plain studio|WW|Day|Surprised|chat|Where did the walls go?|I think they were never paid for.
+Remote Hostage|Living room|CM|Day|Smug|chat|The remote for one biscuit.|Half now, half after the cartoon.
+Cereal Prophet|Kitchen|E|Dreamy|Calm|idle|The oat hoops have spelled a warning.|It says buy more milk.
+Alarm Clock Duel|Bedroom|W|Night|Angry|punch|You will not ring again.|I have set four of you.
+Chalk Ghost|Classroom|XC|Scary|Calm|idle|I have been on this blackboard since 1962.|Could you help with fractions, then?
+Sticky Note War|Office|WM|Day|Smug|chat|I labelled my stapler.|I labelled your label.
+Kite Rescue|Park|SC|Day|Happy|jump|Hold my ankles and count to three.|You are holding my ankles.
+Mushroom Door|Forest|WA|Dreamy|Surprised|sneak|There is a letterbox on that toadstool.|Do not read their post.
+Umbrella Swap|City street|EW|Night|Calm|walk|That is my umbrella.|Then this is your rain.
+Message in a Thermos|Beach|E|Sunset|Sad|wave|If found, please tell Margaret the tea is cold.|I should have written sooner.
+Sleigh Trouble|Snowy village|MX|Night|Angry|chat|Your reindeer is double parked.|That is not a reindeer. That is Derek.
+Understudy Uprising|Theatre stage|MMW|Scary|Smug|sneak|The lead has locked himself in a wardrobe.|How sad. Pass me the crown.
+Triangle Solo|Music video|C|Dreamy|Happy|dance|One ting. I have waited all song.|Make it a loud one.
+Siege by Snail|Castle|SW|Day|Calm|chat|The enemy will reach the gate by spring.|Wake me in February.
+Airlock Etiquette|Space station|AE|Scary|Surprised|run|You left the outer door on the latch.|At home we just prop it with a shoe.
+Flag Argument|Moon base|WWM|Day|Angry|chat|The flag is upside down.|There is no up. We covered this.
+Sheep Election|Farm|WC|Day|Happy|cheer|The woolly one has won by a mile.|She promised more gates left open.
+Pinata Negotiator|Birthday party|MC|Day|Surprised|punch|The donkey wants to talk terms.|I have a stick and no patience.
+Stunt Pigeon|Film studio|EX|Day|Smug|clap|My bird does his own falls.|He flew off. That is not falling.
+The Silent Treatment|Living room|WW|Night|Sad|idle|We have not spoken since the jigsaw.|I found the last piece in my coat.
+Dough Escape|Kitchen|SC|Toxic|Surprised|run|The bread dough has reached the hallway.|Bring the big spoon.
+Dream Interview|Bedroom|AC|Dreamy|Calm|chat|Why do humans lie down for eight hours?|So the toys can have a turn.
+Homework Alibi|Classroom|CA|Day|Smug|chat|My dog did not eat it. My alien did.|It was delicious and mostly wrong.
+Coffee Rebellion|Office|S|Day|Angry|punch|Empty pot. Again.|Somebody here has no soul.
+Duck Court|Park|MWC|Day|Calm|chat|The duck stands accused of taking a sandwich.|The duck offers no comment.
+Lantern Walk|Forest|EC|Night|Happy|walk|Are we lost, Gran?|We are early for somewhere else.
+Hot Dog Philosopher|City street|MW|Day|Calm|chat|Is a hot dog a sandwich?|Buy one or move along.
+Tide Negotiations|Beach|S|Day|Angry|wave|Not one more inch, ocean.|Fine. You may have the towel.
+Snowman Witness|Snowy village|WC|Night|Surprised|sneak|He was facing the other way.|He has your scarf on now.
+Ventriloquist Strike|Theatre stage|EX|Day|Angry|chat|I will be doing my own talking tonight.|Then who is moving my lips?
+Armour Fitting|Castle|MC|Day|Happy|clap|A saucepan helmet, sir knight.|It still smells of custard. Perfect.
+Comet Wish|Space station|WM|Dreamy|Sad|idle|I wished us home.|Look out of the window. Slowly.
+Rover Funeral|Moon base|EW|Sunset|Sad|wave|He was a good little wheelie machine.|He is beeping. Cancel the flowers.
+Egg Count|Farm|M|Day|Surprised|chat|Twelve hens and thirty eggs.|Somebody is showing off.
+Balloon Animal Crisis|Birthday party|XC|Day|Sad|chat|I can only make snakes.|Then it is a snake party.
+Laugh Track|Film studio|WM|Toxic|Smug|cheer|The audience is a button.|Press it. I need this.
+Fort Treaty|Living room|CCM|Sunset|Happy|cheer|Grown-ups may enter on their knees.|I demand a cushion and a snack.
+Recipe Feud|Kitchen|EEW|Day|Angry|chat|Your mother never used nutmeg.|She used it to spite yours.
+Night Light|Bedroom|CX|Night|Calm|idle|Are you the monster under my bed?|I am. I am frightened of the one in the wardrobe.
+Robot Recital|Music video|AW|Dreamy|Happy|dance|I have learned your dance called the Sprinkler.|Nobody must ever know who taught you.
+Last Page|Plain studio|E|Sunset|Calm|wave|Every story I had, I have told twice.|Then sit down and hear one of mine.
+Lost Property|Office|AE|Night|Surprised|chat|One umbrella, two gloves, and me.|Sign here if nobody claims you.
+Wrong Door|Plain studio|XM|Scary|Surprised|run|I ordered a haunted house, not a white room.|The deposit does not cover walls.`.trim().split('\n').map(l => l.split('|'));
   const LETTER = { W: 'Woman', M: 'Man', C: 'Child', E: 'Elder', S: 'Strong', X: 'Monster', A: 'Alien' };
   const fromBook = (i) => { const [title, place, who, light, mood, act, a, b] = BOOK[i]; return { title, place, light, mood, lines: [a, b], hits: '', cam: 'Steady', shape: 'Keep my photo', music: mood === 'Happy' ? 'Happy' : mood === 'Smug' || light === 'Scary' ? 'Spooky' : 'Chill', people: [...who].map((c, k) => ({ kind: LETTER[c], body: '', act, face: (i * 11 + k * 17) % 30 })) }; };
 

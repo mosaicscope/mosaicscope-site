@@ -64,8 +64,11 @@ window.StudioHeads = function (api) {
   }
 
   /* ---------------------------------------------------------------- SURFACE */
-  const N = 144, RINGS = 104, BAG = 5;
+  // How finely a face is made. A fine one has about three times the points
+  let N = 144, RINGS = 104; const BAG = 5;
+  const use = (fine) => { N = fine ? 256 : 144; RINGS = fine ? 186 : 104; };
   function sculpt(L) {
+    use(L.fine);
     const f = field(L), W = 0.285 * (1 + 0.24 * L.mouthWide), MU = Math.acosh(Math.PI / W), O = [0, -0.42, 0.02];
     const tot = N * (RINGS + 1), pos = new Float32Array(tot * 3), info = [];
     // The mouth sits here on the bare surface
@@ -84,18 +87,19 @@ window.StudioHeads = function (api) {
     // Even out the points where rays graze past the nose
     for (let pass = 0; pass < 6; pass++) {
       const from = pos.slice();
-      for (let j = 6; j < RINGS - 1; j++) for (let i = 0; i < N; i++) {
+      for (let j = Math.round(6 * RINGS / 104); j < RINGS - 1; j++) for (let i = 0; i < N; i++) {
         const o = (j * N + i) * 3, y = from[o + 1], z = from[o + 2], k = 0.55 * gs(from[o], 0.3) * sm(-0.62, -0.5, y) * sm(0.02, -0.15, y) * sm(0.7, 0.8, z);
         if (k < 0.01) continue;
         const a = ((j - 1) * N + i) * 3, b = ((j + 1) * N + i) * 3, c = (j * N + (i + 1) % N) * 3, d = (j * N + (i + N - 1) % N) * 3;
         for (let q = 0; q < 3; q++) pos[o + q] = mix(from[o + q], (from[a + q] + from[b + q] + from[c + q] + from[d + q]) / 4, k);
       }
     }
-    return { pos, info, W };
+    return { pos, info, W, rings: RINGS };
   }
 
   // Colour and lip relief, then everything the moving parts need per point
   function dress(S, L) {
+    use(L.fine);
     const { pos, info, W } = S, T = three(), n = info.length, col = new Float32Array((n + N * BAG) * 3), skin = new T.Color(L.skin), lip = new T.Color(L.lip), red = new T.Color('#c0392f'), dark = new T.Color('#3a120f'), fr = new T.Color(L.skin).multiplyScalar(0.55), beard = new T.Color('#3a322c'), c = new T.Color();
     const pale = Math.max(skin.r, skin.g, skin.b); red.multiplyScalar(0.35 + 0.65 * Math.min(1, pale * 1.3)); lip.lerp(skin, 0.18);
     const full = 1 + L.lips * 0.38, w = new Float32Array(n * 5);
@@ -164,6 +168,7 @@ window.StudioHeads = function (api) {
   /* Movement. The shared face tracks set the muscles to work (muscles.js); the jaw, the ring of the lips,
      air in the cheeks and contact between lips and teeth are worked out here. */
   function shape(h, v) {
+    use(h.look.fine);
     const { S, geo, M } = h, { pos, info, w, W } = S, P = geo.attributes.position, A = P.array, n = info.length, pc = (k) => clamp(v[k] || 0, 0, 100) / 100;
     const jaw = clamp(v.mouth || 0, 0, 120) / 100, bite = pc('bite'), pr = pc('press') * (1 - bite), pf = pc('puff'), act = MU.drive({ ...v, press: pr * 100, bare: Math.max(pc('bare'), 0.3 * pc('wide') * (1 - pr)) * 100 }), round = Math.min(1, act.oris[0]), str = pc('wide');
     if (h.tune) MU.tune(act, h.tune, h.time || 0);
@@ -201,7 +206,7 @@ window.StudioHeads = function (api) {
       for (let c = 0; c < 3; c++) {
         const u = i * 3 + c, d = (N - i) * 3 + c; if (Math.abs(A[u] - A[d]) < 1e-5) continue;
         const mid = A[u] * 0.45 + A[d] * 0.55, gu = (mid - A[u]) * shut, gd = (mid - A[d]) * shut;
-        for (let j = 0; j < 30; j++) { const f = 1 - sm(0, 30, j); A[(j * N + i) * 3 + c] += gu * f; A[(j * N + N - i) * 3 + c] += gd * f; }
+        const reach = Math.round(30 * RINGS / 104); for (let j = 0; j < reach; j++) { const f = 1 - sm(0, reach, j); A[(j * N + i) * 3 + c] += gu * f; A[(j * N + N - i) * 3 + c] += gd * f; }
       }
     }
     // Where the soft points would be if they had no weight

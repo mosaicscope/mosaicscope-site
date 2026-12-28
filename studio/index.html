@@ -937,6 +937,7 @@
   <script src="weapons.js"></script>
   <script src="director.js"></script>
   <script src="photo3d.js"></script>
+  <script src="facelab.js"></script>
   <script src="worldshare.js"></script>
   <script src="setkit.js"></script>
   <script src="magbig.js"></script>
@@ -5210,7 +5211,8 @@
         drop: (e) => { const was = state.sel3D; state.sel3D = e.id; remove3D(); state.sel3D = was === e.id ? null : was; },
         setLight: (env, int, color) => { env3DMode = document.getElementById('selEnv3D').value = env; state.light3.int = int; state.light3.color = color; state.obj3DDirty = true; } });
       window.director = window.StudioDirector({ state, ready: () => threeReady(), start: (I) => CS.start(I), FP: () => FP, render, changed: () => commitSoon(), toast: (m) => showToast(m), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, valueAt: (a, f) => CS.valueAt(a, f) });
-      window.photo3d = window.StudioPhoto3D({ ready: () => threeReady(), maxTexture: () => Math.min(6000, ensureRenderer3D().renderer.capabilities.maxTextureSize), add: (mesh, name) => { CS.play(false); mesh.geometry.computeBoundingBox(); const size = mesh.geometry.boundingBox.getSize(new window.ThreeKit.THREE.Vector3()); addEntry3D(make3DEntry(name, 'model', mesh, { s: 2.6 * Math.max(size.x, size.y, size.z) / (size.x || 1) })); state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); } });
+      window.photo3d = window.StudioPhoto3D({ download: (b, n) => downloadBlob(b, n), ready: () => threeReady(), maxTexture: () => Math.min(6000, ensureRenderer3D().renderer.capabilities.maxTextureSize), add: (mesh, name, fit) => { CS.play(false); mesh.geometry.computeBoundingBox(); const size = mesh.geometry.boundingBox.getSize(new window.ThreeKit.THREE.Vector3()); addEntry3D(make3DEntry(name, 'model', mesh, { s: fit || 2.6 * Math.max(size.x, size.y, size.z) / (size.x || 1) })); state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); } });
+      window.facelab = window.StudioFaceLab({ state, sel: () => sel3D(), toast: (m) => showToast(m), rebuild: () => { state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); } });
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 
       FA = window.StudioFaces({
