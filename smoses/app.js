@@ -17,7 +17,8 @@ import { Hardware } from "./hardware.js";
 import { isQuiet, sayTime, slot, worthSaying } from "./schedule.js";
 import { setup } from "./setup.js";
 import { Camera, readPicture } from "./camera.js";
-import { Listener, Speaker, parseCommand, sentences, setNicknames } from "./voice.js";
+import { Listener, Speaker, parseCommand, sentences, setNicknames, learnGuess } from "./voice.js";
+import { Tap, record, foldIn, identify } from "./speaker.js";
 
 AbortSignal.timeout ??= (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };       // older devices
 
@@ -30,7 +31,7 @@ const AWAKE = 9000;                    // after a command you can follow up with
 /* ---------- what's remembered on this device ---------- */
 const recall = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or off: carry on without it */ } };
-const prefs = { ...emptyPrefs(), sites: [], names: [], saved: [], opened: [], rate: 1.1, pitch: 1, volume: 1, voice: "", cohost: "", ai: [], noAi: false, freeOnly: false, mic: false, setUp: false, how: "big", every: 0, clock: 0, quietFrom: "22:00", quietTo: "07:00", expressive: true, cast: false, face: "diver", quality: "auto", restAfter: 10, kiosk: false, h24: false, place: null, font: "standard", size: 1, light: true, keys: true, brain: "", google: "", power: 1, full: false, scan: true, pics: true, blocked: 0, ...recall("smoses-prefs", {}) };
+const prefs = { ...emptyPrefs(), sites: [], names: [], saved: [], opened: [], rate: 1.1, pitch: 1, heard: {}, voices: [], volume: 1, voice: "", cohost: "", ai: [], noAi: false, freeOnly: false, mic: false, setUp: false, how: "big", every: 0, clock: 0, quietFrom: "22:00", quietTo: "07:00", expressive: true, cast: false, face: "diver", quality: "auto", restAfter: 10, kiosk: false, h24: false, place: null, font: "standard", size: 1, light: true, keys: true, brain: "", google: "", power: 1, full: false, scan: true, pics: true, blocked: 0, ...recall("smoses-prefs", {}) };
 const savePrefs = () => { prefs.opened = prefs.opened.slice(-400); prefs.hidden = prefs.hidden.slice(-400); store("smoses-prefs", prefs); account?.touch(); };
 let account = null;
 
@@ -584,11 +585,13 @@ const listener = new Listener({
     if (pendingGuess && Date.now() < pendingUntil) {
       const yn = said.trim().toLowerCase().replace(/[.,!?]+$/, "");
       const g = pendingGuess; pendingGuess = null;
-      if (/^(yes|yeah|yep|yup|sure|please|go ahead|do it|correct|that'?s right|please do)\b/.test(yn)) { lastByVoice = true; try { obey(g, said); } finally { setTimeout(() => { lastByVoice = false; }, 8000); } return; }
+      if (/^(yes|yeah|yep|yup|sure|please|go ahead|do it|correct|that'?s right|please do)\b/.test(yn)) { learnGuess(lastSpeaker ? (prefs.heard[`@${lastSpeaker.name}`] ||= {}) : prefs.heard, g.heardText, g.cmd); savePrefs(); lastByVoice = true; try { obey(g, said); } finally { setTimeout(() => { lastByVoice = false; }, 8000); } return; }
       if (/^(no|nah|nope|cancel|never ?mind|stop)\b/.test(yn)) { tell("OK."); return; }
       // anything else just carries on as a new command below
     }
-    const c = parseCommand(said, Date.now() < awakeUntil && !speaker.speaking);
+    lastSpeaker = tap ? identify(tap.sample(), prefs.voices) : null;
+    const heard = lastSpeaker ? (prefs.heard[`@${lastSpeaker.name}`] ||= {}) : prefs.heard;
+    const c = parseCommand(said, Date.now() < awakeUntil && !speaker.speaking, heard);
     if (!c) { if (!player.on && !speaker.speaking) caption(`Heard “${said.slice(0, 80)}”. Start with “Smoses”.`); return; }
     awakeUntil = Date.now() + AWAKE;
     lastByVoice = true;
@@ -612,10 +615,12 @@ async function keepScreenOn() {        // a phone that locks its screen stops li
 async function setMic(on) {
   if (on && !listener.supported) return caption("This browser can't listen. Use Chrome or Edge for voice commands.");
   prefs.mic = on; savePrefs();
-  if (!on) { listener.stop(); return caption("Mic off."); }
+  if (!on) { listener.stop(); tap?.stop(); tap = null; return caption("Mic off."); }
   caption("Listening. Say “Smoses, read the news”.");
   await listener.start(); keepScreenOn();
+  if (prefs.voices.length && !tap) try { tap = new Tap(await navigator.mediaDevices.getUserMedia({ audio: true })); if (!tap.ok) tap = null; } catch { tap = null; }    // only bothers listening for who it is once someone's enrolled
 }
+let tap = null, lastSpeaker = null;
 
 function obey(c, said) {
   const playing = player.on || player.at >= 0 ? player.list[player.at] : null;
@@ -694,7 +699,7 @@ function obey(c, said) {
     case "help": return say("You can say: brief me, just the facts, read the news, read emergency alerts, read world news, read whistleblowers, read the full story, read A I news, what's new, next, pause, tell me more, save this, open the camera, scan a web address, change voice, or search for something.");
     default:
       if (player.on) return;
-      if (c.guess) { pendingGuess = c.guess; pendingUntil = Date.now() + 12000; return tell(`Did you mean: ${c.guess.describe}? Say yes to carry on.`); }
+      if (c.guess) { pendingGuess = { ...c.guess, heardText: c.arg }; pendingUntil = Date.now() + 12000; return tell(`Did you mean: ${c.guess.describe}? Say yes to carry on.`); }
       return tell(`I heard “${said}”, but I don't know that one. Try “help”.`);
   }
 }
@@ -722,7 +727,11 @@ function setWatch(text) {
   if (prefs.watchTell !== false && globalThis.Notification?.permission === "default") Notification.requestPermission();
   lookOut();
 }
+function drawPeople() {
+  $("voices-list").replaceChildren(...prefs.voices.map((v) => el("li", {}, el("span", { textContent: v.name }), key("Remove", () => { prefs.voices = prefs.voices.filter((x) => x !== v); delete prefs.heard[`@${v.name}`]; savePrefs(); drawPeople(); }))));
+}
 function openSettings(tab) {
+  drawPeople();
   $("set-topics").replaceChildren(...TOPICS.map((t) => el("div", { className: "taste" }, el("span", { textContent: t.name }),
     choices(t.name, [["Mute", -3], ["Normal", 0], ["Follow", 2]], prefs.topics[t.id] || 0, (v) => { prefs.topics[t.id] = v; savePrefs(); redraw(); }))));
   drawWatch();
@@ -994,6 +1003,20 @@ $("set-pitch").oninput = (e) => setPitch(Number(e.target.value));
 $("set-watch").onchange = (e) => setWatch(e.target.value);
 $("set-watch-web").onchange = (e) => { prefs.watchWeb = e.target.checked; savePrefs(); };
 $("set-watch-tell").onchange = (e) => { prefs.watchTell = e.target.checked; savePrefs(); setWatch(prefs.watchFor || ""); };
+$("voice-add").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("voice-name").value.trim(); if (!name) return;
+  $("voice-note").textContent = "Say \u201cSmoses\u201d a couple of times now\u2026";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    let profile = prefs.voices.find((v) => v.name === name)?.voice || null;
+    for (let i = 0; i < 2; i++) { const print = await record(stream); if (print) profile = foldIn(profile, print); }
+    for (const t of stream.getTracks()) t.stop();
+    if (!profile) { $("voice-note").textContent = "Couldn't hear a clear voice. Try somewhere quieter."; return; }
+    prefs.voices = [...prefs.voices.filter((v) => v.name !== name), { name, voice: profile }];
+    savePrefs(); drawPeople(); $("voice-name").value = ""; $("voice-note").textContent = `Got it. Smoses will have a guess when ${name} talks.`;
+  } catch { $("voice-note").textContent = "Couldn't use the microphone."; }
+};
 $("reset").onclick = () => { Object.assign(prefs, { learned: {}, words: {}, hidden: [] }); savePrefs(); redraw(); tell("Forgotten. Starting fresh."); $("settings").close(); };
 if (speaker.supported) speechSynthesis.addEventListener?.("voiceschanged", () => $("settings").open && drawVoices());
 addEventListener("pagehide", () => speaker.stop());

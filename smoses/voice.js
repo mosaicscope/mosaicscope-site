@@ -28,7 +28,7 @@ export function setNicknames(list = []) {
 setNicknames();
 
 /** What was said, to what to do. Returns null when it wasn't meant for the app or made no sense. */
-export function parseCommand(said, awake = false) {
+export function parseCommand(said, awake = false, learned = {}) {
   const text = String(said || "").trim(), hit = text.match(wake);
   if (!hit && !awake) return null;
   const t = (hit ? text.slice(hit.index + hit[0].length) : text).toLowerCase().replace(/[.,!?]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(please|can you|could you|would you) /, "").replace(/ please$/, "");
@@ -97,48 +97,120 @@ export function parseCommand(said, awake = false) {
   if (is(/^(show|go to)\b.*\b(everything|all|top|home)\b/)) return out("filter", { arg: "top", read: false });
   if (is(/^(read|play)\b.*\b(number|story|the (first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\b/) && number(t) && !is(/\btop\b/)) return out("read", { from: number(t) });
   if (read || is(/\b(headlines|the news)\b/) || is(/^(start|go)\b/)) return out("read", { from: 1, count: is(/\btop\b/) ? number(t) : 0, headlines: is(/\bheadlines\b/) });
-  return hit ? out("unknown", { arg: t, guess: closest(t) }) : null;       // just someone talking
+  return hit ? out("unknown", { arg: t, guess: closest(t, learned) }) : null;       // just someone talking
 }
 
-// When nothing above matched exactly, find the command it's talking about anyway. Each entry's "words" are
-// the words real people use for it; the overlap with what was said picks the closest one, never an exact rule.
+// When nothing above matched exactly, work out what was actually meant.
+//
+// This is ordinary pattern recognition, not a trained model: the browser's own speech engine (Chrome,
+// Edge, Safari) already did the hard part — turning sound into text, using Google's or Apple's own
+// large speech models — for free, on-device or in the cloud. What's below takes that text and works
+// out which of Smoses's actions it was probably asking for, three ways at once:
+//   1. Stemmed word overlap against ~30 actions and ~160 real phrasings of each (below), so "reading",
+//      "read" and "reads" all count the same, and word order doesn't matter.
+//   2. A one-letter-off correction for words the microphone likely misheard ("sleaper" -> "sleeper",
+//      "ply" -> "play"), checked against the words these phrases actually use.
+//   3. What you yourself have confirmed before: every time you say "yes" to a guess, the words you used
+//      are remembered against that action (stored with your other preferences), so next time you phrase
+//      it the same unusual way, Smoses already knows what you mean and doesn't need to ask.
+import { words as stems } from "./engine.js";
+
+/** Smallest number of single-letter edits to turn a into b. Used to forgive a word the microphone misheard. */
+function editDistance(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 99;           // too different to be a mishearing; skip the full table
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const temp = row[j];
+      row[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, row[j], row[j - 1]);
+      prev = temp;
+    }
+  }
+  return row[b.length];
+}
+
+// Each action's own words, as real phrasings (not single keywords), so order and phrasing don't matter,
+// only meaning. Around 30 actions, each with several of the ways someone would actually ask for it.
 const EXAMPLES = [
-  { words: "brief me catch up quick briefing roundup summary everything happening", cmd: { cmd: "brief" }, describe: "give you a quick briefing" },
-  { words: "read news headlines play story stories start go aloud listen", cmd: { cmd: "read", from: 1, count: 0, headlines: false }, describe: "read you the news" },
-  { words: "facts truth really happened happening cut fluff bull crap why plain", cmd: { cmd: "facts", n: 0 }, describe: "give you just the facts on this story" },
-  { words: "more detail deeper else else else tell about this explain", cmd: { cmd: "more", n: 0 }, describe: "tell you more about this" },
-  { words: "save bookmark keep remember this story later", cmd: { cmd: "save", n: 0 }, describe: "save this story" },
-  { words: "camera webcam scan picture look point show", cmd: { cmd: "camera" }, describe: "open the camera" },
-  { words: "next skip another different change story", cmd: { cmd: "next" }, describe: "skip to the next story" },
-  { words: "pause hold wait second moment", cmd: { cmd: "pause" }, describe: "pause" },
-  { words: "stop quiet shush enough silence talking", cmd: { cmd: "stop" }, describe: "stop talking" },
-  { words: "resume continue carry keep going unpause again", cmd: { cmd: "resume" }, describe: "keep going" },
-  { words: "new anything latest fresh happening stories updates", cmd: { cmd: "filter", arg: "new", read: false }, describe: "show what's new" },
-  { words: "settings preferences options setup configure customise customize", cmd: { cmd: "settings", arg: "sites" }, describe: "open settings" },
-  { words: "full whole entire story article read page thing text", cmd: { cmd: "full", n: 0 }, describe: "read the whole story" },
-  { words: "faster speed quicker quick fast hurry", cmd: { cmd: "faster" }, describe: "read faster" },
-  { words: "slower slow down calm relax", cmd: { cmd: "slower" }, describe: "read slower" },
-  { words: "refresh check update reload again new", cmd: { cmd: "refresh" }, describe: "check for new stories" },
-  { words: "weather temperature forecast outside hot cold rain", cmd: { cmd: "weather" }, describe: "tell you the weather" },
-  { words: "time clock what hour now", cmd: { cmd: "time" }, describe: "tell you the time" },
-  { words: "voice change different sound sounds like speaker", cmd: { cmd: "voice", arg: "" }, describe: "change my voice" },
-  { words: "saved bookmarks kept stories mine my list", cmd: { cmd: "filter", arg: "saved", read: false }, describe: "show your saved stories" },
-  { words: "sleep clock screen goodnight rest quiet relax bedtime", cmd: { cmd: "rest" }, describe: "go to the sleep screen" },
-  { words: "like this more similar interesting good", cmd: { cmd: "like" }, describe: "show more stories like this" },
-  { words: "not interested hide boring dont like bad skip", cmd: { cmd: "dislike" }, describe: "hide stories like this" },
-  { words: "help commands what can say options", cmd: { cmd: "help" }, describe: "tell you what you can say" },
+  { cmd: {"cmd": "brief"}, describe: "give you a quick briefing", phrases: ["brief me", "catch me up", "give me the briefing", "whats the roundup", "quick summary please", "sum it up for me", "whats happening overall", "give me a quick rundown", "catch me up fast", "give me the headlines roundup"] },
+  { cmd: {"cmd": "read", "from": 1, "count": 0, "headlines": false}, describe: "read you the news", phrases: ["read the news", "read me the news", "play the news", "start reading", "read the headlines out", "go ahead and read", "lets hear the news", "read it to me", "play me the stories", "listen to the news"] },
+  { cmd: {"cmd": "facts", "n": 0}, describe: "give you just the facts on this story", phrases: ["just the facts", "whats really going on", "cut the fluff", "what actually happened", "give me the truth", "no spin just facts", "skip the opinion give facts", "whats the real story"] },
+  { cmd: {"cmd": "more", "n": 0}, describe: "tell you more about this", phrases: ["tell me more", "go deeper on this", "explain this more", "whats else is there", "give me more detail", "say more about it", "expand on that"] },
+  { cmd: {"cmd": "save", "n": 0}, describe: "save this story", phrases: ["save this", "bookmark this", "keep this for later", "remember this one", "hang onto this story", "file this away"] },
+  { cmd: {"cmd": "camera"}, describe: "open the camera", phrases: ["open the camera", "use the webcam", "turn on the camera", "show me the camera", "lets use the camera", "point the camera"] },
+  { cmd: {"cmd": "next"}, describe: "skip to the next story", phrases: ["next one please", "skip this one", "move to the next story", "give me another one", "lets move on", "go to the next item"] },
+  { cmd: {"cmd": "pause"}, describe: "pause", phrases: ["pause please", "hold on a second", "wait a moment", "give me a second", "hold that thought"] },
+  { cmd: {"cmd": "stop"}, describe: "stop talking", phrases: ["stop talking", "be quiet now", "thats enough", "shush please", "cut it out", "stop reading"] },
+  { cmd: {"cmd": "resume"}, describe: "keep going", phrases: ["keep going", "carry on please", "continue reading", "pick up where you left off", "unpause now", "lets continue"] },
+  { cmd: {"cmd": "filter", "arg": "new", "read": false}, describe: "show what's new", phrases: ["whats new", "anything new happen", "show me the latest", "whats fresh today", "any updates", "whats just come in"] },
+  { cmd: {"cmd": "settings", "arg": "sites"}, describe: "open settings", phrases: ["open settings", "show me the settings", "lets set things up", "change my preferences", "customize the app", "open the setup menu"] },
+  { cmd: {"cmd": "full", "n": 0}, describe: "read the whole story", phrases: ["read the whole thing", "give me the full story", "read the entire article", "dont summarize just read it all", "open the full article"] },
+  { cmd: {"cmd": "faster"}, describe: "read faster", phrases: ["speak faster please", "hurry it up a bit", "speed it up", "can you go quicker", "talk a bit quicker"] },
+  { cmd: {"cmd": "slower"}, describe: "read slower", phrases: ["slow down please", "talk slower", "ease off the pace", "not so fast", "take it easy on the speed"] },
+  { cmd: {"cmd": "refresh"}, describe: "check for new stories", phrases: ["check again please", "refresh the page", "see if theres anything new", "update the feed", "reload everything"] },
+  { cmd: {"cmd": "weather"}, describe: "tell you the weather", phrases: ["whats the weather like", "how hot is it outside", "will it rain today", "whats the forecast", "is it cold out"] },
+  { cmd: {"cmd": "time"}, describe: "tell you the time", phrases: ["whats the time", "what hour is it", "tell me the time please", "do you know the time"] },
+  { cmd: {"cmd": "voice", "arg": ""}, describe: "change my voice", phrases: ["change your voice", "sound different please", "try another voice", "pick a new voice", "i want a different speaker"] },
+  { cmd: {"cmd": "filter", "arg": "saved", "read": false}, describe: "show your saved stories", phrases: ["show my saved stories", "open my bookmarks", "whats in my saved list", "pull up what i saved", "go to my saved items"] },
+  { cmd: {"cmd": "rest"}, describe: "go to the sleep screen", phrases: ["go to sleep now", "show me the clock screen", "goodnight smoses", "switch to the clock", "put it to sleep"] },
+  { cmd: {"cmd": "like"}, describe: "show more stories like this", phrases: ["i like this one", "more like this please", "this is interesting", "give me similar stories", "more of this kind"] },
+  { cmd: {"cmd": "dislike"}, describe: "hide stories like this", phrases: ["not interested in this", "hide this one", "this is boring", "i dont care about this", "skip stuff like this"] },
+  { cmd: {"cmd": "help"}, describe: "tell you what you can say", phrases: ["what can i say", "help me out", "what are my options", "list the commands", "how does this work"] },
+  { cmd: {"cmd": "addsite", "arg": ""}, describe: "add a website for you to follow", phrases: ["follow a new website", "add a site please", "start watching a new website"] },
+  { cmd: {"cmd": "research", "arg": ""}, describe: "look into that for you", phrases: ["look into this for me", "dig into that topic", "find out more about this", "investigate that for me"] },
+  { cmd: {"cmd": "ask", "arg": ""}, describe: "answer your question", phrases: ["can you answer a question", "i have a question for you", "tell me something", "explain this to me"] },
+  { cmd: {"cmd": "computer"}, describe: "check your computer's stats", phrases: ["how is my computer doing", "check my system", "show me the hardware stats"] },
+  { cmd: {"cmd": "fullscreen"}, describe: "go full screen", phrases: ["make this full screen", "go full screen please", "expand to full screen"] },
+  { cmd: {"cmd": "scroll", "arg": "top"}, describe: "scroll back to the top", phrases: ["go back to the top", "scroll up to the start"] },
 ];
-export function closest(t) {
-  const said = new Set(t.split(/\s+/).filter((w) => w.length > 2));
+// Every stemmed word used anywhere above, so a misheard word only gets "corrected" toward something
+// these phrases would actually recognise, never toward a random dictionary word.
+const VOCAB = [...new Set(EXAMPLES.flatMap((e) => e.phrases.flatMap((p) => [...stems(p)])))];
+
+/** Stems the words of some text, and fixes a word that's one letter off something in VOCAB (a likely mishearing). */
+function hear(text) {
+  const out = new Set();
+  for (const w of stems(text)) {
+    if (VOCAB.includes(w)) { out.add(w); continue; }
+    const near = VOCAB.find((v) => Math.abs(v.length - w.length) <= 1 && editDistance(w, v) === 1);
+    out.add(near || w);
+  }
+  return out;
+}
+
+/** How well two sets of stemmed words overlap, 0 to 1 (plain word overlap; order doesn't matter, length does). */
+function overlap(a, b) {
+  if (!a.size || !b.size) return 0;
+  let hit = 0; for (const w of a) if (b.has(w)) hit++;
+  return (2 * hit) / (a.size + b.size);
+}
+
+/** Finds the action whose own phrasing is closest to what was said, and how well your own past "yes"es
+    back that guess up. `learned` is prefs.heard: { cmd: { word: timesConfirmed } }, built by learnGuess. */
+export function closest(t, learned = {}) {
+  const said = hear(t);
   if (!said.size) return null;
   let best = null, top = 0;
   for (const ex of EXAMPLES) {
-    const have = new Set(ex.words.split(" "));
-    const hit = [...said].filter((w) => have.has(w)).length;
-    const score = hit ? (2 * hit) / (said.size + have.size) : 0;
+    const base = Math.max(...ex.phrases.map((p) => overlap(said, stems(p))));
+    // how much of what you said are words you've personally confirmed mean this, and how sure of each (it caps at a few "yes"es)
+    const taught = learned[ex.cmd.cmd] || {}, hits = [...said].filter((w) => taught[w]).length;
+    const sureness = hits ? [...said].filter((w) => taught[w]).reduce((s, w) => s + Math.min(4, taught[w]), 0) / (hits * 4) : 0;
+    const mine = hits ? (hits / said.size) * sureness : 0;
+    const score = Math.max(base, mine * 0.9) + Math.min(base, mine) * 0.3;       // a strong personal match counts alone; both agreeing counts more
     if (score > top) { top = score; best = ex; }
   }
   return top >= 0.16 && best ? { ...best.cmd, describe: best.describe } : null;
+}
+
+/** Remembers that these words meant this action, because you just said "yes" to it. Capped so one odd
+    session can't crowd out everything else you've taught it. */
+export function learnGuess(heard, text, cmdKey) {
+  const bucket = (heard[cmdKey] ||= {});
+  for (const w of stems(text)) bucket[w] = Math.min(6, (bucket[w] || 0) + 1);
+  const words = Object.keys(bucket);
+  if (words.length > 80) for (const w of words.sort((a, b) => bucket[a] - bucket[b]).slice(0, words.length - 80)) delete bucket[w];
 }
 
 export class Listener {

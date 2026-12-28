@@ -1,5 +1,5 @@
 // Sign in, and keep your choices in step across devices. Everything is scrambled here before it's sent (see functions/api/account.js).
-const SYNC = ["sites", "off", "rank", "topics", "learned", "words", "watchFor", "watchWeb", "watchTell", "muted", "names", "saved", "junk", "freeOnly", "scan", "pics", "full", "rate", "pitch", "setUp", "how", "every", "clock", "quietFrom", "quietTo", "expressive", "cast", "face", "restAfter", "h24", "font", "size", "voice", "cohost"];
+const SYNC = ["sites", "off", "rank", "topics", "learned", "words", "watchFor", "watchWeb", "watchTell", "heard", "voices", "muted", "names", "saved", "junk", "freeOnly", "scan", "pics", "full", "rate", "pitch", "setUp", "how", "every", "clock", "quietFrom", "quietTo", "expressive", "cast", "face", "restAfter", "h24", "font", "size", "voice", "cohost"];
 const b64 = (bytes) => { let s = ""; for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b); return btoa(s); };
 const raw = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
