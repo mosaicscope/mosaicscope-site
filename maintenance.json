@@ -1,10 +1,10 @@
 {
- "at": 1798428918619,
+ "at": 1798429502473,
  "totals": {
   "duplicate-code": 11,
   "long-function": 29,
   "oversized-module": 16,
-  "format": 24,
+  "format": 23,
   "unused-css": 1
  },
  "findings": [
@@ -212,9 +212,9 @@
    "kind": "oversized-module",
    "severity": "medium",
    "where": "game/src/app/Game.ts",
-   "detail": "1846 lines",
+   "detail": "1922 lines",
    "fix": "split by feature into modules",
-   "fp": "oversized-module|1m4bi88"
+   "fp": "oversized-module|i0khgt"
   },
   {
    "kind": "oversized-module",
@@ -271,14 +271,6 @@
    "detail": "Windows line endings",
    "fix": "convert to LF",
    "fp": "format|ihtb6z"
-  },
-  {
-   "kind": "format",
-   "severity": "low",
-   "where": "game/src/persistence/Settings.ts",
-   "detail": "Windows line endings",
-   "fix": "convert to LF",
-   "fp": "format|1evkq7o"
   },
   {
    "kind": "long-function",
@@ -340,9 +332,9 @@
    "kind": "oversized-module",
    "severity": "low",
    "where": "game/src/render/Renderer.ts",
-   "detail": "1197 lines",
+   "detail": "1218 lines",
    "fix": "consider splitting",
-   "fp": "oversized-module|s6vuv3"
+   "fp": "oversized-module|snpysj"
   },
   {
    "kind": "format",
@@ -487,6 +479,14 @@
    "detail": "233 lines",
    "fix": "split into named steps",
    "fp": "long-function|w5s3mf"
+  },
+  {
+   "kind": "long-function",
+   "severity": "low",
+   "where": "game/src/ui/cage/CashierCage.ts:1582",
+   "detail": "195 lines",
+   "fix": "split into named steps",
+   "fp": "long-function|1h2hizr"
   }
  ]
 }
