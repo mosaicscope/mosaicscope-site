@@ -922,6 +922,7 @@
   <script src="voice.js"></script>
   <script src="props.js"></script>
   <script src="body.js"></script>
+  <script src="eyes.js"></script>
   <script src="faceparts.js"></script>
   <script src="faces.js"></script>
   <script src="setdata.js"></script>
@@ -5169,7 +5170,7 @@
       let FA = null, SE = null;
       const FP = window.StudioFaceParts({
         facesSync: () => { if (FA) FA.sync(); },
-        rebone: (e, fn) => CS.rebone(e, fn), standing: (e) => CS.standing(e), holdPose: (e, s) => CS.holdPose(e, s), refresh3D: () => refresh3DPanel(),
+        rebone: (e, fn) => CS.rebone(e, fn), standing: (e) => CS.standing(e), holdPose: (e, s) => CS.holdPose(e, s), wake: () => PH.wake(), refresh3D: () => refresh3DPanel(),
         state, render, sel3D, make3DEntry, addEntry3D, threeReady, applyLook, headFrame: (e) => CS.headFrame(e), atRest: (e, fn) => CS.atRest(e, fn),
         refreshFaceTab: () => CS.refresh(), commitSoon: () => commitSoon(), showToast: (m) => showToast(m), lookFrom: () => state.cam3,
         lookAt: (c, r, az, tilt) => { const s = state.cam3; Object.assign(s, { x: c.x, y: c.y, z: c.z, az, tilt, roll: 0, zoom: CAM_Z * 12 / s.lens / (r * 1.45) }); state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); }

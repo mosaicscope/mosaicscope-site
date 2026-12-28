@@ -10,7 +10,17 @@ window.StudioBody = (function () {
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, gs = (x, w) => Math.exp(-(x * x) / (w * w));
   const rnd = (i) => { const s = Math.sin(i * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
   const BASE = { tall: 0, build: 0, muscle: 0.2, belly: 0, chest: 0, shoulders: 0, hips: 0, hair: 0, top: 'T-shirt', bottom: 'Jeans', shoes: 'Trainers', topColor: '#3a5a8c', bottomColor: '#2b3850', shoeColor: '#e8e8ea', soft: 45 };
-  const SLIDERS = [['tall', 'Height'], ['build', 'Weight'], ['muscle', 'Muscle', 0, 1.5], ['belly', 'Belly', 0, 1.5], ['chest', 'Chest'], ['shoulders', 'Shoulders'], ['hips', 'Hips'], ['hair', 'Arm and leg hair', 0, 1]];
+  const SLIDERS = [['tall', 'Height'], ['build', 'Weight'], ['muscle', 'Muscle', 0, 1.5], ['belly', 'Belly', 0, 1.5], ['chest', 'Chest'], ['shoulders', 'Shoulders'], ['hips', 'Hips'], ['hair', 'Arm and leg hair', 0, 1], ['waist', 'Waist'], ['glutes', 'Seat'], ['thighs', 'Thighs'], ['calves', 'Calves'], ['upperArm', 'Upper arms'], ['foreArm', 'Forearms'], ['legLen', 'Leg length'], ['armLen', 'Arm length'], ['neckWide', 'Neck thickness'], ['hands', 'Hand size'], ['feet', 'Foot size'], ['depth', 'Body depth']];
+  // Ready shapes: only what differs from an ordinary body
+  const SHAPES = {
+    Ordinary: {}, Athletic: { muscle: 0.8, shoulders: 0.6, waist: -0.4, thighs: 0.3 }, Bodybuilder: { muscle: 1.5, shoulders: 1.4, waist: -0.5, upperArm: 1.4, foreArm: 1, thighs: 1.2, calves: 1, neckWide: 1 }, 'V shape': { shoulders: 1.5, waist: -1, hips: -0.6, muscle: 0.7 },
+    Hourglass: { chest: 0.9, waist: -1.2, hips: 1, glutes: 0.8, thighs: 0.4 }, Pear: { hips: 1.4, glutes: 1.2, thighs: 1, shoulders: -0.8, upperArm: -0.4 }, Apple: { belly: 1.3, waist: 1.2, legLen: -0.2, calves: -0.4 }, Rectangle: { waist: 0.5, hips: -0.4, chest: -0.5 },
+    'Upside-down triangle': { shoulders: 1.3, chest: 0.6, hips: -1, thighs: -0.5 }, Slim: { build: -0.8, waist: -0.4, thighs: -0.5, upperArm: -0.5 }, Stick: { build: -1.5, muscle: 0, neckWide: -0.8, thighs: -1, calves: -0.8, upperArm: -0.9, foreArm: -0.8, depth: -0.8 }, Lanky: { tall: 1.2, build: -0.8, legLen: 1, armLen: 1, hands: 0.3 },
+    Towering: { tall: 1.5, shoulders: 0.8, hands: 0.5, feet: 0.6, muscle: 0.6 }, Petite: { tall: -1, build: -0.4, hands: -0.5, feet: -0.6 }, Stocky: { tall: -0.6, build: 0.8, muscle: 0.6, legLen: -0.8, neckWide: 0.8, calves: 0.8 }, Gentle: { build: 0.9, belly: 0.7, soft: 85, depth: 0.5 },
+    'Big and soft': { build: 1.5, belly: 1.5, chest: 0.7, glutes: 1, thighs: 1, soft: 100 }, Strongman: { build: 1.3, muscle: 1.3, belly: 0.6, neckWide: 1.4, shoulders: 1.2, foreArm: 1.3, hands: 0.7 }, Runner: { build: -0.6, muscle: 0.5, thighs: 0.3, calves: 0.6, legLen: 0.6 }, Swimmer: { shoulders: 1.2, armLen: 0.8, waist: -0.6, muscle: 0.6, feet: 0.8, hands: 0.5 },
+    Cyclist: { thighs: 1.3, calves: 1.2, upperArm: -0.5, build: -0.3 }, Dancer: { build: -0.6, muscle: 0.4, legLen: 0.8, waist: -0.6, neckWide: -0.5, glutes: 0.3 }, Climber: { foreArm: 1.3, upperArm: 0.6, muscle: 0.8, build: -0.5, hands: 0.4 }, Boxer: { muscle: 0.9, shoulders: 0.8, upperArm: 0.8, neckWide: 0.8, hands: 0.4 },
+    'Long legs': { legLen: 1.5, tall: 0.3 }, 'Short legs': { legLen: -1.4, depth: 0.2 }, 'Long arms': { armLen: 1.5, hands: 0.8 }, Cartoon: { hands: 1.5, feet: 1.5, waist: -0.8, chest: 0.8, shoulders: 0.8, calves: -0.6 }, Barrel: { depth: 1.5, chest: 1, belly: 0.8, legLen: -0.6 }, Noodle: { build: -1.4, legLen: 1.5, armLen: 1.5, neckWide: -1, soft: 90 }, Gorilla: { armLen: 1.5, legLen: -1.2, shoulders: 1.5, muscle: 1.3, upperArm: 1.2, foreArm: 1.5, hands: 1.2, neckWide: 1.2 }, Giant: { tall: 1.8, build: 0.8, muscle: 1, hands: 1, feet: 1, neckWide: 0.8 }
+  };
   const TOPS = ['T-shirt', 'Long sleeves', 'Vest', 'Hoodie', 'Jacket', 'Bodysuit'], BOTTOMS = ['Jeans', 'Shorts', 'Joggers', 'Skirt', 'Long skirt'], SHOES = ['Trainers', 'Boots', 'Barefoot'];
   // Who wears and weighs what
   const FOR = {
@@ -26,17 +36,19 @@ window.StudioBody = (function () {
 
   /* ---------------------------------------------------------------- PLAN: where every joint is */
   function plan(B) {
-    const tl = 1 + B.tall * 0.13, sh = 1.34 + 0.16 * B.shoulders + 0.05 * B.muscle, hp = 0.66 + 0.07 * B.hips;
-    const a = unit([0.6, -0.8, 0.04]), n = unit([-0.8, -0.6, 0]), t = [0, 0, 1], T = (y) => -1.7 + (y + 1.7) * tl;
+    const tl = 1 + B.tall * 0.13, sh = 1.34 + 0.23 * B.shoulders + 0.05 * B.muscle, hp = 0.66 + 0.11 * B.hips;
+    const a = unit([0.6, -0.8, 0.04]), n = unit([-0.8, -0.6, 0]), t = [0, 0, 1], T = (y) => -1.7 + (y + 1.7) * tl, ll = 1 + 0.18 * (B.legLen || 0), al = 1 + 0.16 * (B.armLen || 0);
     const J = { hips: [0, T(-6.2), -0.28], spine: [0, T(-5.2), -0.3], chest: [0, T(-3.9), -0.34], neck: [0, -1.85, -0.36], head: [0, -1.05, -0.22] };
-    const S = [sh, T(-2.5), -0.34], E = add(S, a, 2.45 * tl), W = add(E, a, 2.2 * tl), hip = [hp, T(-6.75), -0.26], knee = [hp + 0.12, T(-10.1), -0.16], ank = [hp + 0.16, T(-13.25), -0.36];
+    const S = [sh, T(-2.5), -0.34], E = add(S, a, 2.45 * tl * al), W = add(E, a, 2.2 * tl * al), hip = [hp, T(-6.75), -0.26], knee = [hp + 0.12, T(-6.75 - 3.35 * ll), -0.16], ank = [hp + 0.16, T(-6.75 - 6.5 * ll), -0.36];
     return { tl, a, n, t, S, E, W, hip, knee, ank, floor: ank[1] - 0.5, J, T };
   }
   function field(B, P, nk, gripL, gripR) {
     const { a, n, t, S, E, W, hip, knee, ank, T } = P, f = B.build, m = B.muscle, fat = 1 + 0.17 * f, be = B.belly + 0.4 * Math.max(0, f), ch = B.chest;
+    const q = (k, s) => 1 + s * (B[k] || 0), wa = q('waist', 0.23), gl = q('glutes', 0.26), th = q('thighs', 0.27), cv = q('calves', 0.27), ua = q('upperArm', 0.33), fa = q('foreArm', 0.3), hs = q('hands', 0.3), ft = q('feet', 0.3), dp = q('depth', 0.23);
+    nk *= q('neckWide', 0.16);
     const mid = (p, q, k) => [mix(p[0], q[0], k), mix(p[1], q[1], k), mix(p[2], q[2], k)];
     // Hands: a palm, four fingers and a thumb, open or closed round something
-    const hand = (g) => { const l = []; for (let k = 0; k < 4; k++) { let p = add(add(W, a, 0.74 - (k === 3 ? 0.07 : 0)), t, 0.255 - 0.17 * k), ang = 0; const L = [0.95, 1.06, 1, 0.8][k], bend = g ? [1.0, 1.55, 0.95] : [0.14 + 0.05 * k, 0.26 + 0.05 * k, 0.2]; [0.34, 0.25, 0.2].forEach((s, q) => { ang += bend[q]; const d = [0, 1, 2].map(i => a[i] * Math.cos(ang) + n[i] * Math.sin(ang)), e = add(p, d, s * L); l.push([p, e, 0.095 - 0.008 * q - (k === 3 ? 0.012 : 0), 0.088 - 0.012 * q - (k === 3 ? 0.012 : 0)]); p = e; }); }
+    const hand = (g) => { const l = []; for (let k = 0; k < 4; k++) { let p = add(add(W, a, 0.74 - (k === 3 ? 0.07 : 0)), t, 0.255 - 0.17 * k), ang = 0; const L = [0.95, 1.06, 1, 0.8][k], bend = g ? [1.0, 1.55, 0.95] : [0.14 + 0.05 * k, 0.26 + 0.05 * k, 0.2]; [0.34, 0.25, 0.2].forEach((s, q) => { ang += bend[q]; const d = [0, 1, 2].map(i => a[i] * Math.cos(ang) + n[i] * Math.sin(ang)), e = add(p, d, s * L * hs); l.push([p, e, (0.095 - 0.008 * q - (k === 3 ? 0.012 : 0)) * hs, (0.088 - 0.012 * q - (k === 3 ? 0.012 : 0)) * hs]); p = e; }); }
       const b = add(add(add(W, a, 0.2), t, 0.2), n, 0.04), d1 = unit(g ? [a[0] * 0.7 + n[0] * 0.55, a[1] * 0.7 + n[1] * 0.55, 0.45] : [a[0] * 0.72 + n[0] * 0.2, a[1] * 0.72 + n[1] * 0.2, 0.62]), m1 = add(b, d1, 0.4), d2 = unit(g ? [a[0] * 0.45 + n[0] * 0.9, a[1] * 0.45 + n[1] * 0.9, -0.35] : [a[0] * 0.95 + n[0] * 0.25, a[1] * 0.95 + n[1] * 0.25, 0.25]); l.push([b, m1, 0.13, 0.1], [m1, add(m1, d2, 0.3), 0.1, 0.078]); return l; };
     const HL = hand(gripL), HR = hand(gripR), palm = add(W, a, 0.46);
     const mU = mid(S, E, 0.48), mF = mid(E, W, 0.25), q1 = mid(hip, knee, 0.42), cf = mid(knee, ank, 0.27);
@@ -46,35 +58,35 @@ window.StudioBody = (function () {
       if (x < 2.6 && y > hip[1] - 1.2) {
         d = rod(x, y, z, [0, -1.15, -0.25], [0, -1.95, -0.35], nk * 0.95, nk * 1.0);
         d = smin(d, rod(x, y, z, [0.12, T(-1.68), -0.5], [S[0] * 0.82, S[1] + 0.06, -0.4], 0.25 + 0.08 * m, 0.31 + 0.05 * m), 0.6);
-        d = smin(d, egg(x, y, z, 0, T(-3.35), -0.32, 1.16 * fat + 0.1 * m, 1.42 * P.tl, 0.76 * fat + 0.06 * m), 0.35);
+        d = smin(d, egg(x, y, z, 0, T(-3.35), -0.32, 1.16 * fat + 0.1 * m, 1.42 * P.tl, (0.76 * fat + 0.06 * m) * dp), 0.35);
         d = smin(d, egg(x, y, z, 0.46, T(-3.12), 0.06 + 0.07 * m, 0.64, 0.46, 0.26 + 0.07 * m + 0.05 * Math.max(0, f)), 0.55);
         if (ch > 0) d = smin(d, egg(x, y, z, 0.47, T(-3.55), 0.3, 0.42 + 0.06 * ch, 0.4 + 0.05 * ch, 0.26 + 0.17 * ch), 0.42);
-        d = smin(d, egg(x, y, z, 0, T(-4.95), -0.24 + 0.05 * be, 0.93 * fat, 1.2 * P.tl, 0.66 * fat), 0.55);
+        d = smin(d, egg(x, y, z, 0, T(-4.95), -0.24 + 0.05 * be, 0.93 * fat * wa, 1.2 * P.tl, 0.66 * fat * wa * dp), 0.55);
         if (be > 0) d = smin(d, egg(x, y, z, 0, T(-5.15), 0.12 + 0.12 * be, 0.72 + 0.25 * be, 0.85 + 0.12 * be, 0.4 + 0.42 * be), 0.6);
-        d = smin(d, egg(x, y, z, 0, T(-6.2), -0.28, (1.06 + 0.12 * B.hips) * fat, 0.88 * P.tl, 0.74 * fat), 0.5);
-        d = smin(d, egg(x, y, z, 0.48, T(-6.65), -0.66, 0.54 + 0.05 * B.hips, 0.6, 0.46 + 0.1 * Math.max(0, f) + 0.05 * B.hips), 0.4);
+        d = smin(d, egg(x, y, z, 0, T(-6.2), -0.28, (1.06 + 0.2 * B.hips) * fat, 0.88 * P.tl, 0.74 * fat), 0.5);
+        d = smin(d, egg(x, y, z, 0.48, T(-6.65), -0.66, (0.54 + 0.05 * B.hips) * gl, 0.6 * gl, (0.46 + 0.1 * Math.max(0, f) + 0.05 * B.hips) * gl), 0.4);
       }
       if (y < hip[1] + 1.4) {
-        let g = rod(x, y, z, hip, knee, 0.66 * fat + 0.05 * m, 0.37 + 0.03 * f);
-        g = smin(g, egg(x, y, z, q1[0], q1[1], q1[2] + 0.14, 0.42 + 0.05 * m, 1.35, 0.42 + 0.08 * m), 0.3);
-        g = smin(g, rod(x, y, z, knee, ank, 0.36 + 0.02 * f, 0.205 + 0.01 * f), 0.25);
-        g = smin(g, egg(x, y, z, cf[0], cf[1], cf[2] - 0.15, 0.3 + 0.05 * m + 0.03 * f, 0.95 * P.tl, 0.31 + 0.07 * m), 0.25);
+        let g = rod(x, y, z, hip, knee, (0.66 * fat + 0.05 * m) * th, (0.37 + 0.03 * f) * (1 + (th - 1) * 0.4));
+        g = smin(g, egg(x, y, z, q1[0], q1[1], q1[2] + 0.14, (0.42 + 0.05 * m) * th, 1.35, (0.42 + 0.08 * m) * th), 0.3);
+        g = smin(g, rod(x, y, z, knee, ank, (0.36 + 0.02 * f) * cv, 0.205 + 0.01 * f), 0.25);
+        g = smin(g, egg(x, y, z, cf[0], cf[1], cf[2] - 0.15, (0.3 + 0.05 * m + 0.03 * f) * cv, 0.95 * P.tl, (0.31 + 0.07 * m) * cv), 0.25);
         g = smin(g, egg(x, y, z, knee[0], knee[1], knee[2] + 0.17, 0.23, 0.3, 0.2), 0.2);
         const F = P.floor;
         g = smin(g, egg(x, y, z, ank[0], F + 0.24, ank[2] - 0.16, 0.24, 0.27, 0.3), 0.25);
-        g = smin(g, rod(x, y, z, [ank[0], F + 0.32, ank[2] + 0.1], [ank[0] + 0.08, F + 0.17, ank[2] + 1.15], 0.25, 0.155), 0.25);
-        g = smin(g, egg(x, y, z, ank[0] + 0.07, F + 0.14, ank[2] + 1.1, 0.33, 0.15, 0.36), 0.2);
+        g = smin(g, rod(x, y, z, [ank[0], F + 0.32, ank[2] + 0.1], [ank[0] + 0.08, F + 0.17, ank[2] + 1.15 * ft], 0.25 * ft, 0.155 * ft), 0.25);
+        g = smin(g, egg(x, y, z, ank[0] + 0.07, F + 0.14, ank[2] + 1.1 * ft, 0.33 * ft, 0.15, 0.36 * ft), 0.2);
         d = smin(d, Math.max(g, F - y), 0.3);
       }
       if (x > S[0] * 0.55) {
-        let g = rod(x, y, z, S, E, 0.36 * (1 + 0.12 * f) + 0.06 * m, 0.27 + 0.025 * f + 0.02 * m);
+        let g = rod(x, y, z, S, E, (0.36 * (1 + 0.12 * f) + 0.06 * m) * ua, (0.27 + 0.025 * f + 0.02 * m) * (1 + (ua - 1) * 0.4));
         g = smin(g, egg(x, y, z, S[0] + 0.03, S[1] - 0.12, S[2], 0.37 + 0.1 * m, 0.46 + 0.07 * m, 0.39 + 0.08 * m), 0.3);
-        g = smin(g, rod(x, y, z, add(mU, a, -0.45), add(mU, a, 0.4), 0.3 + 0.1 * m, 0.27 + 0.08 * m), 0.22);
-        g = smin(g, rod(x, y, z, E, W, 0.275 + 0.02 * f, 0.165 + 0.01 * f), 0.2);
-        g = smin(g, rod(x, y, z, add(mF, a, -0.25), add(mF, a, 0.55), 0.255 + 0.05 * m, 0.2 + 0.03 * m), 0.2);
+        g = smin(g, rod(x, y, z, add(mU, a, -0.45), add(mU, a, 0.4), (0.3 + 0.1 * m) * ua, (0.27 + 0.08 * m) * ua), 0.22);
+        g = smin(g, rod(x, y, z, E, W, (0.275 + 0.02 * f) * fa, 0.165 + 0.01 * f), 0.2);
+        g = smin(g, rod(x, y, z, add(mF, a, -0.25), add(mF, a, 0.55), (0.255 + 0.05 * m) * fa, (0.2 + 0.03 * m) * fa), 0.2);
         // The palm is flat: thin along n, wide along t
         const rx = x - palm[0], ry = y - palm[1], rz = z - palm[2], u = rx * a[0] + ry * a[1] + rz * a[2], w = rx * n[0] + ry * n[1] + rz * n[2];
-        if (u > -1.2) { g = smin(g, egg(u, w, rz, 0, 0, 0, 0.46, 0.155, 0.35), 0.16); let h = 1e3; for (const [p, q, r0, r1] of px > 0 ? HL : HR) h = Math.min(h, rod(x, y, z, p, q, r0, r1)); g = smin(g, h, 0.07); }
+        if (u > -1.2) { g = smin(g, egg(u, w, rz, 0, 0, 0, 0.46 * hs, 0.155 * hs, 0.35 * hs), 0.16); let h = 1e3; for (const [p, q, r0, r1] of px > 0 ? HL : HR) h = Math.min(h, rod(x, y, z, p, q, r0, r1)); g = smin(g, h, 0.07); }
         d = smin(d, g, 0.3);
       }
       return d;
@@ -280,5 +292,5 @@ window.StudioBody = (function () {
   // Where the front (or back) of the body is at a height, clothes included
   function front(R, y, s = 1) { let z = 2.4; for (let i = 0; i < 40; i++) { const d = R.form(0, y, z * s); z -= d * 0.8; if (Math.abs(d) < 0.002) break; } return s * (z + (y < -1.9 ? 0.07 : 0)); }
   const dispose = (R) => { R.fig.traverse(o => { if (o.isSkinnedMesh) { o.geometry.dispose(); o.material.dispose(); } }); R.skeleton.dispose(); };
-  return { BASE, SLIDERS, TOPS, BOTTOMS, SHOES, FOR, make, update, step, calm, neck, grip, front, dispose };
+  return { BASE, SLIDERS, SHAPES, TOPS, BOTTOMS, SHOES, FOR, make, update, step, calm, neck, grip, front, dispose };
 })();

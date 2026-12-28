@@ -129,6 +129,18 @@ window.StudioMuscles = (function () {
     KEYS.forEach(k => { const b = Math.max(0, a[k]), one = single(k); out[k] = [1, -1].map(s => clamp(b + clamp(v['m_' + k + (one ? '' : s > 0 ? 'L' : 'R')] || 0, -100, 100) / 100, 0, 1.25)); });
     return out;
   }
+  /* How strong each group is, how tight it is held, and small twitches that come and go on their own */
+  function tune(act, o, t) {
+    KEYS.forEach(k => { const g = LIST[k][8], s = o['mg_' + g] === undefined ? 1 : o['mg_' + g] / 100, h = (o['mh_' + g] || 0) / 100 * 0.6; act[k] = act[k].map(a => clamp(a * s + h, 0, 1.25)); });
+    const tw = (o.twitch || 0) / 100; if (!tw) return;
+    const noise = (i) => { const q = Math.sin(i * 91.7 + 2.3) * 43758.5453; return q - Math.floor(q); }, list = KEYS.filter(k => LIST[k][5] || LIST[k][6]);
+    for (let n = 0; n < 3; n++) {
+      const r = t * (o.twitchSpeed || 100) / 100 * (1.6 + n * 0.55) + n * 0.37, slot = Math.floor(r), f = r - slot;
+      if (noise(slot + n * 500) > tw * 0.85 || f > 0.55) continue;
+      const k = list[Math.floor(noise(slot * 3 + n) * list.length)], side = noise(slot * 7 + n) > 0.5 ? 1 : 0;
+      act[k][side] = clamp(act[k][side] + Math.sin(f / 0.55 * Math.PI) * (0.45 + 0.4 * Math.sin(t * 58)) * (0.4 + 0.6 * tw), 0, 1.25);
+    }
+  }
   // Adds the pull of every working muscle to the points in A
   function pull(M, act, A, power = 1) {
     M.on = act;
@@ -161,5 +173,5 @@ window.StudioMuscles = (function () {
     };
     return g;
   }
-  return { LIST, KEYS, GROUPS, TRACKS, LABELS, COUNT, POINTS, single, build, drive, pull, show };
+  return { LIST, KEYS, GROUPS, TRACKS, LABELS, COUNT, POINTS, single, build, drive, tune, pull, show };
 })();

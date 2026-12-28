@@ -74,28 +74,6 @@ window.StudioFaceParts = function (api) {
   const mesh = (g, m) => new (three().Mesh)(g, m);
   const shade = (hex, k) => '#' + new (three().Color)(hex).multiplyScalar(k).getHexString();
 
-  function irisTexture(color, style) {
-    const S = 512, c = document.createElement('canvas'), x = c.getContext('2d'), T = three();
-    c.width = c.height = S;
-    x.fillStyle = '#f4efe9'; x.fillRect(0, 0, S, S);
-    // Faint veins toward the edge of the white
-    x.lineCap = 'round';
-    for (let i = 0; i < 46; i++) { const a = rnd(i) * 7, r0 = 250, r1 = 175 + rnd(i + 90) * 50; x.beginPath(); x.moveTo(256 + Math.cos(a) * r0, 256 + Math.sin(a) * r0); x.quadraticCurveTo(256 + Math.cos(a + 0.08) * 215, 256 + Math.sin(a + 0.08) * 215, 256 + Math.cos(a - 0.05) * r1, 256 + Math.sin(a - 0.05) * r1); x.strokeStyle = 'rgba(190,60,55,0.16)'; x.lineWidth = 1.5; x.stroke(); }
-    const R = style === 'Big' ? 150 : style === 'Cat' ? 165 : 122, g = x.createRadialGradient(256, 256, R * 0.25, 256, 256, R);
-    g.addColorStop(0, shade(color, 1.5)); g.addColorStop(0.55, color); g.addColorStop(0.86, shade(color, 0.45)); g.addColorStop(1, shade(color, 0.12));
-    x.beginPath(); x.arc(256, 256, R, 0, 7); x.fillStyle = g; x.fill();
-    x.save(); x.clip();
-    for (let i = 0; i < 260; i++) { const a = i / 260 * Math.PI * 2 + rnd(i) * 0.03, r1 = R * (0.62 + rnd(i + 40) * 0.36); x.beginPath(); x.moveTo(256 + Math.cos(a) * R * 0.3, 256 + Math.sin(a) * R * 0.3); x.lineTo(256 + Math.cos(a + 0.04) * r1, 256 + Math.sin(a + 0.04) * r1); x.strokeStyle = rnd(i + 7) > 0.5 ? 'rgba(255,245,220,0.22)' : 'rgba(0,0,0,0.25)'; x.lineWidth = 1 + rnd(i + 3) * 1.6; x.stroke(); }
-    x.restore();
-    x.beginPath();
-    if (style === 'Cat') x.ellipse(256, 256, R * 0.16, R * 0.82, 0, 0, 7); else x.arc(256, 256, R * (style === 'Big' ? 0.55 : 0.4), 0, 7);
-    x.fillStyle = '#060507'; x.fill();
-    const t = new T.CanvasTexture(c);
-    t.colorSpace = T.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
-  }
-
   const PROPS = window.StudioProps({ sheet, mat, mesh, shade, mix, bump, rnd, hairs });
   Object.assign(TYPES, PROPS.TYPES);
 
@@ -109,45 +87,13 @@ window.StudioFaceParts = function (api) {
         l.scale.z = 0.45; g.add(rim, l);
         return { node: g, pose: v => { l.scale.y = mix(1, 0.06, clamp(v.blink, 0, 100) / 100); } };
       }
-      // The ball's texture is mapped straight on from the front
-      const ballG = new T.SphereGeometry(r, 56, 40), p = ballG.attributes.position, uv = ballG.attributes.uv;
-      for (let i = 0; i < p.count; i++) { const z = p.getZ(i), k = z > 0 ? 1 : 0.02 + 1 / Math.max(0.3, Math.hypot(p.getX(i), p.getY(i)) / r); uv.setXY(i, clamp(0.5 + p.getX(i) / r * 0.5 * k, 0, 1), clamp(0.5 + p.getY(i) / r * 0.5 * k, 0, 1)); }
-      const tex = irisTexture(it.color, st), ball = mesh(ballG, mat('#ffffff', 0.12, { map: tex, clearcoat: 1, clearcoatRoughness: 0.03 }));
-      const skin = mat(c.skin, 0.6), dark = mat('#1d1412', 0.6), R = r * 1.09;
-      const lid = (up) => {
-        const l = new T.Group(), dome = mesh(new T.SphereGeometry(R, 48, 20, 0, Math.PI * 2, up ? 0 : Math.PI / 2, Math.PI / 2), skin);
-        skin.side = T.DoubleSide;
-        const edge = mesh(new T.TorusGeometry(R * 1.005, r * 0.055, 14, 48, Math.PI), up ? dark : skin);
-        edge.rotation.x = Math.PI / 2;
-        l.add(dome, edge);
-        if (up) {
-          const crease = mesh(new T.TorusGeometry(R * 0.93, r * 0.05, 12, 48, Math.PI), skin);
-          crease.rotation.x = Math.PI / 2; crease.position.y = R * 0.42; crease.scale.setScalar(1.02);
-          l.add(crease);
-        }
-        if (st === 'Lashes' || (up && st === 'Natural')) {
-          const n = up ? 24 : 14, list = [];
-          for (let i = 0; i < n; i++) { const a = mix(0.35, Math.PI - 0.35, i / (n - 1)), dx = Math.cos(a), dz = Math.sin(a), L = (st === 'Lashes' ? 0.42 : 0.2) * (up ? 1 : 0.5) * r * (0.75 + 0.5 * Math.abs(dx)); list.push({ p: [dx * R, 0, dz * R], d: [dx * 0.7, up ? 0.1 : -0.1, dz * 0.9], l: L, r: r * 0.022, bend: [0, up ? 0.75 : -0.5, 0] }); }
-          const h = mesh(hairs(list), dark); h.material.side = T.DoubleSide; l.add(h);
-        }
-        return l;
-      };
-      const a = lid(true), b = lid(false), rest = st === 'Sleepy' ? -0.24 : st === 'Big' ? -0.85 : -0.56;
-      g.add(ball, a, b);
-      if (st === 'Cat') { a.rotation.z = 0.16; b.rotation.z = 0.16; }
-      g.children.forEach(k => { k.position.z = -r * 0.42; });
-      return { node: g, pose: (v, flip) => {
-        const k = clamp(v.blink, 0, 100) / 100, s = clamp(v.smile, 0, 100) / 100, lx = clamp(v.lookx || 0, -100, 100) / 100, ly = clamp(v.looky || 0, -100, 100) / 100, sq = clamp(v.sneer || 0, 0, 100) / 100, wide = clamp(v.brow, 0, 100) / 100;
-        ball.rotation.set(-ly * 0.42, lx * 0.55 * flip, 0);
-        // Lids follow the eye up and down
-        a.rotation.x = mix(rest - ly * 0.24 - wide * 0.1 + sq * 0.15, 0.2, k); b.rotation.x = mix((st === 'Big' ? 0.75 : 0.5) - ly * 0.1, -0.12, Math.max(k, s * 0.28, sq * 0.4));
-      } };
+      return window.StudioEyes.make(it, c, { T, mat, mesh, sheet, shade }, state);
     },
     brows(it) {
-      const T = three(), g = new T.Group(), st = it.style, list = [], n = { Thin: 90, Natural: 170, Bushy: 280 }[st], th = { Thin: 0.022, Natural: 0.045, Bushy: 0.08 }[st];
+      const T = three(), g = new T.Group(), st = it.style, o = window.StudioEyes.read(it, 'brows'), list = [], n = Math.round({ Thin: 170, Natural: 320, Bushy: 500 }[st] * o.browDense), th = { Thin: 0.022, Natural: 0.045, Bushy: 0.08 }[st] * o.browThick;
       for (let i = 0; i < n; i++) {
-        const t = rnd(i), x = mix(-0.25, 0.3, t), arch = 0.09 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.72) - 0.1 * Math.max(0, t - 0.7), taper = 1 - 0.65 * Math.pow(t, 2.2), y = arch + (rnd(i + 500) - 0.5) * 2 * th * taper, a = mix(1.05, -0.12, Math.pow(t, 0.55)) + (rnd(i + 900) - 0.5) * 0.5;
-        list.push({ p: [x, y, 0.012 + rnd(i + 300) * 0.02 - x * x * 0.35], d: [Math.cos(a), Math.sin(a), 0.22], l: 0.1 + rnd(i + 70) * 0.06 + (st === 'Bushy' ? 0.05 : 0), r: st === 'Thin' ? 0.005 : 0.0075, bend: [0.2, -0.15, -0.25] });
+        const t = rnd(i), x = mix(-0.25, 0.3, t) * o.browLong, arch = 0.09 * o.browArch * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.72) - 0.1 * Math.max(0, t - 0.7) + o.browSlope * 0.14 * (t - 0.5), taper = 1 - 0.65 * Math.pow(t, 2.2), y = arch + (rnd(i + 500) - 0.5) * 2 * th * taper, a = mix(1.05, -0.12, Math.pow(t, 0.55)) + (rnd(i + 900) - 0.5) * 0.5;
+        list.push({ p: [x, y, 0.012 + rnd(i + 300) * 0.02 - x * x * 0.35], d: [Math.cos(a), Math.sin(a), 0.22], l: (0.085 + rnd(i + 70) * 0.06 + (st === 'Bushy' ? 0.05 : 0)) * o.browHair, r: (st === 'Thin' ? 0.0038 : 0.0054) * (0.7 + 0.6 * rnd(i + 33)), bend: [0.2, -0.15, -0.25] });
       }
       const h = mesh(hairs(list), mat(it.color, 0.9, { side: T.DoubleSide, specularIntensity: 0.15, sheen: 0 }));
       g.add(h);
@@ -613,7 +559,7 @@ window.StudioFaceParts = function (api) {
     const e = target(), it = item(), list = $('partList');
     $('faceSec').classList.toggle('hidden', !e);
     $('headShape').classList.toggle('hidden', !e || !e.head);
-    syncBody(e); api.facesSync();
+    syncBody(e); syncExtra(e); api.facesSync();
     if (e && e.head) { $('headSkinColor').value = e.head.skin; $('headLipColor').value = e.head.lip; $('headTeeth').value = e.head.teeth || 'Natural'; HEADS.SLIDERS.forEach(([k]) => { const s = $('param-head-' + k); if (document.activeElement !== s) s.value = e.head[k] === undefined ? HEADS.BASE[k] : e.head[k]; }); }
     list.textContent = '';
     if (!e) return;
@@ -663,6 +609,59 @@ window.StudioFaceParts = function (api) {
   chips('facePresets', [['', 'Surprise me']], surprise);
   chips('partAdd', Object.keys(TYPES).filter(k => !TYPES[k].on).map(k => [k, TYPES[k].label]), add);
   chips('propAdd', Object.keys(TYPES).filter(k => TYPES[k].on).map(k => [k, TYPES[k].label]), add);
+
+  /* Sections of their own for props, eyes and face muscles */
+  const section = (id, title, open) => { const d = document.createElement('details'), s = document.createElement('summary'), h = document.createElement('h3'), b = document.createElement('div'); d.className = 'sec hidden'; d.id = id; d.open = open; h.textContent = title; s.append(h); b.className = 'sec-body'; d.append(s, b); $('faceSec').before(d); return b; };
+  const fold = (host, title, grid) => { const d = document.createElement('details'), s = document.createElement('summary'), h = document.createElement('h4'), b = document.createElement('div'); d.className = 'sec'; h.textContent = title; s.append(h); b.className = 'sec-body ' + (grid ? 'grid2' : 'chips'); d.append(s, b); host.append(d); return b; };
+  const button = (host, text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = text; b.addEventListener('click', fn); host.append(b); return b; };
+  const range = (host, id, label, a, b, step, fn) => { const d = document.createElement('div'), l = document.createElement('label'), s = document.createElement('input'); let t = 0; l.textContent = label; l.htmlFor = s.id = id; s.type = 'range'; s.className = 'slider'; s.min = a; s.max = b; s.step = step; s.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => fn(+s.value), 70); }); d.append(l, s); host.append(d); return s; };
+  const propBody = section('propSec', 'Props and accessories', true);
+  const propNote = document.createElement('p'); propNote.className = 'hint'; propNote.textContent = 'Open a group and tap a prop to put it on. Tap it again to take it off.'; propBody.append(propNote);
+  function putProp(type, style) {
+    const e = target(); if (!e) return;
+    if (TYPES[type].body && !e.head) { api.showToast('Only the built-in people have hands and a back'); return; }
+    e.parts = e.parts || { items: [] };
+    const was = e.parts.items.find(i => i.type === type);
+    if (was && was.style === style) { e.parts.items = e.parts.items.filter(q => q !== was); selPart = null; done(); return; }
+    const it = fresh(type, style);
+    if (e.head) placeEyes({ head: e.head, parts: { items: [it] } });
+    if (was) e.parts.items[e.parts.items.indexOf(was)] = it; else e.parts.items.push(it);
+    selPart = it.id;
+    if (TYPES[type].body && !e.body) setBody(e, true);
+    done();
+    if (type === 'held' || type === 'held2') { api.holdPose(e, type === 'held' ? 'R' : 'L'); render(); }
+  }
+  const propChips = [];
+  ['glasses', ...Object.keys(TYPES).filter(k => TYPES[k].on)].forEach(k => { const box = fold(propBody, TYPES[k].label + ' (' + TYPES[k].styles.length + ')'); TYPES[k].styles.forEach(st => propChips.push([button(box, st, () => putProp(k, st)), k, st])); });
+
+  const E = window.StudioEyes, eyeBody = section('eyeSec', 'Eyes, lashes and brows', false), eyeSliders = [];
+  const EYE_LOOKS = { Natural: {}, Doll: { lashLen: 1.8, lashCurl: 1.6, irisSize: 1.3, pupil: 1.3, lidOpen: 0.3, wet: 1 }, Glamour: { lashLen: 2.1, lashThick: 1.5, lashCount: 1.5, lashCurl: 1.4, lashClump: 0.6 }, Feathery: { lashLen: 2.4, lashThick: 0.6, lashCount: 1.7, lashSwing: 1.6, lashStiff: 0.15 }, Sparse: { lashLen: 0.7, lashCount: 0.4, lashLow: 0.4 }, Spiky: { lashClump: 1, lashCurl: 0.2, lashThick: 1.7 }, Sleepy: { lidOpen: -0.6, lidLow: 0.2, blinks: 0.5 }, Startled: { lidOpen: 0.8, lidLow: -0.5, pupil: 0.6, dart: 0.8 }, Tired: { lidOpen: -0.4, veins: 0.8, lidTwitch: 0.5, lidFold: 1.6 }, Dreamy: { pupil: 1.8, lidOpen: -0.25, dart: 0.1, wet: 1 }, Fierce: { lidTilt: 0.6, lidOpen: -0.2, pupil: 0.7, ring: 1 }, Kind: { lidTilt: -0.35, lidLow: 0.35, pupil: 1.2 }, Deep: { irisDepth: 2, ring: 1, wet: 1 }, 'Cross-eyed': { cross: 0.8 }, Jittery: { dart: 1, lidTwitch: 1, blinks: 0.8 } };
+  const eyeItem = (type) => { const e = target(); if (!e) return null; e.parts = e.parts || { items: [] }; let it = e.parts.items.find(i => i.type === type); if (!it) { it = fresh(type); if (e.head) placeEyes({ head: e.head, parts: { items: [it] } }); e.parts.items.push(it); } return it; };
+  const looks = document.createElement('div'); looks.className = 'chips'; eyeBody.append(looks);
+  Object.entries(EYE_LOOKS).forEach(([n, o]) => button(looks, n, () => { const it = eyeItem('eyes'); if (!it) return; E.CONTROLS.eyes.forEach(([k]) => delete it[k]); Object.assign(it, o); if (it.style === 'Dot' || it.style === 'Glowing') it.style = 'Lashes'; done(); }));
+  [['Lashes', 'eyes', 0, 8], ['Lids', 'eyes', 8, 12], ['Iris and white', 'eyes', 12, 18], ['Eye muscles and gaze', 'eyes', 18, 25], ['Eyebrows', 'brows', 0, 6]].forEach(([title, type, a, b]) => { const box = fold(eyeBody, title, true); E.CONTROLS[type].slice(a, b).forEach(([k, label, lo, hi, d]) => eyeSliders.push([range(box, 'param-eye-' + k, label, lo, hi, 0.05, v => { const it = eyeItem(type); if (it) { it[k] = v; done(); } }), type, k, d])); });
+
+  const MU = window.StudioMuscles, muBody = section('muscleSec', 'Face muscles and twitching', false), muSliders = [];
+  const setSoft = (k, v) => { const e = target(); if (!e || !e.head) return; e.soft = Object.assign({}, e.soft, { [k]: v }); state.obj3DDirty = true; render(); api.wake(); api.commitSoon(); };
+  const twitchBox = document.createElement('div'); twitchBox.className = 'grid2'; muBody.append(twitchBox);
+  muSliders.push([range(twitchBox, 'param-mu-twitch', 'Twitching', 0, 100, 1, v => setSoft('twitch', v)), 'twitch', 0]);
+  muSliders.push([range(twitchBox, 'param-mu-twitchSpeed', 'Twitch speed', 20, 250, 5, v => setSoft('twitchSpeed', v)), 'twitchSpeed', 100]);
+  MU.GROUPS.forEach(g => { const box = fold(muBody, g + ' muscles', true); [['mg_', 'Strength', 0, 200, 100], ['mh_', 'Hold tight', 0, 100, 0]].forEach(([p, label, lo, hi, d]) => muSliders.push([range(box, 'param-mu-' + p + g.replace(/ /g, ''), label, lo, hi, 1, v => setSoft(p + g, v)), p + g, d])); });
+
+  const shapes = document.createElement('div'); shapes.className = 'chips'; shapes.setAttribute('role', 'group'); shapes.setAttribute('aria-label', 'Body shapes');
+  $('bodyEdit').prepend(shapes);
+  Object.entries(BODY.SHAPES).forEach(([n, o]) => button(shapes, n, () => { const e = target(); if (!e || !e.body) return; BODY.SLIDERS.forEach(([k]) => { e.body[k] = BODY.BASE[k] || 0; }); Object.assign(e.body, { soft: 45 }, o); done(); api.refresh3D(); }));
+
+  function syncExtra(e) {
+    $('propSec').classList.toggle('hidden', !e);
+    $('eyeSec').classList.toggle('hidden', !e);
+    $('muscleSec').classList.toggle('hidden', !e || !e.head);
+    if (!e) return;
+    const items = (e.parts && e.parts.items) || [];
+    propChips.forEach(([b, k, st]) => b.setAttribute('aria-pressed', items.some(i => i.type === k && i.style === st)));
+    eyeSliders.forEach(([s, type, k, d]) => { const it = items.find(i => i.type === type); if (document.activeElement !== s) s.value = it && it[k] !== undefined ? it[k] : d; });
+    muSliders.forEach(([s, k, d]) => { if (document.activeElement !== s) s.value = e.soft && e.soft[k] !== undefined ? e.soft[k] : d; });
+  }
 
   /* The body: a button to put it on, then its shape and its clothes */
   const bodySet = (k, v) => { const e = target(); if (!e || !e.body) return; e.body[k] = v; done(); };

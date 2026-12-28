@@ -124,10 +124,11 @@ window.StudioHeadPhysics = function (api) {
 
   /* ---------------------------------------------------------------- ONE STEP */
   const hairItem = (e) => e.parts && e.parts.items.find(i => i.type === 'hair');
-  const has = (e) => !!(e.head || hairItem(e));
+  const has = (e) => !!(e.head || hairItem(e) || (e.parts && e.parts.items.some(i => i.type === 'eyes')));
   function setup(e) {
-    const s = { host: e.partHost, rig: e.headRig, hairs: [], spots: [], M: null, frame: state.anim.frame, due: 0, t: 0, jaw: null, shake: 0, energy: 0 };
+    const s = { host: e.partHost, rig: e.headRig, hairs: [], lashes: [], tune: '', spots: [], M: null, frame: state.anim.frame, due: 0, t: 0, jaw: null, shake: 0, energy: 0 };
     if (e.partHost) e.partHost.children.forEach(m => { if (m.geometry && m.geometry.userData.strands && m.geometry.userData.kind === 'hair') { const h = hairSim(m, e.partHalf); if (h) s.hairs.push(h); } });
+    if (e.partHost) e.partHost.traverse(m => { if (m.isMesh && m.geometry.userData.lash) s.lashes.push({ m, d: m.geometry.userData.lash, g: Array.from({ length: window.StudioEyes.GROUPS }, () => ({ off: [0, 0, 0], vel: [0, 0, 0], prev: null })) }); });
     if (e.headRig) {
       const nodes = e.headRig.M.nodes, sum = new Float32Array(e.headRig.S.info.length);
       s.spots = nodes.map((q, i) => Object.assign(spot(e.headRig, q.x, q.y, q.z, q.r * 0.95, q.k), { node: i, near: nodes.map((b, j) => [j, Math.hypot(b.x - q.x, b.y - q.y, b.z - q.z)]).filter(b => b[0] !== i && b[1] < 0.42).sort((a, b) => a[1] - b[1]).slice(0, 5).map(b => b[0]) }));
@@ -139,7 +140,32 @@ window.StudioHeadPhysics = function (api) {
     store.set(e, s);
     return s;
   }
-  function calm(s) { if (s.body) BODY.calm(s.body); s.hairs.forEach(H => { H.p.set(H.R); H.q.set(H.R); }); s.spots = s.spots.filter(q => !q.poke); s.spots.forEach(q => { q.d = [0, 0, 0]; q.q = [0, 0, 0]; }); }
+  /* Each lash bunch is a small spring: it is left behind when the lid or the head moves, then swings back */
+  function lashStep(e, s, dt) {
+    if (!s.lashes.length) return 0;
+    const T = three(), it = e.parts.items.find(i => i.type === 'eyes') || {}, o = window.StudioEyes.read(it, 'eyes'), w = Math.PI * 2 * (4 + 9 * o.lashStiff), zeta = 0.14 + 0.35 * o.lashStiff, n = Math.max(1, Math.ceil(dt * 240)), h = dt / n, P = new T.Vector3(), inv = new T.Matrix3();
+    let en = 0;
+    e.root.updateMatrixWorld(true);
+    s.lashes.forEach(L => {
+      const { m, d, g } = L;
+      inv.setFromMatrix4(m.matrixWorld).invert();
+      g.forEach((q, i) => {
+        P.fromArray(d.roots[i]).applyMatrix4(m.matrixWorld);
+        const move = q.prev ? q.prev.clone().sub(P).applyMatrix3(inv) : new T.Vector3();
+        q.prev = P.clone();
+        [move.x, move.y, move.z].forEach((c, k) => {
+          const want = clamp(c / dt * 0.035, -d.span * 0.22, d.span * 0.22) * o.lashSwing;
+          for (let j = 0; j < n; j++) { q.vel[k] += (w * w * (want - q.off[k]) - 2 * zeta * w * q.vel[k]) * h; q.off[k] = clamp(q.off[k] + q.vel[k] * h, -d.span * 0.13, d.span * 0.13); }
+          en = Math.max(en, Math.abs(q.vel[k]) * 3);
+        });
+      });
+      const at = m.geometry.attributes.position, A = at.array;
+      for (let i = 0; i < d.t.length; i++) { const a = Math.floor(d.g[i]), b = Math.min(g.length - 1, a + 1), f = d.g[i] - a, k = d.t[i] * d.t[i]; for (let c = 0; c < 3; c++) A[i * 3 + c] = d.rest[i * 3 + c] + (g[a].off[c] * (1 - f) + g[b].off[c] * f) * k; }
+      at.needsUpdate = true;
+    });
+    return en;
+  }
+  function calm(s) { s.lashes.forEach(L => { L.g.forEach(q => { q.off = [0, 0, 0]; q.vel = [0, 0, 0]; q.prev = null; }); L.m.geometry.attributes.position.array.set(L.d.rest); L.m.geometry.attributes.position.needsUpdate = true; }); if (s.body) BODY.calm(s.body); s.hairs.forEach(H => { H.p.set(H.R); H.q.set(H.R); }); s.spots = s.spots.filter(q => !q.poke); s.spots.forEach(q => { q.d = [0, 0, 0]; q.q = [0, 0, 0]; }); }
   // Called for every object each time the scene is drawn
   function frame(e) {
     const s0 = store.get(e), t0 = s0 ? s0.t : 0, R = e.bodyRig;
@@ -160,6 +186,7 @@ window.StudioHeadPhysics = function (api) {
     if (!s || s.host !== e.partHost || s.rig !== e.headRig) s = setup(e);
     const o = soft(e), T = three(), an = state.anim, host = e.partHost || e.headRig.group;
     if (e.headRig) { const m = e.headRig.mat; if (e.headRig.power !== o.power / 100) { e.headRig.power = o.power / 100; api.pose(e); } m.roughness = clamp(0.88 - o.shine * 0.0078 - o.sweat * 0.002, 0.08, 1); m.normalScale.setScalar(o.pores * 0.0065); m.clearcoat = 0.06 + o.sweat * 0.0094; m.clearcoatRoughness = 0.45 - o.sweat * 0.0037; }
+    if (e.headRig) { const key = JSON.stringify(Object.entries(o).filter(([k]) => /^(m[gh]_|twitch)/.test(k))), h = e.headRig; h.tune = o; h.time = an.frame !== s.frame ? an.frame / an.fps : s.t; if (key !== s.tune) { s.tune = key; api.pose(e); } }
     e.root.updateMatrixWorld(true);
     const M = host.matrixWorld.clone();
     if (!s.M) s.M = M.clone();
@@ -180,6 +207,7 @@ window.StudioHeadPhysics = function (api) {
     // Styled hair already hangs, so only the change from upright pulls on it. Negative weight floats
     const g = dir(0, -1, 0), down = o.weight >= 0 ? [g[0], g[1] + 1, g[2]] : g, a = o.windTurn * Math.PI / 180, wd = dir(Math.sin(a), 0.12, Math.cos(a)), wind = [...wd, (o.wind / 100) ** 1.4 * 42];
     let push = null;
+    if (e.headRig) e.headRig.time = s.t;
     if (e.headRig) { const at = e.headRig.M.at; if (s.jaw) push = at.map((c, i) => c - s.jaw[i]); s.jaw = at.slice(); }
     const N = Math.max(1, Math.round(dt * 60)), h = dt / N;
     let en = 0;
@@ -188,8 +216,8 @@ window.StudioHeadPhysics = function (api) {
       if (o.sway || o.weight || o.wind) s.hairs.forEach(H => { en = Math.max(en, hairStep(H, m, down, wind, o, h, s.t - dt + (i + 1) * h)); });
       if (s.spots.length) en = Math.max(en, skinStep(s, m, o, h, i ? null : push) * 0.5);
     }
-    s.energy = Math.max(en, s.shake);
     show(e, s);
+    s.energy = Math.max(en, s.shake, lashStep(e, s, dt));
   }
   function show(e, s) { if (e.headRig) api.pose(e); s.hairs.forEach(hairApply); }
   function differs(A, B) { const a = A.elements; for (let i = 0; i < 16; i++) if (Math.abs(a[i] - (B ? B.elements[i] : i % 5 === 0 ? 1 : 0)) > 1e-5) return true; return false; }
@@ -206,7 +234,7 @@ window.StudioHeadPhysics = function (api) {
     const dt = last ? Math.min(0.05, (ts - last) / 1000) : 1 / 60;
     last = ts;
     let busy = false;
-    l.forEach(e => { const s = store.get(e); if (!s) return; s.due += dt; if (s.energy > 0.02 || s.spots.some(q => q.held) || soft(e).wind > 0) busy = true; });
+    l.forEach(e => { const s = store.get(e); if (!s) return; s.due += dt; if (s.energy > 0.02 || s.spots.some(q => q.held) || soft(e).wind > 0 || soft(e).twitch > 0) busy = true; });
     quiet = busy ? 0 : quiet + 1;
     state.obj3DDirty = true;
     api.render();

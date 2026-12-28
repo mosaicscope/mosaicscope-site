@@ -166,6 +166,7 @@ window.StudioHeads = function (api) {
   function shape(h, v) {
     const { S, geo, M } = h, { pos, info, w, W } = S, P = geo.attributes.position, A = P.array, n = info.length, pc = (k) => clamp(v[k] || 0, 0, 100) / 100;
     const jaw = clamp(v.mouth || 0, 0, 120) / 100, bite = pc('bite'), pr = pc('press') * (1 - bite), pf = pc('puff'), act = MU.drive({ ...v, press: pr * 100, bare: Math.max(pc('bare'), 0.3 * pc('wide') * (1 - pr)) * 100 }), round = Math.min(1, act.oris[0]), str = pc('wide');
+    if (h.tune) MU.tune(act, h.tune, h.time || 0);
     const ang = jaw * 0.36, slideZ = 0.035 * jaw, slideY = -0.015 * jaw, cy = S.lineY, zU = h.lipZ - 0.04, zL = h.lipZ - 0.125, qr = Math.floor(N / 4), lo = Math.floor(N * 3 / 4);
     // No face is stronger on neither side: one corner always leads a little
     const lead = h.lead === undefined ? h.lead = 0.09 * (rnd(h.look.seed + 71) < 0.5 ? -1 : 1) * (0.5 + rnd(h.look.seed + 5)) : h.lead;
