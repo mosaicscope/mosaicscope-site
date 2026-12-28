@@ -353,6 +353,8 @@
           <label class="fld inline"><input type="color" id="setColor" value="#ffffff" /> Colour</label>
         </div>
         <button type="button" id="btnSetClear" class="btn block hidden">Clear the world</button>
+        <button type="button" id="btnGameExport" class="btn block">Export for Unity or a game engine (.glb)</button>
+        <p class="hint">Unity needs its free glTFast package to open it. Godot, Unreal and Blender open it as it is.</p>
         <button type="button" id="btnImport3D" class="btn block">Add a 3D model</button>
         <div class="stack">
           <h4 id="headsTitle">Heads that can talk</h4>
@@ -926,6 +928,9 @@
   <script src="faceparts.js"></script>
   <script src="faces.js"></script>
   <script src="setdata.js"></script>
+  <script src="elements.js"></script>
+  <script src="expressions.js"></script>
+  <script src="gameexport.js"></script>
   <script src="setkit.js"></script>
   <script src="magbig.js"></script>
   <script src="magdata.js"></script>
@@ -4085,6 +4090,7 @@
           FP.check(e);
           SC.check(e);
           PH.frame(e);
+          if (ELP) window.StudioElements.frame(e);
         });
         const c = state.cam3, r = camDistance(), a = c.az * D, t = Math.max(-89, Math.min(89, c.tilt)) * D;
         R.camera.position.set(c.x + Math.sin(a) * Math.cos(t) * r, c.y + Math.sin(t) * r, c.z + Math.cos(a) * Math.cos(t) * r);
@@ -4151,7 +4157,7 @@
       function applyLook(e) {
         const T = window.ThreeKit.THREE;
         e.root.traverse(o => {
-          if (!o.isMesh || o.userData.decal) return;
+          if (!o.isMesh || o.userData.decal || o.userData.volume) return;
           if (!o.userData.origMat) o.userData.origMat = o.material;
           const orig = o.userData.origMat;
           if (o.material !== orig) o.material.dispose();
@@ -4337,7 +4343,7 @@
         document.getElementById('btnDelete3D').classList.toggle('hidden', !e);
         CS.refresh();
         S3.syncPanel();
-        FP.syncPanel(); PH.syncPanel(); SC.syncPanel(); PX.syncPanel(); syncFx();
+        FP.syncPanel(); PH.syncPanel(); if (ELP) ELP.sync(); if (XP) XP.sync(); SC.syncPanel(); PX.syncPanel(); syncFx();
         if (!e || e.kind === 'light') return;
         const set = (id, v) => { document.getElementById(id).value = v; document.getElementById(id.replace('param-', 'val-')).textContent = v; };
         set('param-rotX', e.rx); set('param-rotY', e.ry); set('param-rotZ', e.rz);
@@ -5167,7 +5173,7 @@
         stage: document.querySelector('.stage'), addHead: (n) => FP.addHead(n), headNames: ['Woman', 'Man', 'Child', 'Elder', 'Heavy', 'Hero', 'Alien', 'Goofy']
       });
       const PH = window.StudioHeadPhysics({ state, render, sel3D, values: (e) => FP.values(e), pose: (e) => FP.pose(e), tracing: () => ptOn, commitSoon: () => commitSoon(), showToast: (m) => showToast(m) });
-      let FA = null, SE = null;
+      let FA = null, SE = null, ELP = null, XP = null;
       const FP = window.StudioFaceParts({
         facesSync: () => { if (FA) FA.sync(); },
         rebone: (e, fn) => CS.rebone(e, fn), standing: (e) => CS.standing(e), holdPose: (e, s) => CS.holdPose(e, s), wake: () => PH.wake(), refresh3D: () => refresh3DPanel(),
@@ -5181,6 +5187,10 @@
         state, HALF_H: CAM_HALF_H, threeReady, ensureRenderer3D, place3D, make3DEntry, addEntry3D, applyLook, showToast: (m) => showToast(m), rayAt: (p) => S3.rayAt(p), pick: (p) => S3.pick(p), soon: () => S3.soon(), lightEntry: (k, x) => S3.lightEntry(k, x), duplicate: () => S3.duplicate(), remove: () => remove3D(),
         setEnv: (n) => { env3DMode = document.getElementById('selEnv3D').value = n; }, done: () => { state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); }
       });
+
+      ELP = window.StudioElements.panel({ state, render: () => render(), commit: () => commitSoon(), add: (n) => SE.add(n), tracing: () => ptOn, showing: () => !document.hidden && !!state.image, readout: () => { if (ELP) ELP.read(); } });
+      XP = window.StudioExpressions({ target: () => FP.target(), values: (e) => FP.values(e), pose: (e) => FP.pose(e), done: () => FP.done() });
+      window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 
       FA = window.StudioFaces({
         state, render, FP, showToast: (m) => showToast(m), camera: () => ensureRenderer3D().camera, renderer: () => ensureRenderer3D(), rayAt: (p) => S3.rayAt(p), toScreen: (v) => S3.toScreen(v), redraw: () => S3.drawOverlay(),

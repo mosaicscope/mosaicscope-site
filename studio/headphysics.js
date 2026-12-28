@@ -154,8 +154,8 @@ window.StudioHeadPhysics = function (api) {
         const move = q.prev ? q.prev.clone().sub(P).applyMatrix3(inv) : new T.Vector3();
         q.prev = P.clone();
         [move.x, move.y, move.z].forEach((c, k) => {
-          const want = clamp(c / dt * 0.035, -d.span * 0.22, d.span * 0.22) * o.lashSwing;
-          for (let j = 0; j < n; j++) { q.vel[k] += (w * w * (want - q.off[k]) - 2 * zeta * w * q.vel[k]) * h; q.off[k] = clamp(q.off[k] + q.vel[k] * h, -d.span * 0.13, d.span * 0.13); }
+          const reach = d.brow ? 2.4 : 1, want = clamp(c / dt * 0.035 * reach, -d.span * 0.22, d.span * 0.22) * o.lashSwing;
+          for (let j = 0; j < n; j++) { q.vel[k] += (w * w * (want - q.off[k]) - 2 * zeta * w * q.vel[k]) * h; q.off[k] = clamp(q.off[k] + q.vel[k] * h, -d.span * (d.brow ? 0.24 : 0.13), d.span * (d.brow ? 0.24 : 0.13)); }
           en = Math.max(en, Math.abs(q.vel[k]) * 3);
         });
       });

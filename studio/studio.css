@@ -320,3 +320,5 @@ textarea.field { resize: vertical; font: inherit; color: inherit; }
   #setKinds, #facesKinds { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
   #setKinds > .btn, #facesKinds > .btn { flex: none; }
 }
+.elreadout { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; }
+.elreadout dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }

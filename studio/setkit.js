@@ -164,16 +164,17 @@ window.StudioSet = function (api) {
     return g;
   }
   // Real glass and water for the ray tracer; the preview uses a quick see-through stand-in
-  function trace(on) { state.objs3D.forEach(e => { if (!e.set) return; e.root.traverse(o => { const k = o.userData.surface; if (!o.isMesh || !'Guj'.includes(k || '-') || (e.look && e.look !== 'original') || e.fx) return; if (on) { const T = three(), w = o.material; o.userData.quick = w; o.material = k === 'G' ? new T.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, roughness: 0, ior: 1.5, side: w.side }) : new T.MeshPhysicalMaterial({ vertexColors: true, transmission: k === 'u' ? 0.75 : 0.85, roughness: 0.02, ior: k === 'u' ? 1.33 : 1.9, side: w.side }); } else if (o.userData.quick) { o.material.dispose(); o.material = o.userData.quick; delete o.userData.quick; } }); }); }
+  function trace(on) { window.StudioElements.trace(on, state.objs3D); state.objs3D.forEach(e => { if (!e.set) return; e.root.traverse(o => { const k = o.userData.surface; if (!o.isMesh || !'Guj'.includes(k || '-') || (e.look && e.look !== 'original') || e.fx) return; if (on) { const T = three(), w = o.material; o.userData.quick = w; o.material = k === 'G' ? new T.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, roughness: 0, ior: 1.5, side: w.side }) : new T.MeshPhysicalMaterial({ vertexColors: true, transmission: k === 'u' ? 0.75 : 0.85, roughness: 0.02, ior: k === 'u' ? 1.33 : 1.9, side: w.side }); } else if (o.userData.quick) { o.material.dispose(); o.material = o.userData.quick; delete o.userData.quick; } }); }); }
 
   /* ---------------------------------------------------------------- OBJECTS IN THE SCENE */
   const now = new Map(), aspect = () => state.imgWidth / state.imgHeight, HALF = api.HALF_H, X = (m) => +(m / HALF / aspect()).toFixed(4), Y = (m) => +(m / HALF).toFixed(4);
   function check(e) {
     if (!e.set) return;
+    const EL_ = window.StudioElements;
     const key = e.set.name + '|' + (e.set.color || ''); if (now.get(e.id) === key) return;
     // Colour, undo and copies all end up here: the object is made again from its recipe
     e.root.children.slice().forEach(q => { e.root.remove(q); q.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); }); });
-    e.root.add(build(e.set.name, e.set.color)); now.set(e.id, key);
+    e.root.add(EL_.has(e.set.name) ? EL_.build(e.set.name, e.set.color) : build(e.set.name, e.set.color)); now.set(e.id, key);
     if (e.look !== 'original' || e.fx) api.applyLook(e);
   }
   const numbered = (name) => { let n = 1, t = name; while (state.objs3D.some(e => e.name === t)) t = name + ' ' + (++n); return t; };
@@ -188,6 +189,7 @@ window.StudioSet = function (api) {
     const T = three(), r = new T.Raycaster(new T.Vector3(x, FLOOR + top, z), new T.Vector3(0, -1, 0)), l = state.objs3D.filter(q => q !== e && q.set && solid(q)).map(q => q.root), hit = l.length ? r.intersectObjects(l, true).find(h => h.face && h.face.normal.clone().transformDirection(h.object.matrixWorld).y > 0.6) : null;
     return hit ? hit.point.y : FLOOR;
   }
+  const big = (n) => window.StudioElements.has(n);
   const little = (b) => b.max.y - b.min.y < 0.62 && b.max.x - b.min.x < 0.7 && b.max.z - b.min.z < 0.7;
   const HANG = { Painting: 1.25, 'Wall clock': 1.7, 'Notice board': 1.2, Window: 0.95, 'Disco ball': 2, 'Magic portal': 0, Cloud: 2.6, Planet: 1.2, 'Ringed planet': 1.4, Moon: 1.6, Asteroid: 1, Satellite: 1.3, 'Flying saucer': 1.6, Butterflies: 0.7 };
   function add(name) {
@@ -197,7 +199,7 @@ window.StudioSet = function (api) {
     if (!back(name)) {
       // Near the middle of what the camera sees, in the first free spot
       const c = R.camera, d = c.getWorldDirection(new T.Vector3()), want = c.position.clone().addScaledVector(d, clamp(3 / state.cam3.zoom, 1, 7));
-      if (little(b) && !HANG[name]) {
+      if (little(b) && !HANG[name] && !big(name)) {
         const tops = state.objs3D.filter(q => q.set && solid(q) && /table|desk|island|cupboard|cabinet|drawers|stall|bench|stump|unit/i.test(q.set.name) && !/lamp/i.test(q.set.name)), sel = tops.find(q => q.id === state.sel3D) || tops.sort((p, q) => p.root.position.distanceToSquared(want) - q.root.position.distanceToSquared(want))[0];
         if (sel) { const tb = boxOf(sel), used = state.objs3D.filter(q => q !== sel && q.set && solid(q)).map(boxOf); for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 0.42 * Math.sqrt(i / 40), x = (tb.min.x + tb.max.x) / 2 + Math.cos(a) * r * (tb.max.x - tb.min.x), z = (tb.min.z + tb.max.z) / 2 + Math.sin(a) * r * (tb.max.z - tb.min.z), y = surface(e, x, z); if (y < FLOOR + 0.2) continue; if (used.some(q => x > q.min.x - size.x * 0.5 && x < q.max.x + size.x * 0.5 && z > q.min.z - size.z * 0.5 && z < q.max.z + size.z * 0.5 && q.min.y > FLOOR + 0.2)) continue; e.px = X(x); e.pz = Y(z); e.py = Y(y); break; } }
       }
@@ -299,6 +301,6 @@ window.StudioSet = function (api) {
   const sel = () => { const e = state.objs3D.find(q => q.id === state.sel3D); return e && e.set ? e : null; }, act = (id, fn) => $(id).addEventListener('click', () => { const e = sel(); if (e) { fn(e); api.done(); sync(); } });
   act('setTurn', e => { e.ry = ((e.ry + 45 + 180) % 360) - 180; }); act('setBig', e => { e.s = +clamp(e.s * 1.2, 0.05, 20).toFixed(3); }); act('setSmall', e => { e.s = +clamp(e.s / 1.2, 0.05, 20).toFixed(3); }); $('setCopy').addEventListener('click', () => { if (sel()) { api.duplicate(); sync(); } }); $('setGone').addEventListener('click', () => { if (sel()) { api.remove(); api.done(); sync(); } });
   $('setColor').addEventListener('change', (ev) => { const e = sel(); if (e) { e.set = { ...e.set, color: ev.target.value }; api.done(); } });
-  function sync() { const e = sel(); $('setBar').classList.toggle('hidden', !e); if (e) { $('setName').textContent = e.name; $('setColor').value = e.set.color || D[WHERE.get(e.set.name)][e.set.name][0]; } $('btnSetClear').classList.toggle('hidden', !state.objs3D.some(q => q.set)); }
+  function sync() { const e = sel(); $('setBar').classList.toggle('hidden', !e); if (e) { $('setName').textContent = e.name; $('setColor').value = e.set.color || (window.StudioElements.has(e.set.name) ? window.StudioElements.KINDS[e.set.name].color : D[WHERE.get(e.set.name)][e.set.name][0]); } $('btnSetClear').classList.toggle('hidden', !state.objs3D.some(q => q.set)); }
   return { worldPic: (n) => pic(Object.keys(WORLDS).indexOf(n)), D, LIST, WORLDS, count: LIST.length, build, check, add, world, clear, trace, grab, drag, drop, open, sync, entry, has: () => state.objs3D.some(e => e.set), get holding() { return !!held; } };
 };

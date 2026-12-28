@@ -255,7 +255,17 @@ window.StudioFaceParts = function (api) {
     e.partHost.updateMatrixWorld(true);
     const L = e.partHost.matrixWorld.clone().invert().multiply(m.matrixWorld), inv = new T.Matrix3().setFromMatrix4(L.clone().invert());
     for (let i = 0; i < of.length; i++) { v.set(rest[i * n * 3 + 3], rest[i * n * 3 + 4], rest[i * n * 3 + 5]).applyMatrix4(L); of[i] = near(S, v.x, v.y - 0.05, v.z); }
-    return () => { const A = e.headRig.geo.attributes.position.array; for (let i = 0; i < of.length; i++) { const o = of[i] * 3; v.set(A[o] - S.pos[o], A[o + 1] - S.pos[o + 1], A[o + 2] - S.pos[o + 2]).applyMatrix3(inv); for (let k = 0; k < n; k++) { const q = (i * n + k) * 3; p.array[q] = rest[q] + v.x; p.array[q + 1] = rest[q + 1] + v.y; p.array[q + 2] = rest[q + 2] + v.z; } } p.needsUpdate = true; };
+    // Brows also hang on small springs (headphysics.js): tips trail when the brow or the head moves
+    let d = null;
+    if (m.userData.type !== 'tash') {
+      const G = window.StudioEyes.GROUPS, t = new Float32Array(p.count), g = new Float32Array(p.count), roots = Array.from({ length: G }, () => [0, 0, 0, 0]), first = new Int32Array(G);
+      let lo = 1e9, hi = -1e9;
+      for (let i = 0; i < of.length; i++) { const x = rest[i * n * 3]; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+      for (let i = 0; i < of.length; i++) { const at = (rest[i * n * 3] - lo) / (hi - lo || 1) * (G - 1), r = roots[Math.round(at)]; for (let c = 0; c < 3; c++) r[c] += rest[i * n * 3 + 12 * 3 + c]; r[3]++; first[Math.round(at)] = i; for (let k = 0; k < n; k++) { t[i * n + k] = Math.floor(k / 3) / 4; g[i * n + k] = at; } }
+      const home = roots.map(r => r[3] ? [r[0] / r[3], r[1] / r[3], r[2] / r[3]] : [0, 0, 0]);
+      d = m.geometry.userData.lash = { rest: rest.slice(), t, g, roots: home.map(r => r.slice()), home, first, span: 0.34, brow: true };
+    }
+    return () => { const A = e.headRig.geo.attributes.position.array; for (let i = 0; i < of.length; i++) { const o = of[i] * 3; v.set(A[o] - S.pos[o], A[o + 1] - S.pos[o + 1], A[o + 2] - S.pos[o + 2]).applyMatrix3(inv); for (let k = 0; k < n; k++) { const q = (i * n + k) * 3; p.array[q] = rest[q] + v.x; p.array[q + 1] = rest[q + 1] + v.y; p.array[q + 2] = rest[q + 2] + v.z; } } p.needsUpdate = true; if (d) { d.rest.set(p.array); d.home.forEach((h, j) => { const o = of[d.first[j]] * 3; v.set(A[o] - S.pos[o], A[o + 1] - S.pos[o + 1], A[o + 2] - S.pos[o + 2]).applyMatrix3(inv); d.roots[j][0] = h[0] + v.x; d.roots[j][1] = h[1] + v.y; d.roots[j][2] = h[2] + v.z; }); } };
   }
   function stickThing(e, hold) { const S = e.headRig.S, at = hold.position.clone(), o = near(S, at.x, at.y - 0.05, at.z) * 3; return () => { const A = e.headRig.geo.attributes.position.array; hold.position.set(at.x + A[o] - S.pos[o], at.y + A[o + 1] - S.pos[o + 1], at.z + A[o + 2] - S.pos[o + 2]); }; }
   const solids = (e) => { if (e.head && e.headRig) return [e.headRig.group.children[0]]; const l = []; e.root.traverse(o => { if (o.isMesh && !o.userData.decal && o.visible) l.push(o); }); return l; };
@@ -370,7 +380,7 @@ window.StudioFaceParts = function (api) {
           hold.traverse(o => { if (o.isMesh) { o.userData = { decal: true, part: it.id }; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
           host.add(hold);
           const stuck = e.head && (it.type === 'brows' || it.type === 'tash');
-          if (stuck) { hold.updateMatrixWorld(true); hold.traverse(o => { if (o.isMesh) e.partPose.push(stickHairs(e, o, hold)); }); return; }
+          if (stuck) { hold.updateMatrixWorld(true); hold.traverse(o => { if (o.isMesh) { o.userData.type = it.type; e.partPose.push(stickHairs(e, o, hold)); } }); return; }
           e.partPose.push(v => made.pose(e.head && it.type === 'eyes' ? { ...v, blink: 20 + 0.8 * clamp(v.blink, 0, 100) - 14 * clamp(v.brow, 0, 100) / 100 } : v, flip ? -1 : 1));
         });
       });
