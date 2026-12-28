@@ -1808,7 +1808,7 @@ window.StudioCharacter = function (api) {
     p.textContent = '';
     if (tab === 'time') { drawTimeline(); return; }
     if (!['easy', 'voice', 'scene', 'export', 'movie'].includes(tab) && !e) {
-      p.append(note(state.image ? 'Add a 3D character to start. GLB, FBX and OBJ files work, with or without a skeleton.' : 'Open a photo first, then add a 3D character.'), row(btn('Import a character', () => pick('.glb,.gltf,.fbx,.obj', async f => { await api.import3DFile(f); if (active()) { tab = rigged() ? 'pose' : 'rig'; refresh(); } }), MAIN)));
+      p.append(note(state.image ? 'Add a 3D character to start. GLB, FBX and OBJ files work, with or without a skeleton.' : 'Open a photo first, then add a 3D character.'), row(btn('Import a character', () => pick('.glb,.gltf,.fbx,.obj,.ply,.splat,.stl', async f => { await api.import3DFile(f); if (active()) { tab = rigged() ? 'pose' : 'rig'; refresh(); } }), MAIN)));
       if (state.objs3D.length) p.append(head('Or use one you added'), row(...state.objs3D.map(o => btn(o.name, () => { state.sel3D = o.id; api.refresh3DPanel(); render(); }))));
       if (tab === 'motion') { p.append(head('Animate something else')); effectGroups(p, true); }
       return;

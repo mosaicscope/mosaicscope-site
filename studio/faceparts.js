@@ -453,7 +453,7 @@ window.StudioFaceParts = function (api) {
   function dressBody(e, changes, reshape) {
     setBody(e, true);
     if (reshape) { const who = (e.name || '').replace(/ \d+$/, ''), d = Object.assign({ chest: who === 'Woman' ? 0.4 : -0.8 }, BODY.FOR[who]); BODY.SLIDERS.forEach(([k]) => { e.body[k] = d[k] !== undefined ? d[k] : BODY.BASE[k] || 0; }); e.body.soft = 45; }
-    Object.assign(e.body, changes); done();
+    Object.assign(e.body, changes); if (changes.male === undefined) { const n = (e.name || '').replace(/ \d+$/, ''); if (BODY.FOR[n]) e.body.male = BODY.FOR[n].male || 0; } done();
   }
   const bodyFor = (e) => Object.assign({}, BODY.BASE, e.dress || BODY.FOR[(e.name || '').replace(/ \d+$/, '')] || {});
   // Builds the body, or takes it away. The pose stays, because the bones are always the same ones

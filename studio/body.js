@@ -21,12 +21,65 @@ window.StudioBody = (function () {
     Cyclist: { thighs: 1.3, calves: 1.2, upperArm: -0.5, build: -0.3 }, Dancer: { build: -0.6, muscle: 0.4, legLen: 0.8, waist: -0.6, neckWide: -0.5, glutes: 0.3 }, Climber: { foreArm: 1.3, upperArm: 0.6, muscle: 0.8, build: -0.5, hands: 0.4 }, Boxer: { muscle: 0.9, shoulders: 0.8, upperArm: 0.8, neckWide: 0.8, hands: 0.4 },
     'Long legs': { legLen: 1.5, tall: 0.3 }, 'Short legs': { legLen: -1.4, depth: 0.2 }, 'Long arms': { armLen: 1.5, hands: 0.8 }, Cartoon: { hands: 1.5, feet: 1.5, waist: -0.8, chest: 0.8, shoulders: 0.8, calves: -0.6 }, Barrel: { depth: 1.5, chest: 1, belly: 0.8, legLen: -0.6 }, Noodle: { build: -1.4, legLen: 1.5, armLen: 1.5, neckWide: -1, soft: 90 }, Gorilla: { armLen: 1.5, legLen: -1.2, shoulders: 1.5, muscle: 1.3, upperArm: 1.2, foreArm: 1.5, hands: 1.2, neckWide: 1.2 }, Giant: { tall: 1.8, build: 0.8, muscle: 1, hands: 1, feet: 1, neckWide: 0.8 }
   };
+  // Fifty ready people: one press gives the build and the clothes
+  const TYPES = {
+    "Lean man": {"male":1,"build":-0.5,"muscle":0.6,"shoulders":0.4,"hips":-0.5},
+    "Broad man": {"male":1,"shoulders":1.2,"muscle":0.8,"waist":0.3,"neckWide":0.6},
+    "Dad bod": {"male":1,"belly":0.8,"build":0.5,"muscle":0.3,"waist":0.5},
+    "Lumberjack": {"male":1,"build":0.7,"muscle":0.9,"shoulders":1.1,"neckWide":0.8,"hair":1.0,"top":"Jacket","bottom":"Jeans","shoes":"Boots","topColor":"#8a2f2a"},
+    "Sprinter": {"male":1,"build":-0.3,"muscle":1.1,"thighs":0.9,"calves":0.8,"waist":-0.5},
+    "Marathon runner": {"male":1,"build":-1.1,"muscle":0.3,"legLen":0.8,"calves":0.5,"top":"Vest","bottom":"Shorts","topColor":"#d8792a"},
+    "Weightlifter": {"male":1,"build":1.0,"muscle":1.5,"shoulders":1.3,"neckWide":1.3,"upperArm":1.3,"foreArm":1.0,"thighs":1.2},
+    "Old sailor": {"male":1,"build":0.2,"muscle":0.4,"belly":0.5,"foreArm":1.0,"top":"Long sleeves","topColor":"#2b3850"},
+    "Office man": {"male":1,"build":0.0,"muscle":0.2,"top":"Long sleeves","bottom":"Jeans","topColor":"#dfe5ea"},
+    "Basketball star": {"male":1,"tall":1.7,"legLen":1.0,"armLen":1.0,"build":-0.5,"muscle":0.6,"top":"Vest","bottom":"Shorts","topColor":"#c0392b"},
+    "Jockey": {"male":1,"tall":-0.8,"build":-0.9,"muscle":0.6,"legLen":-0.5},
+    "Sumo": {"male":1,"build":1.5,"belly":1.5,"muscle":0.8,"thighs":1.5,"glutes":1.0,"waist":1.2,"top":"Vest","bottom":"Shorts"},
+    "Rock singer": {"male":1,"build":-0.9,"muscle":0.3,"legLen":0.5,"top":"Jacket","bottom":"Jeans","topColor":"#141416"},
+    "Superhero": {"male":1,"tall":0.7,"shoulders":1.5,"muscle":1.5,"waist":-1.0,"top":"Bodysuit","bottom":"Joggers","shoes":"Boots","topColor":"#1d4fb0","bottomColor":"#1d4fb0"},
+    "Villain": {"male":1,"tall":1.0,"shoulders":0.8,"build":-0.6,"neckWide":-0.3,"top":"Jacket","shoes":"Boots","topColor":"#2a0f33","bottomColor":"#141018"},
+    "Farmer": {"male":1,"build":0.6,"muscle":0.6,"belly":0.4,"shoes":"Boots","topColor":"#5a7a3a"},
+    "Surfer": {"male":1,"shoulders":1.0,"muscle":0.8,"waist":-0.6,"top":"Vest","bottom":"Shorts","topColor":"#2aa0b0"},
+    "Bouncer": {"male":1,"tall":0.8,"build":1.2,"muscle":1.2,"neckWide":1.5,"shoulders":1.2,"top":"T-shirt","topColor":"#101012"},
+    "Scarecrow": {"male":1,"build":-1.4,"muscle":0.0,"legLen":1.2,"armLen":1.2,"neckWide":-1.0,"top":"Hoodie","topColor":"#8a6a2a"},
+    "Big boss": {"male":1,"tall":0.5,"build":1.0,"belly":0.9,"shoulders":0.9,"top":"Jacket","topColor":"#24262a","bottomColor":"#24262a"},
+    "Willowy woman": {"male":0,"build":-0.8,"tall":0.6,"legLen":0.9,"waist":-0.6,"bottom":"Long skirt","topColor":"#6a5a9c"},
+    "Curvy woman": {"male":0,"chest":1.0,"hips":1.1,"glutes":1.0,"waist":-0.8,"build":0.3,"bottom":"Jeans","topColor":"#b8465a"},
+    "Athletic woman": {"male":0,"muscle":0.8,"shoulders":0.2,"thighs":0.6,"waist":-0.6,"top":"Vest","bottom":"Joggers","topColor":"#1fb88a"},
+    "Ballet dancer": {"male":0,"build":-1.0,"legLen":0.8,"neckWide":-0.5,"waist":-0.7,"top":"Bodysuit","bottom":"Skirt","topColor":"#e8b4c8"},
+    "Shot putter": {"male":0,"build":1.1,"muscle":1.1,"shoulders":0.9,"thighs":1.1,"top":"Vest","bottom":"Shorts"},
+    "Gran": {"male":0,"tall":-0.6,"belly":0.5,"build":0.4,"chest":0.4,"top":"Long sleeves","bottom":"Long skirt","topColor":"#7a6a8a"},
+    "Queen": {"male":0,"tall":0.6,"chest":0.5,"waist":-0.9,"hips":0.6,"top":"Long sleeves","bottom":"Long skirt","shoes":"Boots","topColor":"#6a1f4a","bottomColor":"#6a1f4a"},
+    "Boxer woman": {"male":0,"muscle":1.0,"shoulders":0.6,"upperArm":0.7,"neckWide":0.5,"top":"Vest","bottom":"Shorts","topColor":"#c0392b"},
+    "Yoga teacher": {"male":0,"build":-0.5,"muscle":0.5,"waist":-0.5,"thighs":0.2,"top":"Vest","bottom":"Joggers","shoes":"Barefoot"},
+    "Model": {"male":0,"tall":1.2,"build":-1.0,"legLen":1.3,"waist":-0.8,"bottom":"Skirt","topColor":"#141416"},
+    "Nurse": {"male":0,"chest":0.3,"hips":0.4,"top":"T-shirt","bottom":"Joggers","topColor":"#3aa0c8","bottomColor":"#3aa0c8"},
+    "Biker": {"male":0,"muscle":0.4,"chest":0.4,"hips":0.4,"top":"Jacket","bottom":"Jeans","shoes":"Boots","topColor":"#141416"},
+    "Plump and jolly": {"male":0,"build":1.3,"belly":1.0,"chest":0.8,"hips":1.0,"thighs":0.8,"bottom":"Skirt","topColor":"#e0a92e"},
+    "Tiny dynamo": {"male":0,"tall":-0.9,"build":-0.4,"muscle":0.6,"top":"Hoodie","topColor":"#ff5a7a"},
+    "Amazon": {"male":0,"tall":1.5,"muscle":1.0,"shoulders":0.9,"legLen":0.6,"shoes":"Boots","bottom":"Shorts","topColor":"#8a5a2b"},
+    "Ogre": {"male":1,"tall":1.3,"build":1.5,"belly":1.2,"muscle":1.3,"shoulders":1.5,"hands":1.5,"feet":1.4,"armLen":0.8,"legLen":-0.8,"neckWide":1.5,"top":"Vest","bottom":"Shorts","topColor":"#4a5a2a"},
+    "Goblin": {"male":1,"tall":-0.9,"build":-0.7,"armLen":1.2,"hands":1.4,"feet":1.3,"legLen":-1.0,"belly":0.3,"top":"Vest","bottom":"Shorts","shoes":"Barefoot"},
+    "Troll": {"male":1,"build":1.4,"belly":1.0,"armLen":1.5,"legLen":-1.4,"hands":1.5,"neckWide":1.4,"shoes":"Barefoot","topColor":"#5a5048"},
+    "Stick insect": {"male":1,"tall":1.8,"build":-1.5,"muscle":0.0,"legLen":1.5,"armLen":1.5,"depth":-1.2,"neckWide":-1.0},
+    "Robot frame": {"male":1,"shoulders":1.5,"waist":-1.0,"hips":-1.0,"depth":0.3,"upperArm":-0.6,"foreArm":1.2,"calves":1.2,"top":"Bodysuit","bottom":"Joggers","shoes":"Boots","topColor":"#8d9298","bottomColor":"#70757c"},
+    "Wrestler": {"male":1,"build":1.2,"muscle":1.4,"neckWide":1.5,"thighs":1.2,"upperArm":1.2,"top":"Bodysuit","bottom":"Shorts","topColor":"#b01c2c","bottomColor":"#b01c2c"},
+    "Ninja": {"male":1,"build":-0.6,"muscle":0.8,"top":"Bodysuit","bottom":"Joggers","shoes":"Boots","topColor":"#101014","bottomColor":"#101014"},
+    "Astronaut": {"male":1,"build":0.8,"depth":0.8,"muscle":0.3,"top":"Bodysuit","bottom":"Joggers","shoes":"Boots","topColor":"#e8e8ea","bottomColor":"#d8d8dc"},
+    "Zombie": {"male":1,"build":-0.8,"muscle":0.0,"belly":-0.3,"neckWide":-0.5,"top":"T-shirt","topColor":"#5a6a4a","bottomColor":"#3a3a30","shoes":"Barefoot"},
+    "Vampire": {"male":1,"tall":0.9,"build":-0.7,"shoulders":0.5,"top":"Jacket","topColor":"#141018","bottomColor":"#141018"},
+    "Space captain": {"male":0,"muscle":0.5,"shoulders":0.3,"waist":-0.6,"top":"Bodysuit","bottom":"Joggers","shoes":"Boots","topColor":"#c9a35a","bottomColor":"#24262a"},
+    "Witch": {"male":0,"build":-0.9,"tall":0.4,"armLen":0.6,"hands":0.5,"top":"Long sleeves","bottom":"Long skirt","shoes":"Boots","topColor":"#1c1426","bottomColor":"#1c1426"},
+    "Warrior": {"male":0,"muscle":1.1,"shoulders":0.7,"thighs":0.7,"top":"Vest","bottom":"Skirt","shoes":"Boots","topColor":"#7a4a2a"},
+    "Balloon": {"male":0,"build":1.5,"belly":1.5,"chest":1.2,"glutes":1.5,"thighs":1.4,"waist":1.3,"legLen":-0.8},
+    "Pear perfect": {"male":0,"hips":1.4,"glutes":1.3,"thighs":1.1,"shoulders":-0.9,"chest":-0.2,"bottom":"Long skirt"}
+  };
   const TOPS = ['T-shirt', 'Long sleeves', 'Vest', 'Hoodie', 'Jacket', 'Bodysuit'], BOTTOMS = ['Jeans', 'Shorts', 'Joggers', 'Skirt', 'Long skirt'], SHOES = ['Trainers', 'Boots', 'Barefoot'];
   // Who wears and weighs what
   const FOR = {
-    Woman: { shoulders: -0.5, hips: 0.5, chest: 0.6, muscle: 0.1, topColor: '#b8465a' }, Man: { shoulders: 0.5, muscle: 0.5 }, Child: { tall: -1.6, shoulders: -0.6, muscle: 0, belly: 0.2, top: 'T-shirt', bottom: 'Shorts', topColor: '#e0a92e' },
-    Elder: { tall: -0.3, belly: 0.4, muscle: 0, top: 'Long sleeves', topColor: '#6f7f63', bottomColor: '#5a5048' }, Heavy: { build: 1.1, belly: 1.2, chest: 0.4, soft: 75, topColor: '#38724f' }, Hero: { tall: 0.6, muscle: 1.4, shoulders: 1.2, top: 'Bodysuit', bottom: 'Joggers', shoes: 'Boots', topColor: '#1d4fb0', bottomColor: '#1d4fb0', shoeColor: '#b01c2c' },
-    Alien: { tall: 0.2, build: -0.9, shoulders: -0.7, muscle: 0, top: 'Bodysuit', bottom: 'Joggers', shoes: 'Boots', topColor: '#5a6470', bottomColor: '#5a6470', shoeColor: '#3a424c' }, Goofy: { tall: 0.7, build: -0.5, belly: 0.5, top: 'Long sleeves', bottom: 'Shorts', topColor: '#d8792a', bottomColor: '#3a6ea5' }
+    Woman: { shoulders: -0.5, hips: 0.5, chest: 0.6, muscle: 0.1, topColor: '#b8465a' }, Man: { male: 1, shoulders: 0.5, muscle: 0.5 }, Child: { tall: -1.6, shoulders: -0.6, muscle: 0, belly: 0.2, top: 'T-shirt', bottom: 'Shorts', topColor: '#e0a92e' },
+    Elder: { male: 1, tall: -0.3, belly: 0.4, muscle: 0, top: 'Long sleeves', topColor: '#6f7f63', bottomColor: '#5a5048' }, Heavy: { build: 1.1, belly: 1.2, chest: 0.4, soft: 75, topColor: '#38724f' }, Hero: { male: 1, tall: 0.6, muscle: 1.4, shoulders: 1.2, top: 'Bodysuit', bottom: 'Joggers', shoes: 'Boots', topColor: '#1d4fb0', bottomColor: '#1d4fb0', shoeColor: '#b01c2c' },
+    Alien: { tall: 0.2, build: -0.9, shoulders: -0.7, muscle: 0, top: 'Bodysuit', bottom: 'Joggers', shoes: 'Boots', topColor: '#5a6470', bottomColor: '#5a6470', shoeColor: '#3a424c' }, Goofy: { male: 1, tall: 0.7, build: -0.5, belly: 0.5, top: 'Long sleeves', bottom: 'Shorts', topColor: '#d8792a', bottomColor: '#3a6ea5' }
   };
 
   const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
@@ -43,7 +96,7 @@ window.StudioBody = (function () {
     return { tl, a, n, t, S, E, W, hip, knee, ank, floor: ank[1] - 0.5, J, T };
   }
   function field(B, P, nk, gripL, gripR) {
-    const { a, n, t, S, E, W, hip, knee, ank, T } = P, f = B.build, m = B.muscle, fat = 1 + 0.17 * f, be = B.belly + 0.4 * Math.max(0, f), ch = B.chest;
+    const { a, n, t, S, E, W, hip, knee, ank, T } = P, f = B.build, m = B.muscle, fat = 1 + 0.17 * f, be = B.belly + 0.4 * Math.max(0, f), male = B.male ? 1 : 0, ch = male ? Math.min(0, B.chest) : B.chest;
     const q = (k, s) => 1 + s * (B[k] || 0), wa = q('waist', 0.23), gl = q('glutes', 0.26), th = q('thighs', 0.27), cv = q('calves', 0.27), ua = q('upperArm', 0.33), fa = q('foreArm', 0.3), hs = q('hands', 0.3), ft = q('feet', 0.3), dp = q('depth', 0.23);
     nk *= q('neckWide', 0.16);
     const mid = (p, q, k) => [mix(p[0], q[0], k), mix(p[1], q[1], k), mix(p[2], q[2], k)];
@@ -59,11 +112,11 @@ window.StudioBody = (function () {
         d = rod(x, y, z, [0, -1.15, -0.25], [0, -1.95, -0.35], nk * 0.95, nk * 1.0);
         d = smin(d, rod(x, y, z, [0.12, T(-1.68), -0.5], [S[0] * 0.82, S[1] + 0.06, -0.4], 0.25 + 0.08 * m, 0.31 + 0.05 * m), 0.6);
         d = smin(d, egg(x, y, z, 0, T(-3.35), -0.32, 1.16 * fat + 0.1 * m, 1.42 * P.tl, (0.76 * fat + 0.06 * m) * dp), 0.35);
-        d = smin(d, egg(x, y, z, 0.46, T(-3.12), 0.06 + 0.07 * m, 0.64, 0.46, 0.26 + 0.07 * m + 0.05 * Math.max(0, f)), 0.55);
+        d = smin(d, egg(x, y, z, 0.46, T(-3.12), (male ? -0.1 : 0.06) + 0.07 * m, male ? 0.72 : 0.64, male ? 0.42 : 0.46, (male ? 0.2 : 0.26) + 0.07 * m + 0.05 * Math.max(0, f)), male ? 0.7 : 0.55);
         if (ch > 0) d = smin(d, egg(x, y, z, 0.47, T(-3.55), 0.3, 0.42 + 0.06 * ch, 0.4 + 0.05 * ch, 0.26 + 0.17 * ch), 0.42);
-        d = smin(d, egg(x, y, z, 0, T(-4.95), -0.24 + 0.05 * be, 0.93 * fat * wa, 1.2 * P.tl, 0.66 * fat * wa * dp), 0.55);
+        d = smin(d, egg(x, y, z, 0, T(-4.95), -0.24 + 0.05 * be, (male ? 1.08 : 0.93) * fat * wa, 1.2 * P.tl, 0.66 * fat * wa * dp), 0.55);
         if (be > 0) d = smin(d, egg(x, y, z, 0, T(-5.15), 0.12 + 0.12 * be, 0.72 + 0.25 * be, 0.85 + 0.12 * be, 0.4 + 0.42 * be), 0.6);
-        d = smin(d, egg(x, y, z, 0, T(-6.2), -0.28, (1.06 + 0.2 * B.hips) * fat, 0.88 * P.tl, 0.74 * fat), 0.5);
+        d = smin(d, egg(x, y, z, 0, T(-6.2), -0.28, ((male ? 0.97 : 1.06) + 0.2 * B.hips) * fat, 0.88 * P.tl, 0.74 * fat), 0.5);
         d = smin(d, egg(x, y, z, 0.48, T(-6.65), -0.66, (0.54 + 0.05 * B.hips) * gl, 0.6 * gl, (0.46 + 0.1 * Math.max(0, f) + 0.05 * B.hips) * gl), 0.4);
       }
       if (y < hip[1] + 1.4) {
@@ -292,5 +345,5 @@ window.StudioBody = (function () {
   // Where the front (or back) of the body is at a height, clothes included
   function front(R, y, s = 1) { let z = 2.4; for (let i = 0; i < 40; i++) { const d = R.form(0, y, z * s); z -= d * 0.8; if (Math.abs(d) < 0.002) break; } return s * (z + (y < -1.9 ? 0.07 : 0)); }
   const dispose = (R) => { R.fig.traverse(o => { if (o.isSkinnedMesh) { o.geometry.dispose(); o.material.dispose(); } }); R.skeleton.dispose(); };
-  return { BASE, SLIDERS, SHAPES, TOPS, BOTTOMS, SHOES, FOR, make, update, step, calm, neck, grip, front, dispose };
+  return { TYPES, BASE, SLIDERS, SHAPES, TOPS, BOTTOMS, SHOES, FOR, make, update, step, calm, neck, grip, front, dispose };
 })();

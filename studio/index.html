@@ -367,7 +367,7 @@
           <div class="chips"><button type="button" class="btn small" data-light="point">Lamp</button><button type="button" class="btn small" data-light="spot">Spotlight</button></div>
         </div>
         <button type="button" id="btnExtrudeText" class="btn block">Make the selected text 3D</button>
-        <input type="file" id="fileInput3D" accept=".glb,.gltf,.obj,.fbx" class="hidden" aria-label="3D model file" />
+        <input type="file" id="fileInput3D" accept=".glb,.gltf,.obj,.fbx,.ply,.splat,.stl" class="hidden" aria-label="3D model file" />
         <p id="status3D" class="hint" role="status">GLB, GLTF, OBJ and FBX files work.</p>
         <div id="obj3DList" class="list" role="group" aria-label="3D objects"></div>
         <div id="obj3DPanel" class="hidden">
@@ -935,6 +935,8 @@
   <script src="presets.js"></script>
   <script src="creatures.js"></script>
   <script src="weapons.js"></script>
+  <script src="director.js"></script>
+  <script src="photo3d.js"></script>
   <script src="worldshare.js"></script>
   <script src="setkit.js"></script>
   <script src="magbig.js"></script>
@@ -4275,8 +4277,10 @@
             root = new T.OBJLoader().parse(new TextDecoder().decode(buf));
           } else if (ext === 'fbx') {
             root = new T.FBXLoader().parse(buf, '');
+          } else if (ext === 'ply' || ext === 'splat' || ext === 'stl') {
+            root = await window.photo3d.open(ext, buf);
           } else {
-            set3DStatus('Unsupported file. Use GLB, GLTF, OBJ or FBX.');
+            set3DStatus('Unsupported file. Use GLB, GLTF, OBJ, FBX, PLY, SPLAT or STL.');
             return;
           }
           modernise(root);
@@ -5205,6 +5209,8 @@
         redraw: () => { state.obj3DDirty = true; render(); },
         drop: (e) => { const was = state.sel3D; state.sel3D = e.id; remove3D(); state.sel3D = was === e.id ? null : was; },
         setLight: (env, int, color) => { env3DMode = document.getElementById('selEnv3D').value = env; state.light3.int = int; state.light3.color = color; state.obj3DDirty = true; } });
+      window.director = window.StudioDirector({ state, ready: () => threeReady(), start: (I) => CS.start(I), FP: () => FP, render, changed: () => commitSoon(), toast: (m) => showToast(m), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, valueAt: (a, f) => CS.valueAt(a, f) });
+      window.photo3d = window.StudioPhoto3D({ ready: () => threeReady(), maxTexture: () => Math.min(6000, ensureRenderer3D().renderer.capabilities.maxTextureSize), add: (mesh, name) => { CS.play(false); mesh.geometry.computeBoundingBox(); const size = mesh.geometry.boundingBox.getSize(new window.ThreeKit.THREE.Vector3()); addEntry3D(make3DEntry(name, 'model', mesh, { s: 2.6 * Math.max(size.x, size.y, size.z) / (size.x || 1) })); state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); } });
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 
       FA = window.StudioFaces({
@@ -5486,7 +5492,7 @@
           return;
         }
 
-        if (['glb', 'gltf', 'obj', 'fbx'].includes(ext)) {
+        if (['glb', 'gltf', 'obj', 'fbx', 'ply', 'splat', 'stl'].includes(ext)) {
           if (activeTool !== 'animate') setTool('three');
           await import3DFile(file);
           return;

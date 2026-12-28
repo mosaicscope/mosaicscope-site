@@ -546,6 +546,7 @@ window.StudioMovie = function (api) {
   }
   function easy(p, K) {
     const { el, btn, row, note: hint, FIELD, MAIN } = K, e = easyHead(), FP = api.faceParts();
+    if (window.director && !take) p.append(btn('Type it, and I make the scene', () => window.director.open(), MAIN));
     const step = (n, title, ...kids) => { const s = el('section', 'step'), h = el('h3', '', n + '. ' + title); s.append(h, ...kids); p.append(s); };
     const group = (label, ...kids) => { const r = row(...kids); r.setAttribute('role', 'group'); r.setAttribute('aria-label', label); return r; };
     const face = (fn) => { K.mark(); fn(); e.soft = undefined; api.changed(); K.redraw(); };
@@ -574,7 +575,8 @@ window.StudioMovie = function (api) {
       [['topColor', 'Top colour'], ['bottomColor', 'Bottom colour']].forEach(([k, t]) => { const l = el('label', 'fld inline'), i = el('input'); i.type = 'color'; i.value = e.body[k]; i.addEventListener('change', () => body({ [k]: i.value })); l.append(i, t); g.append(l); });
       bodyKids.push(g, ...[['tall', 'Height'], ['build', 'Weight'], ['muscle', 'Muscle'], ['belly', 'Belly']].map(([k, t]) => { const l = el('label', 'fld', t), i = el('input', 'slider'); Object.assign(i, { type: 'range', min: -1.5, max: 1.5, step: 0.05, value: e.body[k] || 0 }); i.addEventListener('change', () => body({ [k]: +i.value })); l.append(i); return l; }));
     }
-    step(2, 'Pick a body', ...bodyKids);
+    const types = el('select', FIELD), tl = el('label', 'fld', '50 ready people: pick one'); [['', 'Choose…'], ...Object.keys(B.TYPES).map(n => [n, n])].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; types.append(o); }); types.addEventListener('change', () => { if (types.value) { body(B.TYPES[types.value], true); K.redraw(); } }); tl.append(types);
+    step(2, 'Pick a body', tl, ...bodyKids);
     step(3, 'Change the face', btn('New random face', () => face(() => { FP.shuffle(e); })), parts, group('More', skin, btn('Nose, lips and more', () => { state.sel3D = e.id; api.refresh3D(); api.openFaceKit(); })));
     const other = (n) => { const q = api.addHead(n); if (!q) return; const k = state.objs3D.filter(o => o.head).length; FP.dressBody(q, {}); q.px = (k % 2 ? -1 : 1) * 0.55 * Math.floor(k / 2 + 0.5); state.sel3D = q.id; state.obj3DDirty = true; api.refresh3D(); api.changed(); K.redraw(); };
     const people = state.objs3D.filter(o => o.head);

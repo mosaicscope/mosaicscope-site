@@ -330,6 +330,7 @@ textarea.field { resize: vertical; font: inherit; color: inherit; }
 .bigbox-grid.thumbs .card { align-items: center; text-align: center; }
 .word-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .word-row textarea { flex: 1 1 260px; }
+.bigbox textarea.field { width: 100%; box-sizing: border-box; min-height: 90px; }
 
 .hitbar { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 20; width: max-content; max-width: calc(100% - 16px); display: grid; gap: 6px; padding: 10px; border-radius: 12px; background: rgba(15, 17, 22, 0.92); color: #fff; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); }
 .hitbar.hidden { display: none; }

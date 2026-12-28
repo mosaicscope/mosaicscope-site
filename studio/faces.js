@@ -74,6 +74,8 @@ window.StudioFaces = function (api) {
     e.parts = { frame: e.parts && e.parts.frame, items: f.parts.map(a => FP.fresh(...a)) };
     FP.placeEyes(e);
     delete e.shape;
+    // A child's face means a child, whatever body it is given: nothing may wound them
+    e.kid = f.group === GROUPS[2][0];
     if (e.body) e.body = { ...f.body };
     e.dress = f.body;
     const p = api.voicePreset(f.voice);
