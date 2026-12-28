@@ -69,6 +69,17 @@ export function verdict(d, now = Date.now()) {
   return { kind: "inflated", label: "Inflated", text: `The most it actually sold for in ${days} days was $${high} (low $${low}), not $${d.was}` };
 }
 
+/** How much Smoses trusts its own rating of this one: it grows the longer it has watched and the more price changes it has caught, never from the shop's own claim. */
+export function confidence(d, now = Date.now()) {
+  const days = d.first ? Math.max(0, Math.floor((now - d.first) / 864e5)) : 0;
+  const changes = new Set((d.hist || []).map((h) => h[1])).size;
+  const score = Math.max(0, Math.min(100, Math.round(Math.min(days / 30, 1) * 60 + Math.min(changes, 8) * 5)));
+  const word = score >= 80 ? "very confident" : score >= 50 ? "fairly confident" : score >= 20 ? "still learning" : "just started watching";
+  const text = days < 1 ? "Smoses just started watching this one, so take the rating with a grain of salt for now."
+    : `Smoses has watched this for ${days} day${days === 1 ? "" : "s"} and caught ${changes} price change${changes === 1 ? "" : "s"}, so it's ${word} in this rating.`;
+  return { score, word, days, changes, text };
+}
+
 /** Folds what was just seen into the stored record, keeping each item's price history. */
 export function merge(state, seen, now = Date.now()) {
   const items = state.items || {}, today = day(now);
@@ -106,16 +117,16 @@ export function rate(d, now = Date.now()) {
   if (d.votes > 2) { score += Math.min(10, d.votes); why.push(`${d.votes} people voted it up`); }
   if (d.votes < 0) { score -= 20; why.push("People voted it down"); }
   // a claim nobody has been able to check is never a "great buy", and a made-up one is never a good one
-  const check = verdict(d, now);
+  const check = verdict(d, now), trust = confidence(d, now);
   if (check) {
     why.unshift(check.text);
-    if (check.kind === "real") score += 10;
+    if (check.kind === "real") score += 5 + Math.round(trust.score / 10);        // the longer it's watched this sell for real, the more it trusts it
     if (check.kind === "unchecked") score = Math.min(score, 55);
     if (check.kind === "inflated") score = Math.min(score, 50);
     if (check.kind === "fake") score = Math.min(score, 25);
   }
   score = Math.max(0, Math.min(100, Math.round(score)));
-  return { score, check, word: score >= 75 ? "Great buy" : score >= 60 ? "Good buy" : score >= 45 ? "Fair" : "Check first", why };
+  return { score, check, trust, word: score >= 75 ? "Great buy" : score >= 60 ? "Good buy" : score >= 45 ? "Fair" : "Check first", why };
 }
 
 /** Plain words for anything with a clock on it. */

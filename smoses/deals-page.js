@@ -1,4 +1,4 @@
-import { rate, timeLeft, merge } from "./lib/deals.js";
+import { rate, timeLeft, merge, confidence } from "./lib/deals.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
@@ -31,15 +31,16 @@ function curve(d) {
   return chart;
 }
 
-function priceBox(d, index) {
-  const box = el("details", { className: "deal__more", open: open.has(d.id) }, el("summary", { textContent: "Price history and other shops" }));
+function priceBox(d, r, index) {
+  const box = el("details", { className: "deal__more", open: open.has(d.id) }, el("summary", { textContent: `Why Smoses says “${r.word}” — see the chart` }));
   const fill = () => {
     if (box.childElementCount > 1) return;
     const shops = new Map();
     for (const m of models(d.title)) for (const o of index.get(m) || []) if (o.price && (!shops.has(o.shop) || o.price < shops.get(o.shop).price)) shops.set(o.shop, o);
     const input = el("input", { type: "number", min: "1", step: "1", value: targets[d.id] || "", id: `t-${d.id}` });
     input.onchange = () => { if (globalThis.Notification?.permission === "default") Notification.requestPermission(); if (Number(input.value) > 0) targets[d.id] = Number(input.value); else delete targets[d.id]; save("smoses-deals-targets", targets); };
-    box.append(el("div", {}, curve(d), (d.hist || []).length < 2 ? el("p", { className: "deal__why", textContent: `Smoses has watched this since ${shortDay(d.first)}. The curve grows each time the price changes.` }) : null,
+    box.append(el("div", {}, el("p", { className: "deal__why deal__trust", textContent: r.trust.text }), curve(d),
+      (d.hist || []).length < 2 ? el("p", { className: "deal__why", textContent: `Smoses has watched this since ${shortDay(d.first)}. The curve grows each time the price changes.` }) : null,
       shops.size > 1 ? el("ul", { className: "deal__shops" }, ...[...shops.values()].sort((a, b) => a.price - b.price).map((o) => el("li", {}, el("a", { href: safe(o.url), target: "_blank", rel: "noopener", textContent: o.shop }), el("b", { textContent: dollars(o.price) })))) : null,
       el("label", { className: "pick", htmlFor: `t-${d.id}` }, "Tell me if it drops to $", input)));
   };
@@ -76,7 +77,7 @@ function card({ d, r }, index) {
       el("h2", {}, el("a", { href: safe(d.url), target: "_blank", rel: "noopener", textContent: d.title })),
       el("p", { className: "deal__price" }, d.price ? el("b", { textContent: dollars(d.price) }) : null, d.was ? el("s", { textContent: dollars(d.was) }) : null, d.off ? el("span", { className: "badge", textContent: `${Math.round(d.off * 100)}% off` }) : null),
       el("p", { className: "deal__why", textContent: [...r.why, also].filter(Boolean).join(". ") }),
-      priceBox(d, index)),
+      priceBox(d, r, index)),
     score);
 }
 
