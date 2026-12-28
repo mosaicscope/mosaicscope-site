@@ -11,7 +11,7 @@ window.StudioMagazine = function (api) {
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const btn = (text, fn, cls = 'btn small', label) => { const b = el('button', cls, text); b.type = 'button'; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; };
   const pics = new Map();       // id -> { name, img }
-  let on = false, sel = null, drag = null, live = null, editing = null, fontsReady = null, snapLines = [], over = new Set(), queued = 0;
+  let on = false, sel = null, drag = null, live = null, editing = null, fontsReady = null, snapLines = [], over = new Set(), queued = 0, tocAt = [], zine = null;
   const mag = () => state.mag, page = () => mag().pages[mag().cur], ratio = () => D.SIZES[mag().size][1], H = () => 100 * ratio();
   const item = () => page() && page().items.find(i => i.id === sel) || null;
 
@@ -217,6 +217,7 @@ window.StudioMagazine = function (api) {
     rows.forEach(([n, t, d]) => {
       const base = { font: 'head', color: 'accent', x: it.x, y, w: 9, size: z * 1.25, lead: 1, text: n }, a = { font: 'head', color: 'ink', x: it.x + 9, y: y + z * 0.1, w: it.w - 9, size: z, lead: 1.1, text: t }, ha = layoutText(a, pg), b = { font: 'body', color: 'ink', x: it.x + 9, y: y + ha.h + z * 0.35, w: it.w - 9, size: z * 0.52, lead: 1.3, text: d }, hb = d ? layoutText(b, pg).h : 0;
       drawWords(c, base, pg, k); drawWords(c, a, pg, k, ha); if (d) drawWords(c, b, pg, k);
+      tocAt.push([+n - 1, y, ha.h + hb + z * 0.6]);
       y += ha.h + hb + z * 1.05;
     });
   }
@@ -354,6 +355,7 @@ window.StudioMagazine = function (api) {
     tx.clearRect(0, 0, top.width, top.height);
     if ($('magGuides').checked) { tx.strokeStyle = 'rgba(60,150,255,.7)'; tx.lineWidth = 1; tx.strokeRect(5 * k, 5 * k, 90 * k, top.height - 10 * k); for (let i = 1; i < 6; i++) { const x = (6 + 88 / 6 * i) * k; tx.beginPath(); tx.moveTo(x, 5 * k); tx.lineTo(x, top.height - 5 * k); tx.globalAlpha = 0.45; tx.stroke(); tx.globalAlpha = 1; } }
     snapLines.forEach(([v, a]) => { tx.strokeStyle = '#ff3d8b'; tx.lineWidth = Math.max(1, k * 0.2); tx.beginPath(); if (a === 'x') { tx.moveTo(v * k, 0); tx.lineTo(v * k, top.height); } else { tx.moveTo(0, v * k); tx.lineTo(top.width, v * k); } tx.stroke(); });
+    if (zine) zine.mark(tx, top.width, top.height);
     if (!it) return;
     const b = boxOf(it, page());
     tx.save();
@@ -529,6 +531,7 @@ window.StudioMagazine = function (api) {
     if (!on) return;
     const m = mag(), pg = page();
     selPanel(item());
+    if (zine) zine.panel();
     const list = $('magItems');
     list.textContent = '';
     pg.items.slice().reverse().forEach(it => { if (it.kind === 'fade') return; const li = el('li', 'item' + (it.id === sel ? ' on' : '')), words = it.type === 'text' ? wordsOf(it, pg).replace(/\n/g, ' ').slice(0, 30) : '', b = btn(label(it) + (words ? ': ' + words : ''), () => { sel = it.id === sel ? null : it.id; panel(); marks(); if (sel) $('magSelSec').scrollIntoView({ block: 'nearest' }); }, 'pick'); b.setAttribute('aria-pressed', it.id === sel); li.append(b, btn('Delete', () => removeItem(it), 'btn small', 'Delete ' + label(it).toLowerCase())); list.append(li); });
@@ -624,24 +627,26 @@ window.StudioMagazine = function (api) {
   /* ---------------------------------------------------------------- SAVING */
   const fileName = () => (mag().words.masthead || 'magazine').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'magazine';
   const bytes = async (c, type, q) => new Uint8Array(await (await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('The page is too large for this device')), type, q))).arrayBuffer());
-  async function renderPages(list, type, each) {
-    const W = +$('magQuality').value, keep = live, c = el('canvas');
+  async function renderPages(list, type, each, wide) {
+    const W = wide || +$('magQuality').value, keep = live, c = el('canvas');
     await loadFonts();
     live = api.grabPhoto(Math.min(4096, Math.round(W * ratio())));
     c.width = W; c.height = Math.round(W * ratio());
     const x = c.getContext('2d', { willReadFrequently: true });
     try {
       for (let i = 0; i < list.length; i++) {
-        $('magStatus').textContent = 'Saving page ' + (i + 1) + ' of ' + list.length + '…';
+        $(wide ? 'zineStatus' : 'magStatus').textContent = 'Saving page ' + (i + 1) + ' of ' + list.length + '…';
         await new Promise(r => setTimeout(r, 0));
+        tocAt = [];
         draw(x, list[i], W);
-        each(await bytes(c, type, 0.92), i, c);
+        const links = tocAt;
+        await each(await bytes(c, type, wide ? 0.86 : 0.92), i, c, links);
       }
     } finally { live = keep; }
   }
   // A PDF with one full-page picture per page
-  function pdf(imgs, w, h) {
-    const enc = new TextEncoder(), parts = [], at = [], [name, r, mm] = D.SIZES[mag().size], pw = (mm / 25.4 * 72).toFixed(2), ph = (mm * r / 25.4 * 72).toFixed(2);
+  function pdf(imgs, w, h, paper) {
+    const enc = new TextEncoder(), parts = [], at = [], [name, r, mm] = D.SIZES[mag().size], pw = (paper ? paper[0] : mm / 25.4 * 72).toFixed(2), ph = (paper ? paper[1] : mm * r / 25.4 * 72).toFixed(2);
     let n = 0;
     const put = (d) => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); n += b.length; }, obj = (i, d) => { at[i] = n; put(i + ' 0 obj\n'); [].concat(d).forEach(put); put('\nendobj\n'); };
     put('%PDF-1.4\n%\u00e2\u00e3\n');
@@ -675,6 +680,19 @@ window.StudioMagazine = function (api) {
   $('magPDF').addEventListener('click', () => save('pdf'));
   $('magPNG').addEventListener('click', () => save('png'));
   $('magZIP').addEventListener('click', () => save('zip'));
+
+  /* ---------------------------------------------------------------- WEB ZINE (zine.js) */
+  // The words of a page in reading order, for reading aloud and for people who cannot see the picture
+  const pageWords = (pg) => pg.items.filter(i => i.type === 'toc' || i.type === 'text' && !['folio', 'mark', 'price'].includes(i.key) || i.text && i.type === 'shape').sort((a, b) => (a.key === 'body') - (b.key === 'body') || a.y - b.y || a.x - b.x)
+    .flatMap(i => i.type === 'toc' ? tocRows(pg).map(([n, t, d]) => ({ t: n + '. ' + t + (d ? '. ' + d : '') })) : wordsOf(i.type === 'shape' ? { text: i.text } : { ...i, caps: false, stack: false }, pg).split(i.key === 'body' || i.key === 'steps' ? '\n' : '\u0000').map(t => ({ h: i.key === 'headline' || t.startsWith('# '), t: t.replace(/^# /, '').replace(/\s*\n\s*/g, i.key === 'headline' ? ' ' : '. ').replace(/([.!?,])\. /g, '$1 ').trim() }))).filter(q => q.t);
+  function overflows(pg) {
+    const c = el('canvas'), keep = over;
+    c.width = 200; c.height = Math.round(200 * ratio()); over = new Set();
+    draw(c.getContext('2d', { willReadFrequently: true }), pg, 200);
+    const bad = pg.items.some(i => over.has(i.id)); over = keep;
+    return bad;
+  }
+  zine = window.StudioZine({ D, mag, page, el, btn, select, slider, done, api, renderPages, nameOf, readable: pageWords, overflows, pdf, bytes, fileName, loadFonts, rebuildAll, go, closeEditor, height: H, contrast: (a, b) => contrast(lumHex(a), lumHex(b)), start: (t, n) => { const l = ISSUE(t); start(t, n < l.length ? [...l.slice(0, n - 1), l[l.length - 1]] : l); } });
 
   /* ---------------------------------------------------------------- OPEN AND CLOSE */
   function refreshPhoto() { live = api.grabPhoto(1600); live.stamp = Date.now(); shown = ''; }

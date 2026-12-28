@@ -228,6 +228,7 @@ window.StudioFaceParts = function (api) {
         const e = new T.Group(), curve = new T.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => new T.Vector3(...at(i / 48 * Math.PI * 2), 0)), true);
         e.add(mesh(new T.TubeGeometry(curve, 120, th, 12, true), fr), mesh(sheet(48, 8, (u, v) => [...at(u * Math.PI * 2, v), 0.03 * (1 - v * v)]), pane));
         e.position.x = s * 0.37; e.rotation.y = s * 0.1;
+        pane.side = T.DoubleSide; // seen from the front and from behind
         g.add(e);
         const arm = new T.CatmullRomCurve3([new T.Vector3(s * 0.66, 0.06, -0.02), new T.Vector3(s * Math.max(0.8, c.wide + 0.05), 0.07, -0.16), new T.Vector3(s * (c.wide + 0.05), 0.06, -c.deep * 0.55), new T.Vector3(s * (c.wide + 0.02), -0.1, -c.deep * 0.9)]);
         g.add(mesh(new T.TubeGeometry(arm, 48, th * 0.8, 10), fr));
@@ -397,6 +398,26 @@ window.StudioFaceParts = function (api) {
     placeEyes(e);
     state.obj3DDirty = true;
   }
+  // One part swapped for another, for the easy steps. No style takes the part away
+  function swap(e, type, style) {
+    const l = e.parts.items, i = l.findIndex(p => p.type === type), old = l[i];
+    if (!style) { if (old) l.splice(i, 1); } else {
+      const it = fresh(type, style, old && old.color);
+      placeEyes({ head: e.head, parts: { items: [it] } });
+      if (old) l[i] = it; else l.push(it);
+    }
+    e.partsFor = null; state.obj3DDirty = true;
+  }
+  const stylesOf = (type) => TYPES[type].styles;
+  // A new person every time: other proportions, skin, hair and eyes
+  function shuffle(e) {
+    const r = (l) => l[Math.floor(Math.random() * l.length)], hair = r(['#120c0a', '#4a2f1f', '#8a5a2b', '#c8602a', '#d8b36a', '#d8d4cc', '#c2185b', '#2a7de1']);
+    HEADS.SLIDERS.forEach(([k]) => { if (typeof e.head[k] === 'number' && !['age', 'freckles', 'stubble', 'neck'].includes(k)) e.head[k] = +((Math.random() + Math.random() - 1) * 1.1).toFixed(2); });
+    e.head.skin = r(['#eab99a', '#d9a184', '#c98f6e', '#a86f4d', '#7d4f36', '#5a3725', '#8fb58a', '#8aa7d8']);
+    swap(e, 'hair', r(stylesOf('hair'))); swap(e, 'eyes', r(stylesOf('eyes'))); swap(e, 'ears', r(stylesOf('ears')));
+    e.parts.items.forEach(i => { if (['hair', 'brows', 'beard', 'tash'].includes(i.type)) i.color = hair; });
+    e.partsFor = null; state.obj3DDirty = true;
+  }
   // On a built-in head the eyes belong in the sockets
   function placeEyes(e) { e.parts.items.forEach(i => { if (i.type === 'eyes') { i.x = +(HEADS.EYE.x * (1 + e.head.width * 0.14) / 0.8).toFixed(3); i.y = 0.083; i.size *= i.style === 'Dot' ? 1 : i.style === 'Big' ? 0.72 : 0.8; } if (i.type === 'brows') { i.x = 0.4; i.y = 0.255; i.size *= 0.82; } if (i.type === 'ears') { i.x = -0.1; i.y = -0.02; i.size *= 0.92; } if (i.type === 'glasses') { i.y = 0.09; i.size = 0.95; } if (i.type === 'tash') { i.y = -0.4; i.size = 0.8; } }); }
 
@@ -521,5 +542,5 @@ window.StudioFaceParts = function (api) {
     z.normalize();
     api.lookAt(c, Math.max(e.partHalf.x, e.partHalf.y) * k, Math.atan2(z.x, z.z) * 180 / Math.PI, Math.asin(clamp(z.y, -1, 1)) * 180 / Math.PI * 0.6);
   });
-  return { addHead, recast, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset };
+  return { addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset };
 };

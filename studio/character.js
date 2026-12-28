@@ -20,7 +20,7 @@ window.StudioCharacter = function (api) {
     face: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
   };
 
-  let isOpen = false, tab = 'rig', joints = null, mirrorJoints = true, selHandle = null, drag = null;
+  let isOpen = false, tab = 'easy', joints = null, mirrorJoints = true, selHandle = null, drag = null;
   const active = () => { const e = sel3D(); return e && e.kind === 'model' ? e : null; };
   const rigged = () => { const e = active(); if (!e) return null; ensure(e); return e.bones.length ? e : null; };
 
@@ -1629,7 +1629,7 @@ window.StudioCharacter = function (api) {
   function check(label, on, fn) { const l = el('label', 'check'), i = el('input'); i.type = 'checkbox'; i.checked = on; i.addEventListener('change', () => fn(i.checked)); l.append(i, label); return l; }
   function pick(accept, fn, multi) { const i = el('input'); i.type = 'file'; i.accept = accept; i.multiple = !!multi; i.addEventListener('change', async () => { for (const f of i.files) await fn(f); }); i.click(); }
 
-  const TABS = { rig: 'Skeleton', pose: 'Pose', face: 'Face', motion: 'Motion', movie: 'Movie', scene: 'Scene', export: 'Save video', time: 'Timeline' };
+  const TABS = { easy: 'Easy', rig: 'Skeleton', pose: 'Pose', face: 'Face', motion: 'Motion', movie: 'Movie', scene: 'Scene', export: 'Save video', time: 'Timeline' };
   const phone = () => window.innerWidth < 768;
   // A group that opens and closes, and stays the way you left it
   const opened = new Set(['Body']);
@@ -1734,6 +1734,7 @@ window.StudioCharacter = function (api) {
     const wide = !phone();
     if (wide && tab === 'time') { tab = 'motion'; return drawTab(); }
     ui.panel.classList.toggle('hidden', tab === 'time');
+    ui.bar.classList.toggle('hidden', !wide && tab === 'easy'); // the easy steps have their own Play button
     ui.time.classList.toggle('hidden', !wide && tab !== 'time');
     ui.close.classList.toggle('hidden', !wide || api.tool() === 'animate');
     [...ui.tabs.children].forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('hidden', wide && b.dataset.tab === 'time'); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
@@ -1741,13 +1742,13 @@ window.StudioCharacter = function (api) {
     const p = ui.panel, e = active();
     p.textContent = '';
     if (tab === 'time') { drawTimeline(); return; }
-    if (tab !== 'scene' && tab !== 'export' && tab !== 'movie' && !e) {
+    if (!['easy', 'scene', 'export', 'movie'].includes(tab) && !e) {
       p.append(note(state.image ? 'Add a 3D character to start. GLB, FBX and OBJ files work, with or without a skeleton.' : 'Open a photo first, then add a 3D character.'), row(btn('Import a character', () => pick('.glb,.gltf,.fbx,.obj', async f => { await api.import3DFile(f); if (active()) { tab = rigged() ? 'pose' : 'rig'; refresh(); } }), MAIN)));
       if (state.objs3D.length) p.append(head('Or use one you added'), row(...state.objs3D.map(o => btn(o.name, () => { state.sel3D = o.id; api.refresh3DPanel(); render(); }))));
       if (tab === 'motion') { p.append(head('Animate something else')); effectGroups(p, true); }
       return;
     }
-    ({ rig: tabRig, pose: tabPose, face: tabFace, motion: tabMotion, movie: tabMovie, scene: tabScene, export: tabExport })[tab](p, e);
+    ({ easy: (q) => api.movie().easy(q, kit), rig: tabRig, pose: tabPose, face: tabFace, motion: tabMotion, movie: tabMovie, scene: tabScene, export: tabExport })[tab](p, e);
   }
 
   function tabRig(p, e) {
@@ -1887,7 +1888,7 @@ window.StudioCharacter = function (api) {
   }
 
   const kit = {
-    el, btn, row, note, head, grid, slider, check, pick, FIELD, MAIN, say, mark, putKey, wipe, speak, blinkKeys, glanceKeys, showFrame, refresh, redraw: () => { if (isOpen) drawTab(); },
+    el, btn, row, note, head, grid, slider, check, pick, FIELD, MAIN, say, mark, putKey, wipe, speak, setMany, get, play: () => { showFrame(0); setPlaying(true); }, stop: () => setPlaying(false), blinkKeys, glanceKeys, showFrame, refresh, redraw: () => { if (isOpen) drawTab(); },
     done: (m) => { if (anim.frame >= anim.frames) anim.frame = 0; syncSnap(); applyFrame(anim.frame); refresh(); api.refresh3DPanel(); render(); say(m); }, tab: (t) => { tab = t; refresh(); }
   };
   function tabMovie(p) { api.movie().tab(p, kit); }
@@ -2127,5 +2128,5 @@ window.StudioCharacter = function (api) {
     return f;
   }
 
-  return { kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
+  return { kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };

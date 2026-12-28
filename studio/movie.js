@@ -387,5 +387,112 @@ window.StudioMovie = function (api) {
     sec('Camera and length', row(btn('Direct it for me', () => direct(K), MAIN)), hint('Cuts between close-ups and wide shots, following who is talking.'), head('Length'), chips('Length', ['3 s', '10 s', '20 s', '30 s', '60 s'], Math.round(anim.frames / anim.fps) + ' s', n => { anim.frames = Math.min(MAXF, parseInt(n, 10) * anim.fps); if (anim.frame >= anim.frames) K.showFrame(anim.frames - 1); K.refresh(); }));
     p.append(row(btn('Save the movie', () => K.tab('export'), MAIN), btn('Start over', () => { K.mark(); state.movie = null; state.objs3D.forEach(e => { delete e.talks; }); Object.keys(anim.keys).forEach(id => { if (id.startsWith('cam|')) delete anim.keys[id]; }); redraw(); })));
   }
-  return { paint, draw, tab, playing, track, encode, audioCodec, hasSound, spoke: (e, a, b, q) => { e.talks = (e.talks || []).filter(l => l[1] < a || l[0] > b); e.talks.push([a, b, q]); }, data: () => state.movie, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
+  /* ---------------------------------------------------------------- THE EASY STEPS
+     One head, one face, one Record button. While recording, the head follows the pointer and the lips follow the
+     microphone. Everything ends up as normal keys, so the other tabs can still change it. */
+  let take = null, line = '', mood = 'Calm';
+  const badge = document.createElement('div');
+  badge.className = 'take hidden'; badge.setAttribute('role', 'status');
+  api.viewportContainer.append(badge);
+  const easyHead = () => { const s = api.sel3D(); return s && s.head ? s : state.objs3D.find(e => e.head && !e.hide) || null; };
+  const MOODS = ['Calm', 'Happy', 'Sad', 'Angry', 'Surprised', 'Smug'];
+  const moodFace = (n) => ({ smile: (FEEL[n].smile || 0), sneer: (FEEL[n].sneer || 0), brow: (FEEL[n].brow || 0) });
+  const MOVED = ['rx', 'ry', 'rz', 'f|smile', 'f|sneer', 'f|brow', 'f|mouth', 'f|wide', 'f|press', 'f|tongue', 'f|round'];
+  const clear = (e) => { Object.keys(anim.keys).forEach(id => { if (MOVED.some(k => id === e.id + '|' + k)) delete anim.keys[id]; }); e.talks = []; const m = M(); m.subs = m.subs.filter(s => s.who !== e.id); };
+  async function performance1(K, e) {
+    const wait = (ms) => new Promise(r => setTimeout(r, ms)), me = take = { stop: () => { me.off = true; } };
+    const V = api.viewportContainer, base = { rx: e.rx, ry: e.ry }, at = { x: 0, y: 0, down: false };
+    let mic = null, heard = null, tool = null, parts = [], node = null, buf = null;
+    K.stop(); K.showFrame(0); K.redraw();
+    const show = (t) => { badge.textContent = t; badge.classList.toggle('hidden', !t); };
+    show('Asking for the microphone…');
+    try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (err) { /* no microphone: the mouse button opens the mouth */ }
+    const move = (ev) => { if (ev.target.closest && !V.contains(ev.target) && !at.down) return; const r = V.getBoundingClientRect(); at.x = clamp((ev.clientX - r.left) / r.width * 2 - 1, -1, 1); at.y = clamp((ev.clientY - r.top) / r.height * 2 - 1, -1, 1); if (V.contains(ev.target)) { ev.preventDefault(); ev.stopImmediatePropagation(); } };
+    const down = (ev) => { if (!V.contains(ev.target)) return; at.down = true; move(ev); }, up = () => { at.down = false; };
+    const key = (ev) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '')) return; const n = MOODS[+ev.key - 1]; if (n) { mood = n; press(); } else if (ev.key === ' ') at.down = ev.type === 'keydown'; else if (ev.key === 'Escape') me.stop(); else return; ev.preventDefault(); ev.stopImmediatePropagation(); };
+    const press = () => document.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mood === mood));
+    const L = [['pointermove', move], ['pointerdown', down], ['pointerup', up], ['pointercancel', up], ['keydown', key], ['keyup', (ev) => { if (ev.key === ' ') { at.down = false; ev.preventDefault(); ev.stopImmediatePropagation(); } }]];
+    L.forEach(([t, f]) => window.addEventListener(t, f, true));
+    const rows = [];
+    try {
+      for (let n = 3; n && !me.off; n--) { show(String(n)); await wait(700); }
+      if (!me.off) {
+        if (mic) {
+          const c = audio(); if (c.resume) c.resume();
+          node = c.createAnalyser(); node.fftSize = 1024; buf = new Float32Array(1024); c.createMediaStreamSource(mic).connect(node);
+          tool = new MediaRecorder(mic); tool.ondataavailable = (ev) => parts.push(ev.data); heard = new Promise(r => { tool.onstop = r; }); tool.start();
+        }
+        const t0 = window.performance.now(), now = { rx: 0, ry: 0, mouth: 0, smile: 0, sneer: 0, brow: 0 };
+        let peak = 0.03;
+        while (!me.off) {
+          const t = (window.performance.now() - t0) / 1000, f = Math.floor(t * anim.fps);
+          if (t > 60) break;
+          let open1 = at.down ? 75 : 0;
+          if (node) { node.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const l = Math.sqrt(s / buf.length); peak = Math.max(peak * 0.999, l); open1 = l < 0.012 ? 0 : Math.pow(clamp(l / peak, 0, 1), 0.65) * 82; }
+          const F = moodFace(mood), go = (k, v, q) => { now[k] += (v - now[k]) * q; };
+          go('ry', at.x * 42, 0.22); go('rx', at.y * 26, 0.22); go('mouth', open1, 0.55); go('smile', F.smile, 0.2); go('sneer', F.sneer, 0.2); go('brow', F.brow, 0.2);
+          if (!rows.length || f > rows[rows.length - 1].f) rows.push({ f, ...now });
+          K.setMany({ [e.id + '|rx']: base.rx + now.rx, [e.id + '|ry']: base.ry + now.ry, [e.id + '|f|mouth']: now.mouth, [e.id + '|f|smile']: now.smile, [e.id + '|f|sneer']: now.sneer, [e.id + '|f|brow']: now.brow });
+          state.obj3DDirty = true; api.render();
+          show('● Recording ' + t.toFixed(0) + ' s');
+          await wait(1000 / anim.fps - 2);
+        }
+      }
+    } finally {
+      L.forEach(([t, f]) => window.removeEventListener(t, f, true));
+      if (tool && tool.state !== 'inactive') { tool.stop(); await heard; }
+      if (mic) mic.getTracks().forEach(q => q.stop());
+      take = null; show('');
+      K.setMany({ [e.id + '|rx']: base.rx, [e.id + '|ry']: base.ry, ...Object.fromEntries(['mouth', 'smile', 'sneer', 'brow'].map(k => [e.id + '|f|' + k, 0])) });
+    }
+    if (rows.length < 5) { K.redraw(); K.say('Nothing was recorded.'); api.changed(); return; }
+    K.mark(); clear(e);
+    const m = M(), end = rows[rows.length - 1].f;
+    anim.frames = clamp(end + 1, 10, MAXF);
+    let sound = false;
+    if (parts.length) try { voice = await audio().decodeAudioData(await new Blob(parts, { type: tool.mimeType }).arrayBuffer()); m.voiceAt = 0; sound = true; } catch (err) { /* keeps the movement without the sound */ }
+    if (!sound) { voice = null; m.voiceWho = null; }
+    rows.forEach((r, i) => { if (i % 2 && i < rows.length - 1) return; K.putKey(e.id + '|rx', r.f, +(base.rx + r.rx).toFixed(2), 'smooth'); K.putKey(e.id + '|ry', r.f, +(base.ry + r.ry).toFixed(2), 'smooth'); ['smile', 'sneer', 'brow'].forEach(k => K.putKey(e.id + '|f|' + k, r.f, Math.round(r[k]), 'smooth')); if (!sound) K.putKey(e.id + '|f|mouth', r.f, Math.round(r.mouth), 'smooth'); });
+    if (sound) lipsync(K, e);
+    K.blinkKeys(e); anim.frame = 0;
+    K.done(sound ? 'Recorded, with your voice.' : mic ? 'Recorded the movement, but the sound could not be read.' : 'Recorded without sound: the microphone is off or not allowed.');
+    api.changed(); K.play();
+  }
+  function sayLines(K, e) {
+    const l = line.split('\n').map(s => s.trim()).filter(Boolean);
+    if (!l.length) { K.say('Type what it should say first.'); return; }
+    K.stop(); K.showFrame(0); K.mark(); clear(e);
+    const m = M(); if (m.voiceWho === e.id) { voice = null; m.voiceWho = null; }
+    let f = 6; anim.frames = MAXF;
+    l.forEach(text => { const a = f; f = say(K, e, text, f, mood) + 4; m.subs.push({ f0: a, f1: f, text, who: e.id }); f += 5; });
+    m.subs.sort((a, b) => a.f0 - b.f0);
+    anim.frames = clamp(Math.max(f + 8, ...m.subs.map(s => s.f1 + 4)), 10, MAXF); anim.frame = 0;
+    K.blinkKeys(e); K.done(e.name + ' is talking.'); api.changed(); K.play();
+  }
+  function easy(p, K) {
+    const { el, btn, row, note: hint, FIELD, MAIN } = K, e = easyHead(), FP = api.faceParts();
+    const step = (n, title, ...kids) => { const s = el('section', 'step'), h = el('h3', '', n + '. ' + title); s.append(h, ...kids); p.append(s); };
+    const group = (label, ...kids) => { const r = row(...kids); r.setAttribute('role', 'group'); r.setAttribute('aria-label', label); return r; };
+    const face = (fn) => { K.mark(); fn(); e.soft = undefined; api.changed(); K.redraw(); };
+    const moods = () => group('Feeling', ...MOODS.map((n, i) => { const b = btn(take ? (i + 1) + ' ' + n : n, () => { mood = n; document.querySelectorAll('[data-mood]').forEach(q => q.setAttribute('aria-pressed', q.dataset.mood === n)); }); b.dataset.mood = n; b.setAttribute('aria-pressed', mood === n); return b; }));
+    if (take) {
+      step(3, 'Recording', hint('Talk, and move the pointer over the picture to turn the head. No microphone? Hold the mouse button or Space to open the mouth.'), moods(), btn('Stop recording', () => take && take.stop(), MAIN));
+      return;
+    }
+    step(1, 'Pick a head', group('Heads', ...api.headNames.map(n => { const b = btn(n, () => {
+      if (!e) { const q = api.addHead(n); if (q) { q.py = -0.05; state.obj3DDirty = true; api.changed(); K.redraw(); } return; }
+      K.mark(); api.recast(e, n); e.soft = undefined; api.refresh3D(); api.changed(); K.redraw();
+    }); b.setAttribute('aria-pressed', !!e && e.name.replace(/ \d+$/, '') === n); return b; })));
+    if (!e) { p.append(hint('It appears on your picture. Then you can change its face and record it.')); return; }
+    const pickPart = (label, type, none) => { const l = el('label', 'fld', label), s = el('select', FIELD), it = e.parts.items.find(i => i.type === type); [...(none ? [['', none]] : []), ...FP.stylesOf(type).map(v => [v, v])].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; s.append(o); }); s.value = it ? it.style : ''; s.addEventListener('change', () => face(() => FP.swap(e, type, s.value))); l.append(s); return l; };
+    const skin = el('label', 'fld inline'), ci = el('input'); ci.type = 'color'; ci.value = e.head.skin; ci.addEventListener('change', () => face(() => { e.head.skin = ci.value; })); skin.append(ci, 'Skin');
+    const parts = el('div', 'grid2'); parts.append(pickPart('Eyes', 'eyes'), pickPart('Hair', 'hair', 'No hair'), pickPart('Ears', 'ears', 'No ears'), pickPart('Glasses', 'glasses', 'No glasses'));
+    step(2, 'Change the face', btn('New random face', () => face(() => { FP.shuffle(e); })), parts, group('More', skin, btn('Nose, lips and more', () => { state.sel3D = e.id; api.refresh3D(); api.openFaceKit(); })));
+    const ta = el('textarea', FIELD), l = el('label', 'fld', 'Or type what it says'); ta.rows = 2; ta.value = line; ta.placeholder = 'Hello! I live in your picture.'; ta.addEventListener('input', () => { line = ta.value; }); l.append(ta);
+    step(3, 'Record it', hint('Press Record, then talk and move the pointer. The head copies you. Your voice stays on this device.'), btn('● Record', () => performance1(K, e), MAIN), el('h4', '', 'Feeling'), moods(), l, btn('Say it', () => sayLines(K, e)));
+    const made = Object.keys(anim.keys).some(id => id.startsWith(e.id + '|'));
+    step(4, 'Watch and save', made ? group('Watch and save', btn(anim.playing ? 'Stop' : 'Play', () => anim.playing ? K.stop() : K.play()), btn('Save video', () => K.tab('export'), MAIN)) : hint('Record something first.'));
+  }
+
+  return { easy, paint, draw, tab, playing, track, encode, audioCodec, hasSound, spoke: (e, a, b, q) => { e.talks = (e.talks || []).filter(l => l[1] < a || l[0] > b); e.talks.push([a, b, q]); }, data: () => state.movie, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
 };

@@ -341,7 +341,8 @@
 
       <!-- 3D -->
       <div id="panel3D" class="tool-body hidden">
-        <button type="button" id="btnImport3D" class="btn primary block">Add a 3D model</button>
+        <button type="button" id="btnEasyHead" class="btn primary block">Make a talking head</button>
+        <button type="button" id="btnImport3D" class="btn block">Add a 3D model</button>
         <div class="stack">
           <h4 id="headsTitle">Heads that can talk</h4>
           <div id="addHeads" class="chips" role="group" aria-labelledby="headsTitle"></div>
@@ -699,17 +700,34 @@
       <!-- ANIMATE: filled by character.js -->
       <div id="panelMagazine" class="tool-body hidden">
         <div class="stack">
-          <p class="hint">Pick an idea. Your photo and words go straight in.</p>
-          <h4>Big ideas</h4>
+          <label class="fld">What is your zine about?<input type="text" id="zineSay" class="field" maxlength="200" placeholder="My cat Biscuit and city rooftops" /></label>
+          <button type="button" id="zineMake" class="btn primary block">Make my zine</button>
+          <p id="zineHeard" class="hint" role="status"></p>
+          <h4>Or start from a big idea</h4>
           <div id="magBig" class="chips" role="group" aria-label="Big ideas"></div>
           <h4>Everyday ideas</h4>
           <div id="magTopics" class="chips" role="group" aria-label="Everyday ideas"></div>
-          <button type="button" id="magIssue" class="btn primary block">Make a whole magazine</button>
+          <button type="button" id="magIssue" class="btn block">Make a whole magazine</button>
           <div class="row"><button type="button" id="magSurprise" class="btn small">Surprise me</button><button type="button" id="magArrange" class="btn small">Arrange for me</button><button type="button" id="magPictures" class="btn small">Add pictures</button></div>
           <input type="file" id="magFile" accept="image/*" multiple class="hidden" aria-label="Pictures for the magazine" />
           <p id="magOver" class="hint hidden" role="status">Some words do not fit on this page. Make the box bigger or the text shorter.</p>
         </div>
         <section id="magSelSec" class="hidden stack mag-sel" aria-labelledby="magSelName"><h3 id="magSelName">Text</h3><div id="magSel" class="stack"></div></section>
+        <details class="sec" open><summary><h3>Make it playful</h3></summary><div class="sec-body">
+          <p class="hint">Games and movement work in a web zine, not on paper.</p>
+          <div id="zineFun" class="stack"></div>
+          <button type="button" id="zineFill" class="btn small">Add games to the whole zine</button>
+        </div></details>
+        <details class="sec" open><summary><h3>Web zine</h3></summary><div class="sec-body">
+          <label class="fld">Pages change by <select id="zineTurn" class="field"><option value="turn">Turning</option><option value="slide">Sliding</option><option value="melt">Melting away</option><option value="throw">Being thrown away</option></select></label>
+          <label class="check"><input type="checkbox" id="zineSound" checked /> Let readers switch on soft sound</label>
+          <button type="button" id="zineTry" class="btn block">Try it</button>
+          <button type="button" id="zineSave" class="btn primary block">Save web zine</button>
+          <div class="row"><button type="button" id="zineCheck" class="btn small">Check my zine</button><button type="button" id="zineFold" class="btn small">Pocket zine to print</button></div>
+          <p id="zineStatus" class="hint" role="status"></p>
+          <div id="zineFound" class="stack" role="status"></div>
+          <p class="hint">A web zine is one file that opens in any browser, even offline. To give it a link, upload the file to a website.</p>
+        </div></details>
         <details class="sec" open><summary><h3>Layout</h3></summary><div class="sec-body">
           <h4>Covers</h4><div id="magCovers" class="thumbs mag-thumbs"></div>
           <h4>Inside pages</h4><div id="magInside" class="thumbs mag-thumbs"></div>
@@ -744,7 +762,7 @@
         <canvas id="glCanvas"></canvas>
         <canvas id="overlayCanvas"></canvas>
 
-        <div id="sampleHint" class="sample hidden"><span>This is a sample photo.</span> <button type="button" id="btnSampleOpen" class="btn small primary">Open your photo</button></div>
+        <div id="sampleHint" class="sample hidden"><span>This is a sample photo.</span> <button type="button" id="btnIdeas" class="btn small">What can I make?</button> <button type="button" id="btnSampleOpen" class="btn small primary">Open your photo</button></div>
 
         <div id="dragOverlay" class="drop hidden"><strong>Drop your file here</strong><span>Photos, 3D models and colour looks</span></div>
 
@@ -786,8 +804,24 @@
     <div class="row end"><button type="button" id="btnCancelExport" class="btn">Cancel</button><button type="button" id="btnConfirmExport" class="btn primary">Save</button></div>
   </dialog>
 
+  <dialog id="ideasDialog" class="dialog" aria-labelledby="ideasTitle">
+    <h2 id="ideasTitle">What do you want to make?</h2>
+    <div class="ideas">
+      <button type="button" class="btn" data-idea="magazine"><strong>A zine</strong><span>Say what it is about. Get pages, games and a file to share.</span></button>
+      <button type="button" class="btn" data-idea="animate"><strong>A talking head</strong><span>Pick a head, change its face, press Record.</span></button>
+      <button type="button" class="btn" data-idea="adjust"><strong>A better photo</strong><span>Fix light, colour and noise.</span></button>
+      <button type="button" class="btn" data-idea="filters"><strong>A new look</strong><span>Film, glitch and art styles in one click.</span></button>
+      <button type="button" class="btn" data-idea="text"><strong>Words on a photo</strong><span>Titles, curved text and word art.</span></button>
+      <button type="button" class="btn" data-idea="glow"><strong>Glowing lines</strong><span>Draw with light on top of your photo.</span></button>
+    </div>
+    <div class="row end"><button type="button" id="btnCloseIdeas" class="btn">Close</button></div>
+  </dialog>
+
+  <dialog id="zineDialog" class="zine-try" aria-label="Your web zine"><button type="button" id="zineClose" class="btn">Close</button><div id="zineFrame"></div></dialog>
+
   <dialog id="helpDialog" class="dialog" aria-labelledby="helpTitle">
     <h2 id="helpTitle">Help</h2>
+    <button type="button" id="btnIdeasHelp" class="btn block">What can I make?</button>
     <p>Pick a tool on the left, or along the bottom on a phone. Pick it again to hide its panel and see more of the photo.</p>
     <dl class="keys">
       <dt>1 to 7</dt><dd>Pick a tool</dd>
@@ -833,6 +867,7 @@
   <script src="faceparts.js"></script>
   <script src="magbig.js"></script>
   <script src="magdata.js"></script>
+  <script src="zine.js"></script>
   <script src="magazine.js"></script>
   <script>
     (() => {
@@ -5049,7 +5084,8 @@
       document.getElementById('btnPhysPlay').addEventListener('click', () => CS.play());
       const MV = window.StudioMovie({
         state, sel3D, uvToScreen, viewportContainer, glCanvas, downloadBlob, HALF_H: CAM_HALF_H,
-        shown: () => activeTool !== 'magazine', valueAt: (k, f) => CS.valueAt(k, f), changed: () => { render(); commitSoon(); },
+        shown: () => activeTool !== 'magazine', render, faceParts: () => FP, refresh3D: () => refresh3DPanel(), headNames: ['Woman', 'Man', 'Child', 'Elder', 'Heavy', 'Hero', 'Alien', 'Goofy'],
+        openFaceKit: () => { setTool('three'); const s = document.getElementById('faceSec'); s.open = true; s.scrollIntoView({ block: 'nearest' }); }, valueAt: (k, f) => CS.valueAt(k, f), changed: () => { render(); commitSoon(); },
         addHead: (n) => FP.addHead(n), recast: (e, n) => FP.recast(e, n),
         // Where someone's mouth is in the picture, from 0 to 1
         whereIs: (id) => { const e = state.objs3D.find(o => o.id === id); if (!e || !r3D) return null; const v = e.root.position.clone(); v.y -= e.s * CAM_HALF_H * 0.25; v.project(r3D.camera); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; },
@@ -6482,7 +6518,15 @@
       const helpDialog = document.getElementById('helpDialog');
       document.getElementById('btnHelp').addEventListener('click', () => helpDialog.showModal());
       document.getElementById('btnCloseHelp').addEventListener('click', () => helpDialog.close());
-      [helpDialog, exportModal].forEach(d => d.addEventListener('click', (e) => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }));
+      const ideasDialog = document.getElementById('ideasDialog');
+      const showIdeas = () => { if (helpDialog.open) helpDialog.close(); ideasDialog.showModal(); };
+      document.getElementById('btnIdeas').addEventListener('click', showIdeas);
+      document.getElementById('btnIdeasHelp').addEventListener('click', showIdeas);
+      document.getElementById('btnCloseIdeas').addEventListener('click', () => ideasDialog.close());
+      const makeHead = () => { setTool('animate'); CS.easy(); };
+      document.getElementById('btnEasyHead').addEventListener('click', makeHead);
+      ideasDialog.querySelectorAll('[data-idea]').forEach(b => b.addEventListener('click', () => { ideasDialog.close(); if (b.dataset.idea === 'animate') makeHead(); else setTool(b.dataset.idea); if (b.dataset.idea === 'magazine') document.getElementById('zineSay').focus(); }));
+      [helpDialog, exportModal, ideasDialog].forEach(d => d.addEventListener('click', (e) => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }));
       const typing = () => { const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && !/^(range|checkbox|radio|color|file)$/.test(a.type))); };
       window.addEventListener('keydown', (e) => {
         if (typing() || document.querySelector('dialog[open]')) return;
