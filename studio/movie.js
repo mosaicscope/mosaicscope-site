@@ -111,7 +111,7 @@ window.StudioMovie = function (api) {
   /* ---------------------------------------------------------------- SOUND */
   let voice = null, ctx = null, live = null;
   const audio = () => ctx || (ctx = new AudioContext());
-  const VOICES = { Normal: [1, 'sawtooth'], Deep: [0.55, 'sawtooth'], High: [1.6, 'sawtooth'], Chipmunk: [2.5, 'sawtooth'], Robot: [0.8, 'square', true], Whisper: [0, 'noise'], Silent: null };
+  const V = () => api.voice();
   const note = (n) => 440 * Math.pow(2, (n - 69) / 12);
   const MUSIC = {
     None: null,
@@ -130,30 +130,12 @@ window.StudioMovie = function (api) {
     const tone = (freq, at, len, vol, type, to) => { if (at + len <= t0 || at < t0 - 0.01) return; const o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(freq, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + len); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + Math.min(0.02, len / 4)); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(g).connect(dest); start(o, at, at + len); };
     const puff = (at, len, vol, freq, type = 'highpass') => { if (at < t0 - 0.01) return; const s = c.createBufferSource(), g = c.createGain(), q = c.createBiquadFilter(); s.buffer = hiss; q.type = type; q.frequency.value = freq; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len); s.connect(q).connect(g).connect(dest); start(s, at, at + len); };
     if (voice) { const s = c.createBufferSource(), g = c.createGain(), at = T(m.voiceAt), skip = Math.max(0, t0 - at), len = Math.min(voice.duration, end - m.voiceAt / fps); if (skip < len) { s.buffer = voice; g.gain.value = 1; s.connect(g).connect(dest); s.start(Math.max(at, t0), skip, len - skip); nodes.push(s); } }
-    // Made-up voices: a buzz shaped by the same mouth that is on screen
-    state.objs3D.forEach((e, who) => {
-      const v = VOICES[e.voice || 'Normal'], K = (k) => anim.keys[e.id + '|f|' + k];
-      if (!v || e.hide || !e.talks || !e.talks.length || (voice && e.id === m.voiceWho)) return;
-      const g = c.createGain(), src = v[1] === 'noise' ? c.createBufferSource() : c.createOscillator(), hs = c.createBufferSource(), hg = c.createGain(), hf = c.createBiquadFilter(), F = [0, 1, 2].map(i => { const q = c.createBiquadFilter(); q.type = 'bandpass'; q.Q.value = [5, 9, 11][i]; return q; }), mix = [1, 0.75, 0.32].map(a => { const q = c.createGain(); q.gain.value = a; return q; });
-      if (v[1] === 'noise') { src.buffer = hiss; src.loop = true; } else src.type = v[1];
-      hs.buffer = hiss; hs.loop = true; hf.type = 'highpass'; hf.frequency.value = 4200;
-      F.forEach((q, i) => src.connect(q).connect(mix[i]).connect(g)); hs.connect(hf).connect(hg).connect(dest); g.connect(dest);
-      g.gain.setValueAtTime(0, t0); hg.gain.setValueAtTime(0, t0);
-      const base = (e.voicePitch || 150 - (who % 3) * 28) * v[0], at = (k, f) => K(k) ? api.valueAt(K(k), f) : 0;
-      for (let f = from; f <= anim.frames; f += 0.5) {
-        const t = T(f), line = e.talks.find(l => f >= l[0] && f <= l[1]);
-        if (!line) { g.gain.linearRampToValueAtTime(0, t); hg.gain.linearRampToValueAtTime(0, t); continue; }
-        const mo = at('mouth', f), wi = at('wide', f), pr = at('press', f), tn = at('tongue', f), u = (f - line[0]) / Math.max(1, line[1] - line[0]), open = clamp((mo - 7) / 40, 0, 1) * (1 - clamp(pr / 70, 0, 1));
-        g.gain.linearRampToValueAtTime(open * (v[1] === 'noise' ? 0.5 : 0.62), t);
-        hg.gain.linearRampToValueAtTime(mo > 3 && mo < 16 && pr < 40 && Math.abs(wi) > 30 ? 0.05 : 0, t);
-        F[0].frequency.linearRampToValueAtTime(260 + clamp(mo, 0, 100) * 6.4, t);
-        F[1].frequency.linearRampToValueAtTime(clamp(1350 + wi * (wi > 0 ? 11 : 6.5) + tn * 2, 600, 2500), t);
-        F[2].frequency.linearRampToValueAtTime(2600 + wi * 3, t);
-        // The tune of a sentence: starts high, drifts down, and goes up at the end of a question
-        if (v[1] !== 'noise') src.frequency.linearRampToValueAtTime(v[2] ? base : base * (1.12 - 0.2 * u + (line[2] ? 0.4 * Math.pow(u, 5) : -0.08 * Math.pow(u, 6)) + 0.05 * Math.sin(f * 0.55 + who) + 0.012 * Math.sin(f * 1.4)), t);
-      }
-      const stop = T(anim.frames);
-      if (stop > t0) { src.start(t0); src.stop(stop); hs.start(t0); hs.stop(stop); nodes.push(src, hs); }
+    // Every line the characters say or sing (made in voice.js)
+    V().track().forEach(q => {
+      if (voice && q.who === m.voiceWho) return;
+      const at = T(q.f), skip = Math.max(0, t0 - at);
+      if (skip >= q.buf.duration) return;
+      const s = c.createBufferSource(), g = c.createGain(); s.buffer = q.buf; g.gain.value = q.vol; s.connect(g).connect(dest); s.start(Math.max(at, t0), skip); nodes.push(s);
     });
     // Effects bring their own sounds
     if (m.sounds !== false) m.items.forEach(q => {
@@ -179,19 +161,28 @@ window.StudioMovie = function (api) {
     }
     return nodes;
   }
-  const hasSound = () => { const m = state.movie; return !!voice || !!m && (m.music !== 'None' || m.items.some(q => /Sticker|title|Flash|Wipe|Iris|Rain/.test(q.kind)) && m.sounds !== false) || state.objs3D.some(e => !e.hide && e.talks && e.talks.length && e.voice !== 'Silent'); };
+  const hasSound = () => { const m = state.movie; return !!voice || !!m && (m.music !== 'None' || m.items.some(q => /Sticker|title|Flash|Wipe|Iris|Rain/.test(q.kind)) && m.sounds !== false) || state.objs3D.some(e => !e.hide && e.talks && e.talks.length && !V().silent(e)); };
+  let ask = 0;
   function playing(on) {
+    const mine = ++ask;
+    if (on) V().hush();
     if (live) { live.g.gain.value = 0; live.nodes.forEach(n => { try { n.stop(); } catch (e) { /* already over */ } }); live.g.disconnect(); live = null; }
     if (!on || !hasSound()) return;
+    // An AI line that is not made yet joins in as soon as it is ready
+    if (V().missing().length) V().prepare().then(() => { if (mine === ask && anim.playing) playing(true); }).catch(() => {});
     const c = audio();
     if (c.state === 'suspended') c.resume();
     const g = c.createGain(), lim = c.createDynamicsCompressor();
     g.gain.value = 0.9; g.connect(lim).connect(c.destination);
-    live = { g, nodes: schedule(c, g, anim.frame, c.currentTime + 0.02) };
+    const t0 = c.currentTime + 0.02;
+    live = { g, c, t0, f: anim.frame, nodes: schedule(c, g, anim.frame, t0) };
   }
+  // The frame that belongs to the sound being heard now, so lips stay on the words on slow computers
+  const clock = () => live && live.c.state === 'running' ? live.f + (live.c.currentTime - live.t0 - (live.c.outputLatency || 0)) * anim.fps : null;
   // The whole sound track, for a saved video
   async function track() {
     if (!hasSound()) return null;
+    await V().prepare();
     const rate = 48000, c = new OfflineAudioContext(2, Math.ceil(anim.frames / anim.fps * rate), rate), lim = c.createDynamicsCompressor();
     lim.connect(c.destination);
     schedule(c, lim, 0, 0);
@@ -209,8 +200,8 @@ window.StudioMovie = function (api) {
   async function audioCodec() { if (!window.AudioEncoder) return null; for (const [codec, name] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) { try { if ((await AudioEncoder.isConfigSupported({ codec, sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 })).supported) return { codec, name }; } catch (e) { /* try the next one */ } } return null; }
 
   /* Lips from a recording: how loud it is opens the jaw, and where the sound sits (low, middle, hiss) shapes the lips */
-  function lipsync(K, e) {
-    const d = voice.getChannelData(0), sr = voice.sampleRate, m = M(), fps = anim.fps, n = Math.min(anim.frames - m.voiceAt, Math.floor(voice.duration * fps)), raw = [];
+  function follow(K, e, d, sr, from, to) {
+    const fps = anim.fps, n = Math.min(anim.frames - from, to - from, Math.floor(d.length / sr * fps)), raw = [];
     let peak = 0.01;
     for (let f = 0; f < n; f++) {
       const a = Math.floor(f / fps * sr), b = Math.min(d.length, Math.floor((f + 1) / fps * sr));
@@ -221,16 +212,16 @@ window.StudioMovie = function (api) {
       raw.push({ rms, z: z / k * sr / 2, low: low / (e2 + 1e-9), hi: diff / (e2 + 1e-9) });
     }
     const ids = ['mouth', 'wide', 'press', 'tongue'].map(k => e.id + '|f|' + k);
-    K.wipe(ids, m.voiceAt, m.voiceAt + n);
+    K.wipe(ids, from, from + n);
     let last = 0;
     raw.forEach((q, f) => {
       const l = clamp(q.rms / peak * 1.5, 0, 1), hiss = q.z > 2600 && l > 0.03, loud = l < 0.06 ? 0 : Math.pow(l, 0.65), mouth = hiss ? 9 : loud * 82, wide = hiss ? 45 : l < 0.06 ? 0 : clamp((q.z - 750) * 0.09 - (q.low > 0.55 ? 45 : 0), -80, 70), quick = last > 18 && l < 0.1;
       last = mouth;
-      [mouth, wide, quick ? 85 : 0, hiss ? 35 : 0].forEach((v, i) => { K.putKey(ids[i], m.voiceAt + f, Math.round(v), 'smooth'); });
+      [mouth, wide, quick ? 85 : 0, hiss ? 35 : 0].forEach((v, i) => { K.putKey(ids[i], from + f, Math.round(v), 'smooth'); });
     });
-    ids.forEach(id => K.putKey(id, Math.min(anim.frames - 1, m.voiceAt + n), 0, 'smooth'));
-    m.voiceWho = e.id;
+    ids.forEach(id => K.putKey(id, Math.min(anim.frames - 1, from + n), 0, 'smooth'));
   }
+  function lipsync(K, e) { const m = M(); follow(K, e, voice.getChannelData(0), voice.sampleRate, m.voiceAt, MAXF); m.voiceWho = e.id; }
 
   /* ---------------------------------------------------------------- SUBTITLE FILES */
   const stamp = (f) => { const ms = Math.round(f / anim.fps * 1000), p = (n, k) => String(n).padStart(k, '0'); return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + ',' + p(ms % 1000, 3); };
@@ -265,8 +256,7 @@ window.StudioMovie = function (api) {
   const WIDE = { az: 0, tilt: 2, zoom: 1.02, x: 0, y: 0, z: 0, roll: 0 };
   function closeUp(e, i) { const w = world(e); return { az: (i % 2 ? -1 : 1) * (6 + 6 * hash(i)), tilt: [0, -7, 5][i % 3], zoom: clamp((e.head ? 1.35 : 1.7) / Math.max(0.2, e.s), 0.8, 4), x: w.x, y: w.y - 0.02, z: 0, roll: i % 4 === 3 ? 6 : 0 }; }
   function say(K, e, text, f0, feel, max) {
-    const last = K.speak(e, text, f0, max || MAXF), F = FEEL[feel] || {};
-    e.talks = [...(e.talks || []), [f0, last, /\?\s*$/.test(text)]];
+    const last = V().lay(K, e, { text, mood: feel }, f0, max || MAXF), F = FEEL[feel] || {};
     ['smile', 'sneer'].forEach(k => { const id = e.id + '|f|' + k, arr = anim.keys[id] || []; K.putKey(id, Math.max(0, f0 - 3), arr.length ? arr[arr.length - 1].v : 0, 'smooth'); K.putKey(id, f0 + 4, F[k] || 0, 'smooth'); K.putKey(id, last, F[k] || 0, 'smooth'); });
     if (F.brow) (anim.keys[e.id + '|f|brow'] || []).forEach(k => { if (k.f >= f0 && k.f <= last) k.v = clamp(k.v + F.brow, -100, 100); });
     // Heads are never still while they talk
@@ -274,6 +264,18 @@ window.StudioMovie = function (api) {
     for (let f = f0, i = 0; f < last; f += Math.round(anim.fps * 0.42), i++) { K.putKey(e.id + '|rx', f, rx + (hash(f + i) - 0.4) * 9, 'smooth'); K.putKey(e.id + '|ry', f, ry + (hash(f + 7) - 0.5) * 11, 'smooth'); K.putKey(e.id + '|rz', f, (hash(f + 13) - 0.5) * 6, 'smooth'); }
     K.putKey(e.id + '|rx', last + 6, rx, 'smooth'); K.putKey(e.id + '|ry', last + 6, ry, 'smooth'); K.putKey(e.id + '|rz', last + 6, 0, 'smooth');
     return last;
+  }
+  // AI voices are made before their lines are laid down, so the lips get the real timing
+  async function ready(K, e, l, mood) {
+    try { await V().dictionary(); if (V().isAI(V().vox(e))) { V().tell(K.say); K.say('Making the voice…'); } for (const text of l) await V().make(V().vox(e), { text, mood }); return true; } catch (err) { K.say('The voice could not be made: ' + err.message + '.'); return false; }
+  }
+  // Lines one after the other from the playhead, with subtitles
+  function speak(K, e, l, mood) {
+    K.mark();
+    const m = M(), keep = anim.frames; let f = anim.frame; anim.frames = MAXF;
+    l.forEach(text => { const a = f; f = say(K, e, text, f, mood) + 4; m.subs = m.subs.filter(s => s.who !== e.id || s.f1 <= a || s.f0 >= f); m.subs.push({ f0: a, f1: f, text, who: e.id }); f += 3; });
+    anim.frames = Math.max(keep, Math.min(MAXF, f + 4)); m.subs.sort((a, b) => a.f0 - b.f0);
+    K.done(e.name + ' says ' + (l.length === 1 ? 'it' : l.length + ' lines') + '. Press Play to watch.'); api.changed();
   }
   async function makeIdea(name, K) {
     const I = IDEAS[name];
@@ -283,10 +285,12 @@ window.StudioMovie = function (api) {
     // Uses the heads that are already here, and adds the ones that are missing
     while (heads.length < 2) { const e = api.addHead(I.cast[heads.length]); if (!e) return; e.cast = JSON.stringify(e.head); heads.push(e); }
     heads = heads.slice(0, 2);
+    await V().dictionary();
+    try { for (const [who, text, mood] of I.lines) if (heads[who].vox && !I.silent) await V().make(heads[who].vox, { text, mood }); } catch (err) { /* those lines are made when they play */ }
     K.mark();
     // An actor that came with an earlier scene and was not changed by hand plays the new part
     heads.forEach((e, i) => { if (e.cast && e.cast === JSON.stringify(e.head) && e.name !== I.cast[i]) { api.recast(e, I.cast[i]); e.cast = JSON.stringify(e.head); e.soft = undefined; } });
-    heads.forEach((e, i) => { Object.keys(anim.keys).forEach(id => { if (id.startsWith(e.id + '|')) delete anim.keys[id]; }); Object.assign(e, { px: i ? 0.42 : -0.42, py: -0.12, pz: 0, rx: 0, ry: i ? -32 : 32, rz: 0, s: 0.72, talks: [], voice: I.silent ? 'Silent' : e.voice || 'Normal' }); if (I.wind) e.soft = Object.assign({}, e.soft, { wind: 32, sway: 85, stiff: 14 }); if (I.float) e.soft = Object.assign({}, e.soft, { weight: -45, stiff: 3, sway: 55 }); });
+    heads.forEach((e, i) => { Object.keys(anim.keys).forEach(id => { if (id.startsWith(e.id + '|')) delete anim.keys[id]; }); Object.assign(e, { px: i ? 0.42 : -0.42, py: -0.12, pz: 0, rx: 0, ry: i ? -32 : 32, rz: 0, s: 0.72, talks: [] }); if (I.silent && !V().silent(e)) e.vox = Object.assign({}, V().vox(e), { was: e.vox ? e.vox.src : 'none', src: 'silent' }); else if (!I.silent && e.vox && e.vox.was) e.vox = e.vox.was === 'none' ? undefined : Object.assign({}, e.vox, { src: e.vox.was, was: undefined }); if (I.wind) e.soft = Object.assign({}, e.soft, { wind: 32, sway: 85, stiff: 14 }); if (I.float) e.soft = Object.assign({}, e.soft, { weight: -45, stiff: 3, sway: 55 }); });
     Object.keys(anim.keys).forEach(id => { if (id.startsWith('cam|')) delete anim.keys[id]; });
     const m = state.movie = Object.assign(JSON.parse(JSON.stringify(EMPTY)), { style: I.style, music: I.music, bars: !!I.bars, film: !!I.film, voiceAt: 0 });
     anim.frames = MAXF; anim.frame = 0;
@@ -344,16 +348,17 @@ window.StudioMovie = function (api) {
 
     const words = el('textarea', FIELD);
     words.rows = 4; words.placeholder = 'One line per subtitle'; words.setAttribute('aria-label', 'Subtitle lines');
-    const add = (talk) => {
+    const add = async (talk) => {
       const l = words.value.split('\n').map(s => s.trim()).filter(Boolean);
       if (!l.length) { K.say('Type a line first.'); return; }
+      open.add('Subtitles');
+      if (talk) { if (await ready(K, talker, l, 'Calm')) speak(K, talker, l, 'Calm'); return; }
       K.mark();
       let f = anim.frame;
-      const keep = anim.frames; anim.frames = MAXF;
-      l.forEach(text => { const a = f; f = talk ? say(K, talker, text, f) + 4 : f + Math.round(anim.fps * Math.max(1.1, text.length * 0.065)); m.subs.push({ f0: a, f1: f, text, who: talk ? talker.id : undefined }); f += 3; });
+      const keep = anim.frames;
+      l.forEach(text => { const a = f; f += Math.round(anim.fps * Math.max(1.1, text.length * 0.065)); m.subs.push({ f0: a, f1: f, text }); f += 3; });
       anim.frames = Math.max(keep, Math.min(MAXF, f + 4));
       m.subs.sort((a, b) => a.f0 - b.f0);
-      open.add('Subtitles');
       K.done(l.length + (l.length === 1 ? ' subtitle added.' : ' subtitles added.'));
       api.changed();
     };
@@ -371,8 +376,8 @@ window.StudioMovie = function (api) {
     m.items.forEach((q, i) => { const t = q.kind + ' ' + (i + 1), box = el('div', 'sub-row'), words = /title|tag|Credits|Sticker/.test(q.kind); box.append(words ? field(t + ' words', q.text, v => { q.text = v; }, q.kind === 'Credits' ? 'area' : '') : el('span', '', q.kind), field(t + ' start, seconds', +(q.f0 / anim.fps).toFixed(2), v => { q.f0 = Math.round(v * anim.fps); }, 'number'), field(t + ' end, seconds', +(q.f1 / anim.fps).toFixed(2), v => { q.f1 = Math.max(q.f0 + 1, Math.round(v * anim.fps)); }, 'number'), btn('Go to', () => K.showFrame(q.f0 + 6)), btn('Remove', () => { m.items.splice(i, 1); redraw(); })); box.children[3].setAttribute('aria-label', 'Go to ' + t); box.children[4].setAttribute('aria-label', 'Remove ' + t); items.append(box); });
     sec('Titles and effects', text, small, chips('Titles', ['Big title', 'Name tag', 'Credits'], null, n => put(n)), head('Comic hits'), chips('Comic hits', ['POW!', 'BOOM!', 'WHAT?!', 'LOL', 'OOPS!', 'YES!'], null, n => put('Sticker', n)), head('Effects'), chips('Effects', ['Fade in', 'Fade out', 'Flash', 'Wipe', 'Iris out', 'Speed lines', 'Rain', 'Confetti'], null, n => put(n)), row(check('Cinema bars', m.bars, v => { m.bars = v; redraw(); }), check('Old film', m.film, v => { m.film = v; redraw(); })), ...(m.items.length ? [head('On the timeline'), items] : []));
 
-    const v = talker ? [head('Voice of ' + talker.name), chips('Voice', Object.keys(VOICES), talker.voice || 'Normal', n => { talker.voice = n; redraw(); }), slider('Pitch', 70, 320, 5, () => talker.voicePitch || 140, x => { talker.voicePitch = x; })] : [hint('Select a head to choose its voice.')];
-    const own = async (f) => { try { voice = await audio().decodeAudioData(await f.arrayBuffer()); m.voiceAt = anim.frame; grow(anim.frame + voice.duration * anim.fps); if (talker) { K.mark(); lipsync(K, talker); talker.talks = []; } K.done((talker ? talker.name + ' now says your recording.' : 'Sound added. Select a head, then press “Move the lips”.') + ' ' + voice.duration.toFixed(1) + ' seconds.'); api.changed(); } catch (e) { K.say('That sound could not be read.'); } };
+    const v = [btn('Voices, singing and effects', () => K.tab('voice'))];
+    const own = async (f) => { try { if (talker) { const b = await audio().decodeAudioData(await f.arrayBuffer()), id = V().addRec(b.getChannelData(0), b.sampleRate); K.mark(); const at = anim.frame, last = V().lay(K, talker, { text: '', rec: id }, at); K.done(talker.name + ' now says your recording. ' + ((last - at) / anim.fps).toFixed(1) + ' seconds.'); api.changed(); return; } voice = await audio().decodeAudioData(await f.arrayBuffer()); m.voiceAt = anim.frame; grow(anim.frame + voice.duration * anim.fps); K.done('Sound added. Select a head, then press “Move the lips”. ' + voice.duration.toFixed(1) + ' seconds.'); api.changed(); } catch (e) { K.say('That sound could not be read.'); } };
     const record = async () => {
       if (rec) { rec.stop(); return; }
       let s;
@@ -450,17 +455,18 @@ window.StudioMovie = function (api) {
     const m = M(), end = rows[rows.length - 1].f;
     anim.frames = clamp(end + 1, 10, MAXF);
     let sound = false;
-    if (parts.length) try { voice = await audio().decodeAudioData(await new Blob(parts, { type: tool.mimeType }).arrayBuffer()); m.voiceAt = 0; sound = true; } catch (err) { /* keeps the movement without the sound */ }
-    if (!sound) { voice = null; m.voiceWho = null; }
+    if (parts.length) try { const b = await audio().decodeAudioData(await new Blob(parts, { type: tool.mimeType }).arrayBuffer()); sound = V().addRec(b.getChannelData(0), b.sampleRate); } catch (err) { /* keeps the movement without the sound */ }
+    if (m.voiceWho === e.id || !sound) { voice = null; m.voiceWho = null; }
     rows.forEach((r, i) => { if (i % 2 && i < rows.length - 1) return; K.putKey(e.id + '|rx', r.f, +(base.rx + r.rx).toFixed(2), 'smooth'); K.putKey(e.id + '|ry', r.f, +(base.ry + r.ry).toFixed(2), 'smooth'); ['smile', 'sneer', 'brow'].forEach(k => K.putKey(e.id + '|f|' + k, r.f, Math.round(r[k]), 'smooth')); if (!sound) K.putKey(e.id + '|f|mouth', r.f, Math.round(r.mouth), 'smooth'); });
-    if (sound) lipsync(K, e);
+    if (sound) { if (V().silent(e)) V().own(e).src = 'synth'; V().lay(K, e, { text: '', rec: sound }, 0, anim.frames - 1, true); }
     K.blinkKeys(e); anim.frame = 0;
     K.done(sound ? 'Recorded, with your voice.' : mic ? 'Recorded the movement, but the sound could not be read.' : 'Recorded without sound: the microphone is off or not allowed.');
     api.changed(); K.play();
   }
-  function sayLines(K, e) {
+  async function sayLines(K, e) {
     const l = line.split('\n').map(s => s.trim()).filter(Boolean);
     if (!l.length) { K.say('Type what it should say first.'); return; }
+    if (!await ready(K, e, l, mood)) return;
     K.stop(); K.showFrame(0); K.mark(); clear(e);
     const m = M(); if (m.voiceWho === e.id) { voice = null; m.voiceWho = null; }
     let f = 6; anim.frames = MAXF;
@@ -489,10 +495,10 @@ window.StudioMovie = function (api) {
     const parts = el('div', 'grid2'); parts.append(pickPart('Eyes', 'eyes'), pickPart('Hair', 'hair', 'No hair'), pickPart('Ears', 'ears', 'No ears'), pickPart('Glasses', 'glasses', 'No glasses'));
     step(2, 'Change the face', btn('New random face', () => face(() => { FP.shuffle(e); })), parts, group('More', skin, btn('Nose, lips and more', () => { state.sel3D = e.id; api.refresh3D(); api.openFaceKit(); })));
     const ta = el('textarea', FIELD), l = el('label', 'fld', 'Or type what it says'); ta.rows = 2; ta.value = line; ta.placeholder = 'Hello! I live in your picture.'; ta.addEventListener('input', () => { line = ta.value; }); l.append(ta);
-    step(3, 'Record it', hint('Press Record, then talk and move the pointer. The head copies you. Your voice stays on this device.'), btn('● Record', () => performance1(K, e), MAIN), el('h4', '', 'Feeling'), moods(), l, btn('Say it', () => sayLines(K, e)));
+    step(3, 'Record it', hint('Press Record, then talk and move the pointer. The head copies you. Your voice stays on this device.'), btn('● Record', () => performance1(K, e), MAIN), el('h4', '', 'Feeling'), moods(), l, group('Say it', btn('Say it', () => sayLines(K, e)), btn('Change the voice', () => K.tab('voice'))));
     const made = Object.keys(anim.keys).some(id => id.startsWith(e.id + '|'));
     step(4, 'Watch and save', made ? group('Watch and save', btn(anim.playing ? 'Stop' : 'Play', () => anim.playing ? K.stop() : K.play()), btn('Save video', () => K.tab('export'), MAIN)) : hint('Record something first.'));
   }
 
-  return { easy, paint, draw, tab, playing, track, encode, audioCodec, hasSound, spoke: (e, a, b, q) => { e.talks = (e.talks || []).filter(l => l[1] < a || l[0] > b); e.talks.push([a, b, q]); }, data: () => state.movie, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
+  return { easy, paint, draw, tab, playing, track, clock, encode, audioCodec, hasSound, follow, speak, audio, data: () => state.movie, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
 };

@@ -41,7 +41,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin:
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .row.end { justify-content: flex-end; }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
-.stack { display: grid; gap: 12px; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .hint { color: var(--soft); font-size: 13px; }
 .scroll { max-height: 220px; overflow-y: auto; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
@@ -87,7 +87,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .sec > summary::after { content: ""; width: 8px; height: 8px; margin: 0 6px 4px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .sec[open] > summary::after { transform: rotate(225deg); margin: 4px 6px 0; }
 .sec h3 { font-size: 15px; font-weight: 600; }
-.sec-body { display: grid; gap: 12px; padding: 2px 0 16px; }
+.sec-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 2px 0 16px; }
 #panelAdjust, #panelAdjust .sec { gap: 0; }
 
 /* Tabs */
@@ -274,6 +274,29 @@ textarea.field { resize: vertical; font: inherit; color: inherit; }
 .ideas span { color: var(--soft); font-size: 14px; font-weight: 400; }
 
 /* Easy steps for a talking head */
-.step { display: grid; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .step:last-child { border: 0; }
 .take { position: absolute; left: 50%; top: 16px; z-index: 40; transform: translateX(-50%); padding: 8px 18px; border-radius: 8px; background: #000c; color: #fff; font-size: 20px; font-weight: 600; pointer-events: none; }
+
+/* Voices and the piano roll */
+.segs { display: grid; grid-template-columns: 1fr 1fr; }
+.segs .btn[aria-pressed="true"], .step .btn[aria-pressed="true"] { font-weight: 600; }
+.roll { flex: none; display: flex; flex-direction: column; gap: 6px; height: min(56vh, 480px); padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--line); }
+.roll-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
+.roll-bar .field { width: auto; } .roll-bar .grow { flex: 1 1 180px; } .roll-bar .grow .field { width: 100%; } .roll-bar .num { width: 72px; }
+.roll-bar .fld { display: flex; align-items: center; gap: 8px; }
+.roll-bar > :last-child.btn { margin-left: auto; }
+.roll-set { display: flex; gap: 4px; }
+.roll .pop > div { bottom: auto; top: calc(100% + 6px); right: auto; left: 0; }
+.roll-grid { flex: 1; min-height: 0; overflow: auto; border-radius: 6px; background: #1b1b1b; scrollbar-width: thin; scrollbar-color: #777 transparent; }
+.roll-grid canvas { display: block; touch-action: pan-x pan-y; }
+.roll-grid canvas:focus-visible { outline-offset: -3px; }
+.roll-keys { flex: none; display: flex; height: 58px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.roll-key { flex: 1; min-width: 0; padding: 0 0 3px; display: flex; align-items: end; justify-content: center; border: 1px solid #333; border-radius: 0 0 4px 4px; background: #ececec; color: #111; font-size: 11px; }
+.roll-key.black { flex: .7; height: 62%; background: #161616; }
+.roll-key:active, .roll-key[data-on] { background: #ffb703; }
+.has-roll .dock, .has-roll .sample { display: none; }
+@media (max-width: 767px) {
+  .roll { position: fixed; inset: 22dvh 0 0; z-index: 70; height: auto; padding: 6px 8px; overflow-y: auto; }
+  .roll-grid { min-height: 150px; }
+}

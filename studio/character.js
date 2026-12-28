@@ -197,7 +197,7 @@ window.StudioCharacter = function (api) {
   /* ---------------------------------------------------------------- UNDO */
   const past = [];
   // What a movie changes on its actors, so undo can put it back
-  const ACTOR = ['name', 'head', 'parts', 'cast', 'soft', 'talks', 'voice', 'voicePitch'];
+  const ACTOR = ['name', 'head', 'parts', 'cast', 'soft', 'talks', 'voice', 'voicePitch', 'vox', 'song'];
   function mark(movie) {
     const vals = {};
     allIds().forEach(id => { vals[id] = get(id); });
@@ -1218,7 +1218,7 @@ window.StudioCharacter = function (api) {
       putKey(e.id + '|px', f0, -1.25, 'linear').ease = 'linear';
       putKey(e.id + '|px', end, 1.25, 'linear');
     }
-    if (m.face && hasFace(e)) talkKeys(e, 'la la la oh yeah so then we go', f0, end);
+    if (m.face && hasFace(e)) talkKeys(e, 'la la la oh yeah so then we go', f0, end, true);
     done(m.name + ' added from frame ' + f0 + '. Press play.');
   }
   function done(msg) {
@@ -1371,7 +1371,8 @@ window.StudioCharacter = function (api) {
       i++;
     }
   }
-  function talkKeys(e, words, f0, end) {
+  function talkKeys(e, words, f0, end, mute) {
+    if (!mute) return api.voice().lay(kit, e, { text: words }, f0, end);
     if (!e.face) return speak(e, words, f0, end);
     const list = [[f0, 0]], step = Math.max(1, anim.fps * 0.075 * 100 / speed);
     const open = { a: 85, o: 72, u: 40, e: 55, i: 45, y: 38, m: 0, b: 0, p: 0, f: 8, v: 8, w: 25, ' ': 4 };
@@ -1464,8 +1465,8 @@ window.StudioCharacter = function (api) {
     if (!anim.playing) return;
     acc += last ? Math.min(ts - last, 500) : 0;
     last = ts;
-    const n = Math.floor(acc / (1000 / anim.fps));
-    if (n) { acc -= n * 1000 / anim.fps; const next = (anim.frame + n) % anim.frames, again = next < anim.frame; applyFrame(next); if (again) api.movie().playing(true); render(); drawTransport(); drawTimeline(); } // skips frames to hold real speed
+    const heard = api.movie().clock(), n = heard === null ? Math.floor(acc / (1000 / anim.fps)) : Math.floor(heard) - anim.frame;
+    if (n > 0) { acc = heard === null ? acc - n * 1000 / anim.fps : 0; const next = (anim.frame + n) % anim.frames, again = next < anim.frame; applyFrame(next); if (again) api.movie().playing(true); render(); drawTransport(); drawTimeline(); } // skips frames to hold real speed
     raf = requestAnimationFrame(tick);
   }
   function setPlaying(on) {
@@ -1629,7 +1630,7 @@ window.StudioCharacter = function (api) {
   function check(label, on, fn) { const l = el('label', 'check'), i = el('input'); i.type = 'checkbox'; i.checked = on; i.addEventListener('change', () => fn(i.checked)); l.append(i, label); return l; }
   function pick(accept, fn, multi) { const i = el('input'); i.type = 'file'; i.accept = accept; i.multiple = !!multi; i.addEventListener('change', async () => { for (const f of i.files) await fn(f); }); i.click(); }
 
-  const TABS = { easy: 'Easy', rig: 'Skeleton', pose: 'Pose', face: 'Face', motion: 'Motion', movie: 'Movie', scene: 'Scene', export: 'Save video', time: 'Timeline' };
+  const TABS = { easy: 'Easy', voice: 'Voice', rig: 'Skeleton', pose: 'Pose', face: 'Face', motion: 'Motion', movie: 'Movie', scene: 'Scene', export: 'Save video', time: 'Timeline' };
   const phone = () => window.innerWidth < 768;
   // A group that opens and closes, and stays the way you left it
   const opened = new Set(['Body']);
@@ -1708,7 +1709,7 @@ window.StudioCharacter = function (api) {
     ui.canvas.addEventListener('pointerdown', timelineDown);
     dock.append(ui.bar, ui.time);
   }
-  function showTab(k) { tab = k; if (k !== 'rig') joints = null; refresh(); render(); if (k === 'time') dock.scrollIntoView({ block: 'start' }); }
+  function showTab(k) { if (k !== tab) api.voice().hush(kit); tab = k; if (k !== 'rig') joints = null; refresh(); render(); if (k === 'time') dock.scrollIntoView({ block: 'start' }); }
   // On phones the timeline lives inside the panel; on bigger screens it sits under the photo
   function placeDock() {
     const inPanel = phone();
@@ -1742,13 +1743,13 @@ window.StudioCharacter = function (api) {
     const p = ui.panel, e = active();
     p.textContent = '';
     if (tab === 'time') { drawTimeline(); return; }
-    if (!['easy', 'scene', 'export', 'movie'].includes(tab) && !e) {
+    if (!['easy', 'voice', 'scene', 'export', 'movie'].includes(tab) && !e) {
       p.append(note(state.image ? 'Add a 3D character to start. GLB, FBX and OBJ files work, with or without a skeleton.' : 'Open a photo first, then add a 3D character.'), row(btn('Import a character', () => pick('.glb,.gltf,.fbx,.obj', async f => { await api.import3DFile(f); if (active()) { tab = rigged() ? 'pose' : 'rig'; refresh(); } }), MAIN)));
       if (state.objs3D.length) p.append(head('Or use one you added'), row(...state.objs3D.map(o => btn(o.name, () => { state.sel3D = o.id; api.refresh3DPanel(); render(); }))));
       if (tab === 'motion') { p.append(head('Animate something else')); effectGroups(p, true); }
       return;
     }
-    ({ easy: (q) => api.movie().easy(q, kit), rig: tabRig, pose: tabPose, face: tabFace, motion: tabMotion, movie: tabMovie, scene: tabScene, export: tabExport })[tab](p, e);
+    ({ easy: (q) => api.movie().easy(q, kit), voice: (q) => api.voice().tab(q, kit), rig: tabRig, pose: tabPose, face: tabFace, motion: tabMotion, movie: tabMovie, scene: tabScene, export: tabExport })[tab](p, e);
   }
 
   function tabRig(p, e) {
@@ -1787,7 +1788,7 @@ window.StudioCharacter = function (api) {
       words.rows = 2;
       words.placeholder = 'Type words to say';
       words.setAttribute('aria-label', 'Words to say');
-      p.append(words, row(btn('Say it', () => { mark(); const [f0, end] = span(); const text = words.value || 'hello there', last = talkKeys(e, text, f0, end); api.movie().spoke(e, f0, last || end, /\?\s*$/.test(text)); done('Talking added from frame ' + f0 + '. Press play to hear it.'); api.movie().draw(); }, MAIN), btn('Auto blink', () => { mark(); blinkKeys(e); done('Blinking added.'); }), btn('Eyes look around', () => { mark(); glanceKeys(e); done('Eye movement added.'); })));
+      p.append(words, row(btn('Say it', () => { mark(); const [f0, end] = span(); talkKeys(e, words.value || 'hello there', f0, end); done('Talking added from frame ' + f0 + '. Press play to hear it.'); api.movie().draw(); }, MAIN), btn('Auto blink', () => { mark(); blinkKeys(e); done('Blinking added.'); }), btn('Eyes look around', () => { mark(); glanceKeys(e); done('Eye movement added.'); })));
       // One click sets the whole face; what a set does not name goes back to rest
       const chips = (title, set) => { const r = row(...Object.keys(set).map(k => btn(k, () => { mark(); const v = {}; FACE.forEach(q => { if (q !== 'expr' && (title === 'Feelings' || ['mouth', 'wide', 'press', 'tongue'].includes(q))) v[id + q] = set[k][q] || 0; }); setMany(v); render(); drawTab(); }))); r.setAttribute('role', 'group'); r.setAttribute('aria-label', title); p.append(head(title), r); };
       const T4 = (s) => ({ mouth: s[0], wide: s[1], press: s[2], tongue: s[3] });
