@@ -152,7 +152,7 @@ function card(s, i) {
   const li = el("li", { className: "row" }, el("div", {},
     el("p", { className: "meta" }, el("b", { textContent: nameOf(s.source) }), el("span", { textContent: when(s) }),
       s.urgent ? el("span", { className: "badge", textContent: "Emergency" }) : null, fresh.has(s.id) ? el("span", { className: "badge", textContent: "New" }) : null),
-    el("h3", {}, el("button", { type: "button", textContent: s.title, onclick: () => select(s) })),
+    el("h3", {}, el("button", { type: "button", textContent: s.title, onclick: () => { opened(s); select(s); } })),
     gist(s) ? el("p", { className: "row__text", textContent: gist(s) }) : null));
   li.dataset.id = s.id;
   if (s.urgent) li.classList.add("is-urgent");
@@ -950,7 +950,7 @@ $("set-free").onchange = (e) => { prefs.freeOnly = e.target.checked; savePrefs()
 $("set-pics").onchange = (e) => { prefs.pics = e.target.checked; savePrefs(); render(); };
 $("set-rate").oninput = (e) => setRate(Number(e.target.value));
 $("set-pitch").oninput = (e) => setPitch(Number(e.target.value));
-$("reset").onclick = () => { Object.assign(prefs, { learned: {}, hidden: [] }); savePrefs(); redraw(); tell("Forgotten. Starting fresh."); $("settings").close(); };
+$("reset").onclick = () => { Object.assign(prefs, { learned: {}, words: {}, hidden: [] }); savePrefs(); redraw(); tell("Forgotten. Starting fresh."); $("settings").close(); };
 if (speaker.supported) speechSynthesis.addEventListener?.("voiceschanged", () => $("settings").open && drawVoices());
 addEventListener("pagehide", () => speaker.stop());
 addEventListener("online", () => refresh());

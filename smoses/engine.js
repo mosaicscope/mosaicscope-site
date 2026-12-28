@@ -98,7 +98,7 @@ export function cluster(items) {
   return groups.map((g) => g.map((d) => d.item));
 }
 
-export const emptyPrefs = () => ({ topics: {}, learned: {}, off: [], muted: [], hidden: [], rank: {}, junk: false, freeOnly: false });
+export const emptyPrefs = () => ({ topics: {}, learned: {}, words: {}, off: [], muted: [], hidden: [], rank: {}, junk: false, freeOnly: false });
 
 export function buildStories(items, sources, prefs = emptyPrefs(), now = Date.now()) {
   const src = new Map(sources.map((s) => [s.id, s])), off = new Set(prefs.off), hidden = new Set(prefs.hidden);
@@ -129,6 +129,8 @@ export function buildStories(items, sources, prefs = emptyPrefs(), now = Date.no
     if (!press.length) score *= 0.7;              // people are talking about it, but nobody has reported it
     if (EVERGREEN.test(lead.title)) score *= 0.3;
     const like = topics.reduce((s, t, i) => s + ((prefs.topics[t] || 0) * 0.45 + (prefs.learned[t] || 0) * 0.08) / (i + 1), 0);
+    const taste = [...words(lead.title)].reduce((s, w) => s + (prefs.words?.[w] || 0), 0);      // words from stories you've picked before
+    score *= Math.exp(Math.max(-0.8, Math.min(0.8, taste * 0.06)));
     score *= Math.exp(Math.max(-1.6, Math.min(1.2, like))) * Math.max(...outlets.map((o) => prefs.rank[o] || 1)) **0.8 * Math.pow(0.5, age / (desks.has("watch") ? 60 : 14));
     stories.push({
       id: canonical(lead.url), title: lead.title, url: lead.url, text, source: lead.source,
@@ -170,6 +172,10 @@ export function freshStories(stories, seenLinks) {
 /** Learn from what you do, slowly, and never so far that a topic can't come back. */
 export function learn(prefs, story, amount) {
   for (const t of story.topics) prefs.learned[t] = Math.max(-10, Math.min(10, (prefs.learned[t] || 0) + amount));
+  const seen = (prefs.words ||= {});
+  for (const w of words(story.title)) seen[w] = Math.max(-6, Math.min(6, (seen[w] || 0) + amount));
+  const all = Object.entries(seen);      // only the strongest are kept, so it never grows without end
+  if (all.length > 300) prefs.words = Object.fromEntries(all.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 250));
 }
 
 export function ago(time, now = Date.now()) {
