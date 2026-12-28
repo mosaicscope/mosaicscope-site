@@ -241,8 +241,9 @@ textarea.field { resize: vertical; font: inherit; color: inherit; }
   .thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .long { display: none; }
   #panelAnimate .tabs { grid-template-columns: repeat(4, 1fr); padding: 2px; gap: 2px; }
-  #panelAnimate .tabs button { padding: 2px; font-size: 13px; min-height: 40px; }
+  #panelAnimate .tabs button { padding: 2px; font-size: 13px; min-height: 44px; }
   .btn, .btn.small, .field, .tabs button, .pick, .check, .font { min-height: 44px; }
+  .zoom button { height: 44px; }
   .reset { width: 40px; height: 32px; }
   .slider { height: 36px; }
   .slider::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -10px; }
