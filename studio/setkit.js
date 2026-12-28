@@ -64,7 +64,7 @@ window.StudioSet = function (api) {
 
   /* ---------------------------------------------------------------- BUILDER: many simple parts, joined per surface */
   function build(name, colour) {
-    const T = three(), g = new T.Group(), bins = new Map(), [own, fn] = D[WHERE.get(name)][name], c0 = colour || own, col = new T.Color(), cache = new Map(), M = [new T.Matrix4()], m = new T.Matrix4(), nm = new T.Matrix3(), v = new T.Vector3(), q = new T.Quaternion(), E = new T.Euler(); let count = 0;
+    const T = three(), g = new T.Group(), bins = new Map(), [own, fn] = WHERE.has(name) ? D[WHERE.get(name)][name] : window.StudioCatalog.spec(name), c0 = colour || own, col = new T.Color(), cache = new Map(), M = [new T.Matrix4()], m = new T.Matrix4(), nm = new T.Matrix3(), v = new T.Vector3(), q = new T.Quaternion(), E = new T.Euler(); let count = 0;
     const bin = (k, c) => { const id = k === 'L' ? 'L' + c : k; if (!bins.has(id)) bins.set(id, { k, c, p: [], n: [], u: [], c3: [], i: [] }); return bins.get(id); };
     // Adds a finished mesh. uv is already in metres
     function add(P, N, U, I, local, c, k, each) {
@@ -192,6 +192,11 @@ window.StudioSet = function (api) {
   const big = (n) => window.StudioElements.has(n);
   const little = (b) => b.max.y - b.min.y < 0.62 && b.max.x - b.min.x < 0.7 && b.max.z - b.min.z < 0.7;
   const HANG = { Painting: 1.25, 'Wall clock': 1.7, 'Notice board': 1.2, Window: 0.95, 'Disco ball': 2, 'Magic portal': 0, Cloud: 2.6, Planet: 1.2, 'Ringed planet': 1.4, Moon: 1.6, Asteroid: 1, Satellite: 1.3, 'Flying saucer': 1.6, Butterflies: 0.7 };
+  // Puts a thing at a chosen spot, as part of a scene
+  function place(name, o = {}) {
+    if (!api.threeReady()) return null;
+    const e = entry(name, o), R = api.ensureRenderer3D(); R.scene.add(e.root); api.place3D(R, aspect()); check(e); api.addEntry3D(e); api.done(); return e;
+  }
   function add(name) {
     if (!api.threeReady()) return null;
     const first = !state.objs3D.some(e => e.set || e.body), e = entry(name, { y: HANG[name] || 0 }), R = api.ensureRenderer3D(), T = three();
@@ -301,6 +306,6 @@ window.StudioSet = function (api) {
   const sel = () => { const e = state.objs3D.find(q => q.id === state.sel3D); return e && e.set ? e : null; }, act = (id, fn) => $(id).addEventListener('click', () => { const e = sel(); if (e) { fn(e); api.done(); sync(); } });
   act('setTurn', e => { e.ry = ((e.ry + 45 + 180) % 360) - 180; }); act('setBig', e => { e.s = +clamp(e.s * 1.2, 0.05, 20).toFixed(3); }); act('setSmall', e => { e.s = +clamp(e.s / 1.2, 0.05, 20).toFixed(3); }); $('setCopy').addEventListener('click', () => { if (sel()) { api.duplicate(); sync(); } }); $('setGone').addEventListener('click', () => { if (sel()) { api.remove(); api.done(); sync(); } });
   $('setColor').addEventListener('change', (ev) => { const e = sel(); if (e) { e.set = { ...e.set, color: ev.target.value }; api.done(); } });
-  function sync() { const e = sel(); $('setBar').classList.toggle('hidden', !e); if (e) { $('setName').textContent = e.name; $('setColor').value = e.set.color || (window.StudioElements.has(e.set.name) ? window.StudioElements.KINDS[e.set.name].color : D[WHERE.get(e.set.name)][e.set.name][0]); } $('btnSetClear').classList.toggle('hidden', !state.objs3D.some(q => q.set)); }
-  return { worldPic: (n) => pic(Object.keys(WORLDS).indexOf(n)), D, LIST, WORLDS, count: LIST.length, build, check, add, world, clear, trace, grab, drag, drop, open, sync, entry, has: () => state.objs3D.some(e => e.set), get holding() { return !!held; } };
+  function sync() { const e = sel(); $('setBar').classList.toggle('hidden', !e); if (e) { $('setName').textContent = e.name; $('setColor').value = e.set.color || (window.StudioElements.has(e.set.name) ? window.StudioElements.KINDS[e.set.name].color : (WHERE.has(e.set.name) ? D[WHERE.get(e.set.name)][e.set.name] : window.StudioCatalog.spec(e.set.name))[0]); } $('btnSetClear').classList.toggle('hidden', !state.objs3D.some(q => q.set)); }
+  return { worldPic: (n) => pic(Object.keys(WORLDS).indexOf(n)), D, LIST, WORLDS, count: LIST.length, build, check, add, place, world, clear, trace, grab, drag, drop, open, sync, entry, has: () => state.objs3D.some(e => e.set), get holding() { return !!held; } };
 };

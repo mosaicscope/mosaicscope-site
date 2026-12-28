@@ -548,6 +548,15 @@ window.StudioFaceParts = function (api) {
     done();
     if (type === 'held' || type === 'held2') { api.holdPose(e, type === 'held' ? 'R' : 'L'); render(); }
   }
+  // Puts a named thing in the right hand of whoever is chosen
+  function give(style) {
+    const e = target(); if (!e || !e.head || !TYPES.held.styles.includes(style)) return false;
+    e.parts.items = e.parts.items.filter(i => i.type !== 'held');
+    e.parts.items.push(fresh('held', style));
+    if (!e.body) setBody(e, true);
+    done(); api.holdPose(e, 'R'); render();
+    return true;
+  }
   function preset(name) {
     const e = target();
     if (!e) { api.showToast('Pick a 3D object first'); return; }
@@ -649,6 +658,17 @@ window.StudioFaceParts = function (api) {
   const eyeItem = (type) => { const e = target(); if (!e) return null; e.parts = e.parts || { items: [] }; let it = e.parts.items.find(i => i.type === type); if (!it) { it = fresh(type); if (e.head) placeEyes({ head: e.head, parts: { items: [it] } }); e.parts.items.push(it); } return it; };
   const looks = document.createElement('div'); looks.className = 'chips'; eyeBody.append(looks);
   Object.entries(EYE_LOOKS).forEach(([n, o]) => button(looks, n, () => { const it = eyeItem('eyes'); if (!it) return; E.CONTROLS.eyes.forEach(([k]) => delete it[k]); Object.assign(it, o); if (it.style === 'Dot' || it.style === 'Glowing') it.style = 'Lashes'; done(); }));
+  // Wild eyes: pupil shapes, painted irises, colours, and a random pair
+  const wild = fold(eyeBody, 'Crazy eyes');
+  const paintEyes = (more) => { const it = eyeItem('eyes'); if (!it) return; Object.assign(it, more); if (it.style === 'Dot' || it.style === 'Glowing') it.style = 'Lashes'; target().partsFor = null; done(); };
+  button(wild, 'Surprise me', () => { const e = target(); if (e && eyeItem('eyes')) { E.crazy(e, Math.floor(Math.random() * 1e6)); done(); } });
+  button(wild, 'Back to normal', () => { paintEyes({ pupilShape: '', pattern: '', sclera: '', glow: false, odd: false, pupilColor: '', color: '#5b7f9a' }); });
+  E.SHAPES.forEach(n => button(wild, n + ' pupil', () => paintEyes({ pupilShape: n })));
+  E.PATTERNS.forEach(n => button(wild, n + ' iris', () => paintEyes({ pattern: n })));
+  [['Red', '#ff1f3d'], ['Orange', '#ff8a00'], ['Gold', '#ffd400'], ['Green', '#3cff6a'], ['Cyan', '#00e5ff'], ['Blue', '#2a62ff'], ['Violet', '#9b30ff'], ['Pink', '#ff2bb0'], ['White', '#f4f4f4']].forEach(([n, c]) => button(wild, n + ' eyes', () => paintEyes({ color: c })));
+  [['Black whites', '#141016'], ['Yellow whites', '#ffdf4a'], ['Red whites', '#ff5a5a']].forEach(([n, c]) => button(wild, n, () => paintEyes({ sclera: c })));
+  button(wild, 'Glowing', () => paintEyes({ glow: true }));
+  button(wild, 'Odd pair', () => paintEyes({ odd: true, color2: '#ffd400' }));
   [['Lashes', 'eyes', 0, 8], ['Lids', 'eyes', 8, 12], ['Iris and white', 'eyes', 12, 18], ['Eye muscles and gaze', 'eyes', 18, 25], ['Eyebrows', 'brows', 0, 6]].forEach(([title, type, a, b]) => { const box = fold(eyeBody, title, true); E.CONTROLS[type].slice(a, b).forEach(([k, label, lo, hi, d]) => eyeSliders.push([range(box, 'param-eye-' + k, label, lo, hi, 0.05, v => { const it = eyeItem(type); if (it) { it[k] = v; done(); } }), type, k, d])); });
 
   const MU = window.StudioMuscles, muBody = section('muscleSec', 'Face muscles and twitching', false), muSliders = [];
@@ -728,5 +748,5 @@ window.StudioFaceParts = function (api) {
     z.normalize();
     api.lookAt(c, Math.max(e.partHalf.x, e.partHalf.y) * k, Math.atan2(z.x, z.z) * 180 / Math.PI, Math.asin(clamp(z.y, -1, 1)) * 180 / Math.PI * 0.6);
   });
-  return { slide, HEADS, BODY, PROPS, TYPES, fresh, placeEyes, setBody, bodyFor, target, done, showMuscles, addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset };
+  return { slide, HEADS, BODY, PROPS, TYPES, fresh, placeEyes, setBody, bodyFor, target, done, showMuscles, addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset, give };
 };

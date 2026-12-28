@@ -13,6 +13,7 @@ window.StudioElements = (function () {
 
   const KINDS = {
     'Water tank': { water: 'slosh', color: '#8ec9ff' }, 'Water tap': { water: 'tap', color: '#8ec9ff' }, 'Water splash': { water: 'splash', color: '#8ec9ff' },
+    'Rain on a pool': { drops: 'rain', color: '#9fd2ff' }, 'Dripping water': { drops: 'drip', color: '#9fd2ff' }, 'Droplet burst': { drops: 'burst', color: '#9fd2ff' },
     'Campfire': { gas: { fuel: 1, smoke: 0, heat: 1, buoy: 1, weight: 0.12, soot: 0.3, fade: 0.55, cool: 1.9, radius: 0.19, swirl: 1 }, color: '#77736f' },
     'Torch flame': { gas: { fuel: 1, smoke: 0, heat: 1, buoy: 1.15, weight: 0.08, soot: 0.12, fade: 0.9, cool: 2.6, radius: 0.09, swirl: 1 }, color: '#6d6a67' },
     'Smoke plume': { gas: { fuel: 0, smoke: 1, heat: 0.6, buoy: 1.5, weight: 0.08, soot: 0, fade: 0.16, cool: 0.3, radius: 0.075, swirl: 0.8 }, color: '#8b8f96' },
@@ -23,9 +24,11 @@ window.StudioElements = (function () {
   };
   const OPTIONS = {
     water: [['amount', 'Amount of water', 20, 100, 70], ['thick', 'Thickness (water to honey)', 0, 100, 5], ['gravity', 'Gravity', 0, 200, 100], ['waves', 'Wave maker', 0, 100, 0]],
+    drops: [['rate', 'How many drops', 10, 250, 100], ['size', 'Drop size', 50, 200, 100], ['gravity', 'Gravity', 10, 200, 100], ['wind', 'Wind', -100, 100, 0]],
     gas: [['amount', 'Flow from the source', 0, 200, 100], ['lift', 'Lift', 0, 200, 100], ['swirl', 'Swirl', 0, 250, 100], ['wind', 'Wind', -100, 100, 0]]
   };
-  const opt = (e, k) => { const list = OPTIONS[KINDS[e.set.name].water ? 'water' : 'gas'], v = e.set.opt && e.set.opt[k]; return v === undefined ? list.find(o => o[0] === k)[4] : v; };
+  const typeOf = (K) => K.water ? 'water' : K.drops ? 'drops' : 'gas';
+  const opt = (e, k) => { const list = OPTIONS[typeOf(KINDS[e.set.name])], v = e.set.opt && e.set.opt[k]; return v === undefined ? list.find(o => o[0] === k)[4] : v; };
 
   /* ---------------------------------------------------------------- WATER */
   const D = 0.042, H = 2 * D, H2 = H * H, MAXP = 1500, TW = 0.72, TD = 0.46, TH = 0.46, OUT = 0.66;
@@ -173,6 +176,70 @@ window.StudioElements = (function () {
     s.mesh.geometry.dispose(); s.mesh.geometry = g; s.mesh.visible = idx.length > 0;
   }
 
+  /* ---------------------------------------------------------------- DROPLETS
+     Each drop falls with gravity against air drag, so small ones drift and big ones fall fast. A falling drop is
+     squashed from below, not tear shaped. A hard hit throws up smaller drops and a central jet, and the pool is a
+     sheet of heights obeying the wave equation, so rings spread, cross each other and bounce off the sides. */
+  const PW = 0.9, PD = 0.62, RX = 90, RZ = 62, LEVEL = 0.07, MAXD = 700;
+  function rain(mode) { return { mode, d: [], h: new Float32Array(RX * RZ), vel: new Float32Array(RX * RZ), jets: [], due: 0, t: 0, n: 0, hits: 0, splashes: 0 }; }
+  const hat = (w, x, z, push, r) => {
+    const cx = Math.round((x / PW + 0.5) * (RX - 1)), cz = Math.round((z / PD + 0.5) * (RZ - 1)), R = Math.max(1, Math.round(r / PW * RX * 1.8));
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const a = cx + i, b = cz + j, q = (i * i + j * j) / (R * R); if (a > 0 && b > 0 && a < RX - 1 && b < RZ - 1 && q <= 1) w.vel[b * RX + a] -= push * (1 - q); }
+  };
+  const emit = (w, x, y, z, vx, vy, vz, r, child) => { if (w.d.length < MAXD) w.d.push({ x, y, z, vx, vy, vz, r, child }); };
+  function dropStep(w, dt, o, push) {
+    w.t += dt;
+    const g = 9.81 * o.gravity / 100, size = o.size / 100, wind = o.wind / 100 * 3;
+    const rate = (w.mode === 'drip' ? 1.6 : w.mode === 'burst' ? 0.55 : 90) * o.rate / 100;
+    for (w.due += rate * dt; w.due >= 1; w.due--) {
+      const n = w.n++, a = rnd(n * 3 + 1), b = rnd(n * 3 + 2), c = rnd(n * 3 + 3);
+      if (w.mode === 'drip') emit(w, 0, 0.92, 0, 0, 0, 0, 0.017 * size, false);
+      else if (w.mode === 'burst') for (let i = 0; i < 60; i++) { const u = i * 2.39996, s = Math.sqrt((i + 0.5) / 60); emit(w, Math.cos(u) * s * 0.07, 0.82 + (rnd(n + i) - 0.5) * 0.09, Math.sin(u) * s * 0.07, Math.cos(u) * s * 0.5, -0.3, Math.sin(u) * s * 0.5, (0.006 + 0.008 * rnd(i * 5 + n)) * size, false); }
+      else emit(w, (a - 0.5) * PW * 0.94 - wind * 0.18, 1.0 + c * 0.15, (b - 0.5) * PD * 0.94, wind, -1.5, 0, (0.0035 + 0.0055 * c * c) * size, false);
+    }
+    const next = [];
+    for (const d of w.d) {
+      // Terminal speed grows with the square root of the radius
+      const vt = 64 * Math.sqrt(d.r), rx = d.vx - wind, sp = Math.hypot(rx, d.vy, d.vz), k = g / (vt * vt) * sp;
+      d.vx += (push[0] - k * rx) * dt; d.vy += (push[1] - g - k * d.vy) * dt; d.vz += (push[2] - k * d.vz) * dt;
+      d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+      const i = Math.round((d.x / PW + 0.5) * (RX - 1)), j = Math.round((d.z / PD + 0.5) * (RZ - 1)), inside = i >= 0 && j >= 0 && i < RX && j < RZ, floor = inside ? LEVEL + w.h[j * RX + i] : 0;
+      if (d.y - d.r * 0.5 > floor || d.vy > 0) { if (d.y < 3) next.push(d); continue; }
+      if (!inside) continue;
+      const speed = -d.vy, weber = 1000 * speed * speed * d.r * 2 / 0.072;
+      w.hits++; hat(w, d.x, d.z, speed * d.r * (d.child ? 2.2 : 4.5), d.r);
+      if (!d.child && weber > 80 && d.r > 0.0035) {
+        w.splashes++;
+        const n = Math.min(14, 4 + (weber / 90 | 0)), base = rnd(w.hits) * 6.283;
+        for (let q = 0; q < n; q++) { const u = base + q / n * 6.283 + rnd(q + w.hits) * 0.5, out = speed * (0.12 + 0.13 * rnd(q * 7 + w.hits)); next.push({ x: d.x + Math.cos(u) * d.r, y: floor + d.r, z: d.z + Math.sin(u) * d.r, vx: Math.cos(u) * out, vy: speed * (0.18 + 0.22 * rnd(q * 11 + w.hits)), vz: Math.sin(u) * out, r: d.r * (0.22 + 0.2 * rnd(q * 3 + w.hits)), child: true }); }
+        // The hole fills back in and shoots a bead straight up
+        if (d.r > 0.008) w.jets.push({ t: 0.09, x: d.x, z: d.z, v: speed * 0.34, r: d.r * 0.55 });
+      }
+    }
+    w.d = next.slice(0, MAXD);
+    w.jets = w.jets.filter(q => { q.t -= dt; if (q.t > 0) return true; emit(w, q.x, LEVEL + q.r, q.z, 0, q.v, 0, q.r, true); return false; });
+    // The wave equation on the pool, in small steps to stay calm
+    const steps = Math.max(1, Math.ceil(dt * 240)), h = dt / steps, sx = PW / (RX - 1), c2 = 0.34 * 0.34 / (sx * sx);
+    for (let s = 0; s < steps; s++) {
+      for (let j = 1; j < RZ - 1; j++) for (let i = 1; i < RX - 1; i++) { const q = j * RX + i; w.vel[q] = (w.vel[q] + (w.h[q - 1] + w.h[q + 1] + w.h[q - RX] + w.h[q + RX] - 4 * w.h[q]) * c2 * h) * (1 - 0.9 * h); }
+      for (let j = 1; j < RZ - 1; j++) for (let i = 1; i < RX - 1; i++) { const q = j * RX + i; w.h[q] = clamp(w.h[q] + w.vel[q] * h, -0.045, 0.045); }
+      for (let i = 0; i < RX; i++) { w.h[i] = w.h[RX + i]; w.h[(RZ - 1) * RX + i] = w.h[(RZ - 2) * RX + i]; }
+      for (let j = 0; j < RZ; j++) { w.h[j * RX] = w.h[j * RX + 1]; w.h[j * RX + RX - 1] = w.h[j * RX + RX - 2]; }
+    }
+  }
+  function drawDrops(s) {
+    const T = three(), w = s.sim, m = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), k = new T.Vector3(), up = new T.Vector3(0, 1, 0), v = new T.Vector3();
+    w.d.forEach((d, i) => {
+      v.set(d.vx, d.vy, d.vz); const sp = v.length(), streak = 1 + Math.min(2.6, Math.max(0, sp - 1.2) * 0.6), flat = 1 - Math.min(0.3, d.r * sp * 7);
+      if (sp > 1.2) { q.setFromUnitVectors(up, v.normalize()); k.set(d.r, d.r * streak, d.r); } else { q.identity(); k.set(d.r / Math.sqrt(flat), d.r * flat, d.r / Math.sqrt(flat)); }
+      s.beads.setMatrixAt(i, m.compose(p.set(d.x, d.y, d.z), q, k));
+    });
+    s.beads.count = w.d.length; s.beads.instanceMatrix.needsUpdate = true;
+    const pos = s.mesh.geometry.attributes.position;
+    for (let i = 0; i < RX * RZ; i++) pos.setY(i, LEVEL + w.h[i]);
+    pos.needsUpdate = true; s.mesh.geometry.computeVertexNormals();
+  }
+
   /* ---------------------------------------------------------------- FIRE, SMOKE AND GAS */
   const NX = 32, NY = 58, NZ = 32, N = NX * NY * NZ, CELL = 0.029, SL = NX * NY;
   function gas() {
@@ -296,7 +363,17 @@ window.StudioElements = (function () {
     const T = three(), K = KINDS[name], tint = new T.Color(color || K.color), g = new T.Group();
     const solid = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; g.add(m); return m; };
     let s;
-    if (K.water) {
+    if (K.drops) {
+      const wet = new T.MeshPhysicalMaterial({ color: tint, transparent: true, opacity: 0.72, roughness: 0.02, ior: 1.333, clearcoat: 1, specularIntensity: 1, envMapIntensity: 2 });
+      const geo = new T.PlaneGeometry(PW, PD, RX - 1, RZ - 1).rotateX(-Math.PI / 2).translate(0, LEVEL, 0);
+      const mesh = solid(geo, new T.MeshPhysicalMaterial({ color: '#3f7ea8', transparent: true, opacity: 0.86, roughness: 0.04, metalness: 0.25, clearcoat: 1, envMapIntensity: 1.8 }), 0, 0, 0);
+      const tile = new T.MeshPhysicalMaterial({ color: '#2b3440', roughness: 0.4 });
+      solid(new T.BoxGeometry(PW + 0.05, 0.02, PD + 0.05), tile, 0, 0, 0);
+      [[0, PD / 2 + 0.012, PW + 0.05, 0.025], [0, -PD / 2 - 0.012, PW + 0.05, 0.025], [PW / 2 + 0.012, 0, 0.025, PD], [-PW / 2 - 0.012, 0, 0.025, PD]].forEach(([x, z, w, d]) => solid(new T.BoxGeometry(w, 0.13, d), tile, x, 0.065, z));
+      if (K.drops === 'drip') solid(new T.CylinderGeometry(0.02, 0.026, 0.12, 20), new T.MeshPhysicalMaterial({ color: '#d9dee4', metalness: 1, roughness: 0.16 }), 0, 1.0, 0);
+      const beads = new T.InstancedMesh(new T.SphereGeometry(1, 10, 8), wet, MAXD); beads.count = 0; beads.frustumCulled = false; beads.userData.volume = true; g.add(beads);
+      s = { water: false, drops: true, mesh, beads, sim: null, mode: K.drops };
+    } else if (K.water) {
       const glass = new T.MeshPhysicalMaterial({ color: '#dceaf2', transparent: true, opacity: 0.1, roughness: 0.03, clearcoat: 1, depthWrite: false, side: T.DoubleSide }), rim = new T.MeshPhysicalMaterial({ color: '#c7d3dc', roughness: 0.15, metalness: 0.4 }), base = new T.MeshPhysicalMaterial({ color: '#39414c', roughness: 0.5 });
       solid(new T.BoxGeometry(TW + 0.03, 0.02, TD + 0.03), base, 0, -0.01, 0);
       [[0, TD / 2 + 0.006, TW, 0.008], [0, -TD / 2 - 0.006, TW, 0.008], [TW / 2 + 0.006, 0, 0.008, TD], [-TW / 2 - 0.006, 0, 0.008, TD]].forEach(([x, z, w, d]) => { solid(new T.BoxGeometry(w, TH, d), glass, x, TH / 2, z).userData.pane = true; solid(new T.BoxGeometry(w + 0.012, 0.012, d + 0.012), rim, x, TH, z); });
@@ -328,15 +405,19 @@ window.StudioElements = (function () {
   const at = new WeakMap(), elementOf = (e) => (e.set && KINDS[e.set.name] && MADE.get(e.root.children[0])) || null;
   function reset(s, e) {
     if (s.water) { s.sim = water(s.mode); fillWater(s.sim, opt(e, 'amount')); s.amount = opt(e, 'amount'); }
-    else s.sim = gas();
+    else s.sim = s.drops ? rain(s.mode) : gas();
   }
   function advance(s, e, seconds, push) {
-    const K = KINDS[e.set.name], o = Object.fromEntries(OPTIONS[K.water ? 'water' : 'gas'].map(([k]) => [k, opt(e, k)])), t0 = performance.now();
+    const K = KINDS[e.set.name], o = Object.fromEntries(OPTIONS[typeOf(K)].map(([k]) => [k, opt(e, k)])), t0 = performance.now();
     if (s.water) {
       if (s.amount !== o.amount && s.mode !== 'tap') { fillWater(s.sim, o.amount); s.amount = o.amount; }
       const n = clamp(Math.round(seconds * 75), 1, 6);
       for (let i = 0; i < n; i++) waterStep(s.sim, seconds / n, o, push);
       drawWater(s);
+    } else if (s.drops) {
+      const n = clamp(Math.round(seconds * 60), 1, 6);
+      for (let i = 0; i < n; i++) dropStep(s.sim, seconds / n, o, push);
+      drawDrops(s);
     } else {
       const n = clamp(Math.round(seconds * 30), 1, 3);
       for (let i = 0; i < n; i++) gasStep(s.sim, seconds / n, K.gas, o, push.map(c => c / CELL));
@@ -356,7 +437,7 @@ window.StudioElements = (function () {
       m = { frame: an.frame, due: 0, p: where.clone(), v: new T.Vector3() };
       at.set(s, m); reset(s, e);
       // It is already going when it appears
-      for (let i = 0; i < (s.water ? (s.mode === 'slosh' ? 14 : 2) : 45); i++) advance(s, e, 1 / 30, [0, 0, 0]);
+      for (let i = 0; i < (s.water ? (s.mode === 'slosh' ? 14 : 2) : s.drops ? 24 : 45); i++) advance(s, e, 1 / 30, [0, 0, 0]);
     }
     let dt = 0;
     if (an.frame !== m.frame) {
@@ -369,7 +450,7 @@ window.StudioElements = (function () {
       const vel = where.clone().sub(m.p).divideScalar(dt), acc = vel.clone().sub(m.v).divideScalar(dt);
       m.p.copy(where); m.v.copy(vel);
       const inv = e.root.getWorldQuaternion(new T.Quaternion()).invert();
-      const push = (s.water ? acc.clone().multiplyScalar(-1).clampLength(0, 14) : vel.clone().multiplyScalar(-6).clampLength(0, 5)).applyQuaternion(inv);
+      const push = (s.water || s.drops ? acc.clone().multiplyScalar(-1).clampLength(0, 14) : vel.clone().multiplyScalar(-6).clampLength(0, 5)).applyQuaternion(inv);
       advance(s, e, dt, push.toArray());
     }
     wake();
@@ -391,15 +472,16 @@ window.StudioElements = (function () {
   function trace(on, list) {
     list.forEach(e => {
       const s = elementOf(e); if (!s) return;
-      const gone = s.water ? (s.mesh.visible ? null : s.mesh) : s.box;
+      const gone = s.water ? (s.mesh.visible ? null : s.mesh) : s.drops ? s.beads : s.box;
       if (gone && on) { s.from = gone.parent; if (s.from) s.from.remove(gone); }
-      else if (!on && s.from) { s.from.add(s.water ? s.mesh : s.box); s.from = null; }
+      else if (!on && s.from) { s.from.add(s.water ? s.mesh : s.drops ? s.beads : s.box); s.from = null; }
       if (s.water) { const m = s.mesh; if (on) { const T = three(); m.userData.quick = m.material; m.material = new T.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, roughness: 0, ior: 1.333, attenuationColor: m.material.color.clone(), attenuationDistance: 0.6, thickness: 0.3, side: T.DoubleSide }); } else if (m.userData.quick) { m.material.dispose(); m.material = m.userData.quick; delete m.userData.quick; } }
     });
   }
   function telemetry(e) {
     const s = elementOf(e); if (!s || !s.sim) return [];
     const w = s.sim;
+    if (s.drops) return [['Drops in the air', String(w.d.length)], ['Hits on the pool', String(w.hits)], ['Splashes', String(w.splashes)], ['Fastest drop', w.d.reduce((m, d) => Math.max(m, Math.hypot(d.vx, d.vy, d.vz)), 0).toFixed(2) + ' m/s'], ['Time to compute', Math.round(s.ms || 0) + ' ms']];
     if (s.water) {
       let inTank = 0, sp = 0, fast = 0;
       for (let i = 0; i < w.n; i++) { const q = Math.hypot(w.v[i * 3], w.v[i * 3 + 1], w.v[i * 3 + 2]); sp += q; fast = Math.max(fast, q); if (Math.abs(w.x[i * 3]) < TW / 2 && Math.abs(w.x[i * 3 + 2]) < TD / 2) inTank++; }
@@ -424,7 +506,7 @@ window.StudioElements = (function () {
     const button = (text, fn) => { const b = el('button', 'btn small', text); b.type = 'button'; b.addEventListener('click', fn); row.append(b); return b; };
     const selected = () => api.state.objs3D.find(e => e.id === api.state.sel3D && elementOf(e));
     const redo = () => { api.state.obj3DDirty = true; api.render(); api.readout(); };
-    button('Shake it', () => { const e = selected(); if (!e) return; const s = elementOf(e); if (s.water) s.sim.shake = 1.4; else { for (let i = 0; i < s.sim.u.length; i++) if (s.sim.s[i] + s.sim.T[i] > 0.05) s.sim.u[i] += 25; } wake(); });
+    button('Shake it', () => { const e = selected(); if (!e) return; const s = elementOf(e); if (s.water) s.sim.shake = 1.4; else if (s.drops) { for (let i = 0; i < s.sim.vel.length; i += 7) s.sim.vel[i] += (rnd(i) - 0.5) * 0.5; } else { for (let i = 0; i < s.sim.u.length; i++) if (s.sim.s[i] + s.sim.T[i] > 0.05) s.sim.u[i] += 25; } wake(); });
     button('Start again', () => { const e = selected(); if (!e) return; reset(elementOf(e), e); redo(); });
     const hold = button('Pause', () => { paused = !paused; hold.textContent = paused ? 'Carry on' : 'Pause'; hold.setAttribute('aria-pressed', paused); wake(); });
     tools.append(name, row, sliders, out);
@@ -434,7 +516,7 @@ window.StudioElements = (function () {
       const e = selected();
       tools.classList.toggle('hidden', !e);
       if (!e) { shown = ''; return; }
-      const type = KINDS[e.set.name].water ? 'water' : 'gas';
+      const type = typeOf(KINDS[e.set.name]);
       name.textContent = e.name;
       if (shown !== e.id) {
         shown = e.id; sliders.textContent = '';

@@ -322,3 +322,11 @@ textarea.field { resize: vertical; font: inherit; color: inherit; }
 }
 .elreadout { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; }
 .elreadout dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.bigbox { width: min(760px, 94vw); max-height: 86vh; overflow: auto; border: 1px solid #444; border-radius: 12px; background: #17181c; color: #eee; padding: 14px; }
+.bigbox::backdrop { background: rgba(0,0,0,.6); }
+.bigbox-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.bigbox-grid .card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 8px; background: #23252b; color: inherit; border: 1px solid #3a3d45; border-radius: 8px; cursor: pointer; }
+.bigbox-grid.thumbs .card { align-items: center; text-align: center; }
+.word-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.word-row textarea { flex: 1 1 260px; }

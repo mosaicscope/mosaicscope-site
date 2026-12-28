@@ -931,6 +931,11 @@
   <script src="elements.js"></script>
   <script src="expressions.js"></script>
   <script src="gameexport.js"></script>
+  <script src="catalog.js"></script>
+  <script src="presets.js"></script>
+  <script src="creatures.js"></script>
+  <script src="weapons.js"></script>
+  <script src="worldshare.js"></script>
   <script src="setkit.js"></script>
   <script src="magbig.js"></script>
   <script src="magdata.js"></script>
@@ -5066,7 +5071,9 @@
         e.poses = loadPoseStore()[e.name] || {};
       }
 
+      let lastVideo = null;
       function downloadBlob(blob, name) {
+        if (/^video\//.test(blob.type)) lastVideo = { blob, name };
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = name;
@@ -5190,6 +5197,14 @@
 
       ELP = window.StudioElements.panel({ state, render: () => render(), commit: () => commitSoon(), add: (n) => SE.add(n), tracing: () => ptOn, showing: () => !document.hidden && !!state.image, readout: () => { if (ELP) ELP.read(); } });
       XP = window.StudioExpressions({ target: () => FP.target(), values: (e) => FP.values(e), pose: (e) => FP.pose(e), done: () => FP.done() });
+      window.StudioPresets.panel({ start: (I) => CS.start(I), last: () => MV.lastStart(), showToast: (m) => showToast(m) });
+      window.StudioCreatures.panel({ start: (I) => CS.start(I) });
+      window.StudioCatalog.panel({ add: (n) => SE.add(n), build: (n) => SE.build(n), ready: () => threeReady() });
+      window.weapons = window.StudioWeapons({ state, render, showToast: (m) => showToast(m), rayAt: (p) => S3.rayAt(p), viewport: viewportContainer, active: () => activeTool === 'three' || activeTool === 'animate', scene: () => ensureRenderer3D().scene, give: (n) => FP.give(n) });
+      window.worldShare = window.StudioWorldShare({ state, set: () => SE, ready: () => threeReady(), showToast: (m) => showToast(m), commit: () => commitSoon(), download: (b, n) => downloadBlob(b, n), lastVideo: () => lastVideo,
+        redraw: () => { state.obj3DDirty = true; render(); },
+        drop: (e) => { const was = state.sel3D; state.sel3D = e.id; remove3D(); state.sel3D = was === e.id ? null : was; },
+        setLight: (env, int, color) => { env3DMode = document.getElementById('selEnv3D').value = env; state.light3.int = int; state.light3.color = color; state.obj3DDirty = true; } });
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 
       FA = window.StudioFaces({

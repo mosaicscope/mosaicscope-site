@@ -84,6 +84,50 @@ window.StudioEyes = (function () {
     return t;
   }
 
+  /* Crazy eyes: pupils of other shapes and patterns painted over the iris */
+  const poly = (T, pts) => new T.Shape(pts.map(([x, y]) => new T.Vector2(x, y))), ring = (T, k, f) => poly(T, Array.from({ length: k }, (_, i) => { const a = i / k * Math.PI * 2; return f(a, i); }));
+  const SHAPES = {
+    Slit: T => ring(T, 32, a => [Math.cos(a) * 0.28, Math.sin(a) * 1.35]), Goat: T => ring(T, 32, a => [Math.cos(a) * 1.3, Math.sin(a) * 0.38]),
+    Star: T => ring(T, 10, (a, i) => { const r = i % 2 ? 0.55 : 1.35; return [Math.cos(a + Math.PI / 2) * r, Math.sin(a + Math.PI / 2) * r]; }),
+    Heart: T => ring(T, 40, a => [16 * Math.sin(a) ** 3 / 14, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 14]),
+    Cross: T => poly(T, [[-0.35, 1.3], [0.35, 1.3], [0.35, 0.35], [1.3, 0.35], [1.3, -0.35], [0.35, -0.35], [0.35, -1.3], [-0.35, -1.3], [-0.35, -0.35], [-1.3, -0.35], [-1.3, 0.35], [-0.35, 0.35]]),
+    Diamond: T => poly(T, [[0, 1.4], [0.75, 0], [0, -1.4], [-0.75, 0]]), Hexagon: T => ring(T, 6, a => [Math.cos(a) * 1.15, Math.sin(a) * 1.15]),
+    Triangle: T => ring(T, 3, a => [Math.cos(a + Math.PI / 2) * 1.35, Math.sin(a + Math.PI / 2) * 1.35]),
+    Bolt: T => poly(T, [[0.25, 1.4], [-0.6, -0.1], [-0.05, -0.05], [-0.35, -1.4], [0.65, 0.2], [0.08, 0.15]]),
+    Moon: T => poly(T, [...Array.from({ length: 17 }, (_, i) => { const a = Math.PI / 2 + i / 16 * Math.PI; return [Math.cos(a) * 1.2, Math.sin(a) * 1.2]; }), ...Array.from({ length: 15 }, (_, i) => { const a = -Math.PI / 2 - (i + 1) / 16 * Math.PI; return [Math.cos(a) * 0.55 - 0, Math.sin(a) * 1.2]; })]),
+    Flower: T => ring(T, 60, a => { const r = 0.85 + 0.45 * Math.abs(Math.cos(a * 3)); return [Math.cos(a) * r, Math.sin(a) * r]; }),
+    Square: T => poly(T, [[-0.95, -0.95], [0.95, -0.95], [0.95, 0.95], [-0.95, 0.95]]), Tiny: T => ring(T, 24, a => [Math.cos(a) * 0.35, Math.sin(a) * 0.35])
+  };
+  const PATTERNS = ['Spiral', 'Rings', 'Rays', 'Galaxy', 'Flames', 'Checks', 'Split', 'Hypno'];
+  function pattern(c, name, col) {
+    const x = c.getContext('2d'), R = c.width / 2;
+    x.save(); x.translate(R, R); x.beginPath(); x.arc(0, 0, R * 0.92, 0, 7); x.clip(); x.strokeStyle = x.fillStyle = col; x.lineWidth = R * 0.075; x.globalAlpha = 0.85;
+    if (name === 'Spiral') for (let k = 0; k < 3; k++) { x.beginPath(); for (let i = 0; i < 90; i++) { const a = i / 14 + k * 2.09, r = i / 90 * R; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } x.stroke(); }
+    if (name === 'Rings' || name === 'Hypno') for (let r = R * 0.3; r < R; r += R * (name === 'Hypno' ? 0.16 : 0.24)) { x.lineWidth = R * (name === 'Hypno' ? 0.08 : 0.045); x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
+    if (name === 'Rays') for (let i = 0; i < 14; i++) { x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R, i * 0.449, i * 0.449 + 0.17); x.fill(); }
+    if (name === 'Galaxy') for (let i = 0; i < 260; i++) { const t = rnd(i), a = t * 9 + (i % 2) * Math.PI, r = t * R; x.globalAlpha = 0.4 + 0.6 * rnd(i + 2); x.beginPath(); x.arc(Math.cos(a) * r + (rnd(i + 3) - 0.5) * 40, Math.sin(a) * r + (rnd(i + 4) - 0.5) * 40, 1 + 5 * rnd(i + 5) ** 3, 0, 7); x.fill(); }
+    if (name === 'Flames') for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; x.beginPath(); x.moveTo(Math.cos(a - 0.2) * R, Math.sin(a - 0.2) * R); x.quadraticCurveTo(Math.cos(a + 0.25) * R * 0.65, Math.sin(a + 0.25) * R * 0.65, Math.cos(a) * R * (0.3 + 0.2 * rnd(i)), Math.sin(a) * R * (0.3 + 0.2 * rnd(i))); x.quadraticCurveTo(Math.cos(a + 0.05) * R * 0.75, Math.sin(a + 0.05) * R * 0.75, Math.cos(a + 0.2) * R, Math.sin(a + 0.2) * R); x.fill(); }
+    if (name === 'Checks') for (let i = 0; i < 12; i++) for (let k = 1; k < 5; k++) if ((i + k) % 2) { x.beginPath(); x.arc(0, 0, R * (k + 1) / 5, i * 0.524, (i + 1) * 0.524); x.arc(0, 0, R * k / 5, (i + 1) * 0.524, i * 0.524, true); x.fill(); }
+    if (name === 'Split') x.fillRect(0, -R, R, R * 2);
+    x.restore();
+  }
+  // Gives a character a random wild pair; the same seed always gives the same pair
+  const HUES = ['#ff1f3d', '#ff8a00', '#ffd400', '#3cff6a', '#00e5ff', '#2a62ff', '#9b30ff', '#ff2bb0', '#f4f4f4', '#10c8a0', '#c8ff00', '#ff5a5a'];
+  function crazyLook(seed) {
+    const r = (k) => rnd(seed % 99991 * 13 + k), pick = (l, k) => l[Math.floor(r(k) * l.length)];
+    return { color: pick(HUES, 1), color2: pick(HUES, 2), pupilShape: pick(['', ...Object.keys(SHAPES)], 3), pattern: r(4) < 0.65 ? pick(PATTERNS, 5) : '', sclera: r(6) < 0.3 ? pick(['#141016', '#ffdf4a', '#ff5a5a', '#3a2a6a', '#bfffd0', '#ff9ad8'], 7) : '', glow: r(8) < 0.3, odd: r(9) < 0.3, pupilColor: r(10) < 0.2 ? pick(HUES, 11) : '', irisSize: 0.9 + r(12) * 0.55, pupil: 0.7 + r(13) * 1.0 };
+  }
+  function wearEyes(e, look, style) {
+    if (!e || !e.parts) return false;
+    const it = e.parts.items.find(i => i.type === 'eyes'); if (!it) return false;
+    ['color2', 'pupilShape', 'pattern', 'sclera', 'glow', 'odd', 'pupilColor', 'irisSize', 'pupil'].forEach(k => delete it[k]);
+    Object.entries(look).forEach(([k, v]) => { if (v !== '' && v !== false) it[k] = v; });
+    if (style) it.style = style; else if (it.style === 'Dot' || it.style === 'Glowing') it.style = 'Lashes';
+    e.partsFor = null;
+    return true;
+  }
+  const crazy = (e, seed) => wearEyes(e, crazyLook(seed), ['Big', 'Lashes', 'Cat', 'Natural', 'Big'][seed % 5]);
+
   /* it: the eyes part. kit: { T, mat, mesh, sheet, shade }, c: what the head gives (skin) */
   function make(it, c, kit, state) {
     const { T, mat, mesh, sheet, shade } = kit, o = read(it, 'eyes'), st = it.style, g = new T.Group();
@@ -94,13 +138,16 @@ window.StudioEyes = (function () {
     const ball = new T.Group();
     const whiteG = new T.SphereGeometry(r, 64, 48, 0, Math.PI * 2, cap, Math.PI - cap).rotateX(Math.PI / 2), p = whiteG.attributes.position, uv = whiteG.attributes.uv;
     for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / r * 0.5, 0.5 + p.getY(i) / r * 0.5);
-    ball.add(mesh(whiteG, mat('#ffffff', 0.22, { map: whiteMap(T, o), clearcoat: o.wet, clearcoatRoughness: 0.04 })));
+    ball.add(mesh(whiteG, mat(it.sclera || '#ffffff', 0.22, { map: whiteMap(T, o), clearcoat: o.wet, clearcoatRoughness: 0.04 })));
     const deep = 0.16 * o.irisDepth * r, dish = k => rim - deep * (1 - k * k) - 0.002;
     const irisG = sheet(72, 14, (u, v) => { const a = u * Math.PI * 2; return [Math.cos(a) * iris * v, Math.sin(a) * iris * v, dish(v)]; }), iuv = irisG.attributes.uv || new T.Float32BufferAttribute(new Float32Array(irisG.attributes.position.count * 2), 2), ip = irisG.attributes.position;
     for (let i = 0; i < ip.count; i++) iuv.setXY(i, 0.5 + ip.getX(i) / iris * 0.5, 0.5 + ip.getY(i) / iris * 0.5);
     irisG.setAttribute('uv', iuv);
-    ball.add(mesh(irisG, mat('#ffffff', 0.45, { map: irisMap(T, it.color, o), side: T.DoubleSide })));
-    const pr = Math.min(0.85, 0.36 * o.pupil) * iris, pupil = mesh(st === 'Cat' ? new T.CircleGeometry(pr, 40).scale(0.4, 1.9, 1) : new T.CircleGeometry(pr, 48), mat('#040305', 0.5, { specularIntensity: 0.1 }));
+    const paint = (c) => { const t = irisMap(T, c, o); if (it.pattern) pattern(t.image, it.pattern, it.color2 || '#ffffff'); return t; }, irisMat = mat('#ffffff', 0.45, { map: paint(it.color), side: T.DoubleSide });
+    if (it.glow) { irisMat.emissive.set('#ffffff'); irisMat.emissiveMap = irisMat.map; irisMat.emissiveIntensity = 0.9; }
+    ball.add(mesh(irisG, irisMat));
+    let odd = null;
+    const pr = Math.min(0.85, 0.36 * o.pupil) * iris, shape = it.pupilShape && SHAPES[it.pupilShape], pupil = mesh(shape ? new T.ShapeGeometry(shape(T), 24).scale(pr * 1.25, pr * 1.25, 1) : st === 'Cat' ? new T.CircleGeometry(pr, 40).scale(0.4, 1.9, 1) : new T.CircleGeometry(pr, 48), mat(it.pupilColor || '#040305', 0.5, { specularIntensity: 0.1, side: T.DoubleSide, ...(it.glow ? { emissive: it.pupilColor || '#000000' } : {}) }));
     pupil.position.z = dish(0) + deep * 0.22 + 0.003;
     ball.add(pupil);
     const bulge = iris * 1.3, half = Math.asin(iris / bulge), dome = mesh(new T.SphereGeometry(bulge, 56, 20, 0, Math.PI * 2, 0, half).rotateX(Math.PI / 2), mat('#ffffff', 0.015, { transparent: true, opacity: 0.07 + 0.08 * o.wet, clearcoat: 1, clearcoatRoughness: 0.01, specularIntensity: 1, depthWrite: false }));
@@ -140,6 +187,7 @@ window.StudioEyes = (function () {
       const every = 3.4 - 2.4 * o.blinks, bt = ((t + rnd(Math.floor(t / every) + 5) * 0.6) % every), auto = o.blinks && an.frame && bt < 0.2 ? Math.sin(bt / 0.2 * Math.PI) : 0;
       const k = Math.max(clamp(v.blink, 0, 100) / 100, auto), s = clamp(v.smile, 0, 100) / 100, sq = clamp(v.sneer || 0, 0, 100) / 100, wide = clamp(v.brow, 0, 100) / 100;
       const lx = clamp((v.lookx || 0) / 100 + o.gazeX + dart(3) * 0.5, -1, 1), ly = clamp((v.looky || 0) / 100 + o.gazeY + dart(41) * 0.3, -1, 1);
+      if (it.odd && flip < 0 && !odd) { odd = paint(it.color2 || '#35c4e8'); irisMat.map = odd; if (it.glow) irisMat.emissiveMap = odd; }
       // Side to side mirrors with the eye; crossing turns each one toward the nose
       ball.rotation.set(-ly * 0.42, lx * 0.55 * flip - o.cross * 0.35, o.roll * 0.6 + lx * ly * 0.1);
       pupil.scale.setScalar(1 + 0.06 * Math.sin(t * 1.9) - 0.12 * Math.max(0, ly));
@@ -149,5 +197,5 @@ window.StudioEyes = (function () {
       b.rotation.x = mix(low - ly * 0.1 - twitch * 0.4, -0.12, Math.max(k, s * 0.28, sq * 0.4));
     } };
   }
-  return { CONTROLS, read, make, GROUPS };
+  return { CONTROLS, read, make, GROUPS, SHAPES: Object.keys(SHAPES), PATTERNS, crazy, crazyLook, wearEyes };
 })();
