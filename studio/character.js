@@ -43,6 +43,9 @@ window.StudioCharacter = function (api) {
   };
   const objOf = (id) => state.objs3D.find(x => x.id === id.split('|')[0]);
 
+  // A face is a picture on the head, 3D parts, or both; they share one set of values
+  const hasFace = (e) => !!(e.face || e.parts);
+
   function resolve(id) {
     const p = id.split('|');
     if (p[0] === 'cam') return [state.cam3, p[1]];
@@ -54,7 +57,7 @@ window.StudioCharacter = function (api) {
     const e = state.objs3D.find(x => x.id === p[0]);
     if (!e) return null;
     if (p[1] === 'hip') { ensure(e); return [e.hip, p[2]]; }
-    if (p[1] === 'f') return e.face ? [e.face.v, p[2]] : null;
+    if (p[1] === 'f') return hasFace(e) ? [api.faceParts().values(e), p[2]] : null;
     if (p.length === 3) { ensure(e); const b = e.bones[+p[1].slice(1)]; return b ? [b.userData.fk, p[2]] : null; }
     return [e, p[1]];
   }
@@ -71,7 +74,7 @@ window.StudioCharacter = function (api) {
     state.objs3D.forEach(e => {
       OBJ.forEach(k => out.push(e.id + '|' + k));
       if (e.kind === 'light') LAMP.forEach(k => out.push(e.id + '|' + k));
-      if (e.face) FACE.forEach(k => out.push(e.id + '|f|' + k));
+      if (hasFace(e)) FACE.forEach(k => out.push(e.id + '|f|' + k));
       if (e.kind !== 'model') return;
       ensure(e);
       if (!e.bones.length) return;
@@ -940,6 +943,7 @@ window.StudioCharacter = function (api) {
 
   function drawFace(e) {
     const f = e.face;
+    if (e.parts) { api.faceParts().pose(e); state.obj3DDirty = true; }
     if (!f || !f.slots.length) return;
     const s = f.slots[clamp(Math.round(f.v.expr), 0, f.slots.length - 1)], x = f.canvas.getContext('2d');
     paintFace(x, s, f.v);
@@ -1060,6 +1064,36 @@ window.StudioCharacter = function (api) {
     state.obj3DDirty = true;
   }
 
+  // Where the head is, for 3D face parts: +Z points out of the face, the middle of the head is 0.
+  // Call it at rest. A figure without a skeleton uses its top part, a simple shape uses all of itself.
+  function headFrame(e) {
+    const T = three(), g = e.rig, inv = e.root.matrixWorld.clone().invert(), P = e.parts;
+    if (!P.frame) P.frame = e.root.getWorldQuaternion(new T.Quaternion()).toArray();
+    const q = g ? g.qBi.clone() : new T.Quaternion().fromArray(P.frame), M = new T.Matrix4().makeRotationFromQuaternion(q).multiply(inv);
+    const box = new T.Box3(), all = new T.Box3(), v = new T.Vector3(), pts = [];
+    eachVertex(e, (w, o, i) => {
+      v.copy(w).applyMatrix4(M);
+      all.expandByPoint(v);
+      if (!g) { pts.push(v.x, v.y, v.z); return; }
+      if (!o.isSkinnedMesh) return;
+      const a = o.geometry.attributes, own = o.userData.headBones || (o.userData.headBones = o.skeleton.bones.map(b => inside(b, g.roles.head)));
+      let w8 = 0;
+      for (let k = 0; k < 4; k++) if (own[a.skinIndex.getComponent(i, k)]) w8 += a.skinWeight.getComponent(i, k);
+      if (w8 > 0.45) box.expandByPoint(v);
+    });
+    if (all.isEmpty()) return null;
+    if (!g || box.isEmpty()) {
+      const s = all.getSize(new T.Vector3()), cut = s.y > 1.7 * Math.max(s.z, 0.6 * s.x) && s.y > 1.3 * s.x ? all.max.y - s.y * 0.16 : -Infinity;
+      box.makeEmpty();
+      for (let i = 0; i < pts.length; i += 3) if (pts[i + 1] >= cut) box.expandByPoint(v.set(pts[i], pts[i + 1], pts[i + 2]));
+      if (box.isEmpty()) box.copy(all);
+    }
+    const c = box.getCenter(new T.Vector3()), half = box.getSize(new T.Vector3()).multiplyScalar(0.5), attach = g ? g.roles.head : e.root;
+    const matrix = attach.matrixWorld.clone().invert().multiply(e.root.matrixWorld).multiply(new T.Matrix4().makeRotationFromQuaternion(q.invert())).multiply(new T.Matrix4().makeTranslation(c.x, c.y, c.z));
+    ['x', 'y', 'z'].forEach(k => { half[k] = Math.max(half[k], 1e-4); });
+    return { matrix, half, attach };
+  }
+
   async function addFace(file) {
     const e = active();
     if (!e) { say('Import or select a 3D character first.'); return; }
@@ -1073,7 +1107,7 @@ window.StudioCharacter = function (api) {
     if (!e.face) {
       const c = document.createElement('canvas');
       c.width = c.height = FS;
-      e.face = { slots: [], canvas: c, v: { mouth: 0, blink: 0, smile: 0, brow: 0, expr: 0 }, size: 100, dx: 0, dy: 0, turn: 0, edge: 30, meshes: [] };
+      e.face = { slots: [], canvas: c, v: Object.assign({ mouth: 0, blink: 0, smile: 0, brow: 0, expr: 0 }, e.partV), size: 100, dx: 0, dy: 0, turn: 0, edge: 30, meshes: [] };
     }
     if (e.face.slots.length >= 8) { say('A character can hold 8 face pictures. Remove one first.'); return; }
     e.face.slots.push(slot);
@@ -1178,7 +1212,7 @@ window.StudioCharacter = function (api) {
       putKey(e.id + '|px', f0, -1.25, 'linear').ease = 'linear';
       putKey(e.id + '|px', end, 1.25, 'linear');
     }
-    if (m.face && e.face) talkKeys(e, 'la la la oh yeah so then we go', f0, end);
+    if (m.face && hasFace(e)) talkKeys(e, 'la la la oh yeah so then we go', f0, end);
     done(m.name + ' added from frame ' + f0 + '. Press play.');
   }
   function done(msg) {
@@ -1386,7 +1420,7 @@ window.StudioCharacter = function (api) {
     mark();
     if (e) {
       (e.kind === 'light' ? [...OBJ.slice(0, 7), ...LAMP] : OBJ.slice(0, 10)).forEach(k => putKey(e.id + '|' + k, anim.frame, get(e.id + '|' + k)));
-      if (e.face) FACE.forEach(k => putKey(e.id + '|f|' + k, anim.frame, get(e.id + '|f|' + k), k === 'expr' ? 'hold' : 'smooth'));
+      if (hasFace(e)) FACE.forEach(k => putKey(e.id + '|f|' + k, anim.frame, get(e.id + '|f|' + k), k === 'expr' ? 'hold' : 'smooth'));
       if (e.bones && e.bones.length) {
         e.bones.forEach((b, i) => { const f = b.userData.fk, id = e.id + '|b' + i + '|'; if (Math.hypot(f.x, f.y, f.z) > 0.01 || anim.keys[id + 'x']) ['x', 'y', 'z'].forEach(a => putKey(id + a, anim.frame, f[a])); });
         hipIds(e).forEach(id => putKey(id, anim.frame, get(id)));
@@ -1669,7 +1703,17 @@ window.StudioCharacter = function (api) {
 
   function tabFace(p, e) {
     const add = btn(e.face ? 'Add another face' : 'Choose a face picture', () => pick('image/*', addFace, true), MAIN);
+    const kit = btn(e.parts ? 'Change the 3D parts' : 'Add 3D eyes, nose, mouth…', api.openFaceKit);
+    if (!e.face && e.parts) {
+      const words = el('input', FIELD), id = e.id + '|f|';
+      words.placeholder = 'Type words to say';
+      words.setAttribute('aria-label', 'Words to say');
+      p.append(words, row(btn('Say it', () => { mark(); const [f0, end] = span(); talkKeys(e, words.value || 'hello there', f0, end); done('Talking added from frame ' + f0 + '.'); }, MAIN), btn('Auto blink', () => { mark(); blinkKeys(e); done('Blinking added.'); }), kit, btn('Use a face picture', () => pick('image/*', addFace, true))),
+        grid(track('Mouth open', id + 'mouth', 0, 100, 1), track('Blink', id + 'blink', 0, 100, 1), track('Smile', id + 'smile', -100, 100, 1), track('Eyebrows', id + 'brow', -100, 100, 1)));
+      return;
+    }
     if (!e.face) {
+      p.append(note('Add ready-made 3D parts, or use a picture.'), row(kit));
       p.append(note('Pick a front-facing photo. The eyes and mouth are found for you, on this device, and the face is fitted to the head.' + (e.bones && e.bones.length ? '' : ' Turn the model so its face points at you first.')), row(add));
       return;
     }
@@ -1992,5 +2036,5 @@ window.StudioCharacter = function (api) {
     return f;
   }
 
-  return { open, floorHeight, keyCamera, toolChanged, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
+  return { open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };

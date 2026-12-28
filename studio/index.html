@@ -367,6 +367,42 @@
             </div>
           </div>
         </div>
+        <details class="sec" id="faceSec" open>
+          <summary><h3>Face</h3></summary>
+          <div class="sec-body">
+            <p class="hint">Pick a whole face, or add one part at a time.</p>
+            <div id="facePresets" class="chips" role="group" aria-label="Whole faces"></div>
+            <div id="partAdd" class="chips add" role="group" aria-label="Add a face part"></div>
+            <ul id="partList" class="list"></ul>
+            <div id="partEdit" class="hidden stack">
+              <div id="partStyles" class="chips" role="group" aria-label="Style"></div>
+              <label class="fld inline"><span id="partTint">Colour</span> <input type="color" id="partColor" value="#d9a184" /></label>
+              <div class="ctl">
+              <div class="ctl-top"><label for="param-partSize">Size</label><span class="val"><span id="val-partSize">1</span></span></div>
+              <input type="range" id="param-partSize" class="slider" min="0.3" max="2.5" step="0.01" value="1" />
+            </div>
+              <div id="partGapRow"><div class="ctl">
+              <div class="ctl-top"><label for="param-partGap">Spacing</label><span class="val"><span id="val-partGap">1</span></span></div>
+              <input type="range" id="param-partGap" class="slider" min="0.4" max="1.8" step="0.01" value="1" />
+            </div></div>
+              <div class="ctl">
+              <div class="ctl-top"><label for="param-partY">Up / down</label><span class="val"><span id="val-partY">0</span></span></div>
+              <input type="range" id="param-partY" class="slider" min="-1" max="1" step="0.01" value="0" />
+            </div>
+              <div id="partXRow"><div class="ctl">
+              <div class="ctl-top"><label for="param-partX">Left / right</label><span class="val"><span id="val-partX">0</span></span></div>
+              <input type="range" id="param-partX" class="slider" min="-1" max="1" step="0.01" value="0" />
+            </div></div>
+              <div class="ctl">
+              <div class="ctl-top"><label for="param-partTurn">Turn</label><span class="val"><span id="val-partTurn">0</span>°</span></div>
+              <input type="range" id="param-partTurn" class="slider" min="-90" max="90" step="1" value="0" />
+            </div>
+              <p class="hint">You can also drag the part on the picture.</p>
+              <button type="button" id="btnPartDone" class="btn small">Done</button>
+            </div>
+            <div class="row"><button type="button" id="btnFaceView" class="btn small">Look at the face</button><button type="button" id="btnFaceFront" class="btn small">Move the face to this side</button></div>
+          </div>
+        </details>
         <details class="sec" open>
           <summary><h3>Position</h3></summary>
           <div class="sec-body">
@@ -596,7 +632,7 @@
 
         <div id="dragOverlay" class="drop hidden"><strong>Drop your file here</strong><span>Photos, 3D models and colour looks</span></div>
 
-        <div id="bar3D" class="bar3d hidden" role="group" aria-label="Handles"><button type="button" class="btn small" data-mode3d="move">Move</button><button type="button" class="btn small" data-mode3d="turn">Turn</button><button type="button" class="btn small" data-mode3d="size">Size</button></div>
+        <div id="bar3D" class="bar3d hidden" role="group" aria-label="Handles"><button type="button" class="btn small" data-mode3d="move">Move</button><button type="button" class="btn small" data-mode3d="turn">Turn</button><button type="button" class="btn small" data-mode3d="size">Size</button><button type="button" id="btnTrace" class="btn small" aria-pressed="false" title="Turn realistic light on or off">Ray tracing</button></div>
         <p id="tip3D" class="tip3d hidden" role="status"></p>
         <div id="ms-zoomcl" class="zoom" role="group" aria-label="Zoom">
           <button type="button" data-z="out" aria-label="Zoom out" title="Zoom out (-)">−</button>
@@ -666,6 +702,7 @@
   <!-- ===================================================================== -->
   <script src="character.js"></script>
   <script src="scene3d.js"></script>
+  <script src="faceparts.js"></script>
   <script>
     (() => {
       'use strict';
@@ -3801,7 +3838,8 @@
           else e.root.scale.set(e.sx, e.sy, e.sz).multiplyScalar(e.base * e.s);
           e.root.position.set(e.px * CAM_HALF_H * aspect, e.py * CAM_HALF_H, e.pz * CAM_HALF_H);
           e.root.visible = !e.hide;
-          e.root.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.decal; });
+          e.root.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.decal || !!o.userData.part; });
+          FP.check(e);
         });
         const c = state.cam3, r = camDistance(), a = c.az * D, t = Math.max(-89, Math.min(89, c.tilt)) * D;
         R.camera.position.set(c.x + Math.sin(a) * Math.cos(t) * r, c.y + Math.sin(t) * r, c.z + Math.cos(a) * Math.cos(t) * r);
@@ -4032,6 +4070,7 @@
         document.getElementById('btnDelete3D').classList.toggle('hidden', !e);
         CS.refresh();
         S3.syncPanel();
+        FP.syncPanel();
         if (!e || e.kind === 'light') return;
         const set = (id, v) => { document.getElementById(id).value = v; document.getElementById(id.replace('param-', 'val-')).textContent = v; };
         set('param-rotX', e.rx); set('param-rotY', e.ry); set('param-rotZ', e.rz);
@@ -4775,15 +4814,24 @@
         getBone: rigBone,
         setBone: (b) => { const e = rigEntry(); if (e) { rigBoneIdx = Math.max(0, e.bones.indexOf(b)); refreshRig(); } },
         resetRig,
+        faceParts: () => FP,
+        openFaceKit: () => { setTool('three'); const s = document.getElementById('faceSec'); s.open = true; s.scrollIntoView({ block: 'nearest' }); },
         tracing: { get on() { return ptOn; }, get run() { return ptRun; } }
       });
 
       const S3 = window.StudioScene3D({
         state, render, sel3D, viewportContainer, glCanvas, uvToScreen, CAM_Z, CAM_HALF_H, LENS: state.cam3.lens, camDistance,
         ensureRenderer3D, place3D, threeReady, make3DEntry, addEntry3D, applyLook, rebuild3DText, refresh3DPanel, remove3D,
+        faceParts: () => FP,
         tool: () => activeTool, painting: () => paintOn, typing: () => typing(), commitSoon: () => commitSoon(),
         showToast: (m) => showToast(m), floorHeight: () => CS.floorHeight(), keyCamera: (v, cut) => CS.keyCamera(v, cut),
         pickText: (ev) => { const r = glCanvas.getBoundingClientRect(), t = hitText((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height); if (t) { state.selectedTextId = t.id; updateTextPanel(); render(); } return !!t; }
+      });
+
+      const FP = window.StudioFaceParts({
+        state, render, sel3D, headFrame: (e) => CS.headFrame(e), atRest: (e, fn) => CS.atRest(e, fn),
+        refreshFaceTab: () => CS.refresh(), commitSoon: () => commitSoon(), showToast: (m) => showToast(m), lookFrom: () => state.cam3,
+        lookAt: (c, r, az, tilt) => { const s = state.cam3; Object.assign(s, { x: c.x, y: c.y, z: c.z, az, tilt, roll: 0, zoom: CAM_Z * 12 / s.lens / (r * 1.45) }); state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); }
       });
 
       /* -------------------------------------------------------------------

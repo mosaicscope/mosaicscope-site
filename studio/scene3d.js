@@ -111,7 +111,7 @@ window.StudioScene3D = function (api) {
   // Where each handle sits on screen. Turning uses rings, the others use a stick with an end.
   function gizmo(e) {
     const o = e.root.position.clone();
-    if (!inFront(o)) return null;
+    if (!inFront(o) || api.faceParts().editing()) return null;
     const T = three(), len = worldPerPixel(o) * 84, c = toScreen(o), parts = [];
     AXES.forEach(k => {
       const v = axisVec(e, k);
@@ -298,7 +298,8 @@ window.StudioScene3D = function (api) {
   }
 
   /* ---------------------------------------------------------------- POINTER */
-  let nav = null;
+  let nav = null, partDrag = false;
+  const partAt = (p) => { const e = sel3D(); return e && e.parts ? rayAt(p).intersectObject(e.root, true)[0] : null; };
   const fingers = new Set();
   viewportContainer.addEventListener('pointerdown', (ev) => {
     fingers.add(ev.pointerId);
@@ -312,11 +313,13 @@ window.StudioScene3D = function (api) {
     viewportContainer.focus({ preventScroll: true });
     const p = local(ev), dot = ev.button === 0 && compassDots().reverse().find(d => Math.hypot(d.x - p.x, d.y - p.y) < 11);
     if (dot) { view(dot.view); return; }
+    if (ev.button === 0 && !ev.shiftKey && api.faceParts().editing() && api.faceParts().grab(partAt(p))) { partDrag = true; return; }
     const h = ev.button === 0 && !ev.shiftKey ? hitGizmo(p, ev.pointerType === 'touch') : null;
     if (h) begin(mode, h, p, false);
     else nav = { x: p.x, y: p.y, p0: p, id: ev.pointerId, moved: false, pan: ev.shiftKey || ev.button === 2, click: ev.button === 0 };
   }, true);
   window.addEventListener('pointermove', (ev) => {
+    if (partDrag) { api.faceParts().dragTo(rayAt(local(ev)).ray); return; }
     if (!op && !nav) {
       if (active() && ev.pointerType === 'mouse' && viewportContainer.contains(ev.target)) { const h = hitGizmo(local(ev)); if (h !== hover) { hover = h; drawOverlay(); viewportContainer.style.cursor = h ? 'pointer' : 'default'; } }
       return;
@@ -331,11 +334,14 @@ window.StudioScene3D = function (api) {
   }, true);
   const lift = (ev) => {
     fingers.delete(ev.pointerId);
+    if (partDrag) { partDrag = false; api.commitSoon(); return; }
     if (op && !op.modal) { finish(ev.type === 'pointerup'); return; }
     if (!nav || ev.pointerId !== nav.id) return;
     const n = nav;
     nav = null;
     if (n.moved || !n.click || ev.type !== 'pointerup') { syncPanel(); return; }
+    if (api.faceParts().grab(partAt(n.p0))) { drawOverlay(); return; }
+    api.faceParts().stop();
     const e = pick(n.p0);
     if (!e && api.pickText(ev)) { api.showToast('Text selected'); return; }
     state.sel3D = e ? e.id : null;
@@ -451,6 +457,12 @@ window.StudioScene3D = function (api) {
       c = Object.assign(api.make3DEntry('', e.kind, new T.Group(), {}), extra, { root });
       if (c.look !== 'original') api.applyLook(c);
     }
+    if (e.parts) {
+      const host = c.root.getObjectByName('faceParts');
+      if (host) host.parent.remove(host);
+      c.parts = JSON.parse(JSON.stringify(e.parts));
+      c.partV = { ...api.faceParts().values(e) };
+    }
     c.name = numbered(e.name);
     api.addEntry3D(c);
     api.commitSoon();
@@ -464,7 +476,7 @@ window.StudioScene3D = function (api) {
   }
 
   /* ---------------------------------------------------------------- UNDO */
-  const KEEP = [...FIELDS, 'name', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone'];
+  const KEEP = [...FIELDS, 'name', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts'];
   function snapshot() {
     return { objs: state.objs3D.slice(), data: { list: state.objs3D.map(e => [e.id, ...KEEP.map(k => e[k])]), cam: { ...cam }, light: { ...state.light3 }, shadow: { ...state.shadow3 }, shots: shots() } };
   }
@@ -498,12 +510,15 @@ window.StudioScene3D = function (api) {
     power: [() => (sel3D() || {}).power || 0, v => { const e = sel3D(); if (e) e.power = v; }], cone: [() => (sel3D() || {}).cone || 0, v => { const e = sel3D(); if (e) e.cone = v; }]
   };
   Object.keys(SLIDERS).forEach(k => $('param-' + k).addEventListener('input', (ev) => { SLIDERS[k][1](parseFloat(ev.target.value)); $('val-' + k).textContent = num(ev.target.value); soon(); }));
+  $('btnTrace').addEventListener('click', () => { $('chkPT').click(); syncPanel(); });
+  $('chkPT').addEventListener('change', () => syncPanel());
   function syncModes() {
     document.querySelectorAll('[data-mode3d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode3d === mode));
   }
   function syncPanel() {
     Object.keys(SLIDERS).forEach(k => { const v = SLIDERS[k][0](), s = $('param-' + k); if (document.activeElement !== s || nav || op) s.value = v; $('val-' + k).textContent = k === 'camClose' ? num(Math.pow(2, v)) + '×' : Math.round(v * 10) / 10; });
     document.querySelectorAll('[data-lens]').forEach(b => b.setAttribute('aria-pressed', Math.round(cam.lens) === +b.dataset.lens));
+    $('btnTrace').setAttribute('aria-pressed', $('chkPT').checked);
     $('chkFlat').checked = !!cam.flat;
     $('selShadow3D').value = state.shadow3.on;
     const e = sel3D(), light = !!e && e.kind === 'light';
