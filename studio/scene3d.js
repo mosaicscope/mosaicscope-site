@@ -299,7 +299,7 @@ window.StudioScene3D = function (api) {
 
   /* ---------------------------------------------------------------- POINTER */
   let nav = null, partDrag = false;
-  const partAt = (p) => { const e = sel3D(); return e && e.parts ? rayAt(p).intersectObject(e.root, true)[0] : null; };
+  const partAt = (p) => { const e = sel3D(); return e && (e.parts || e.head) ? rayAt(p).intersectObject(e.root, true)[0] : null; };
   const fingers = new Set();
   viewportContainer.addEventListener('pointerdown', (ev) => {
     fingers.add(ev.pointerId);
@@ -313,12 +313,14 @@ window.StudioScene3D = function (api) {
     viewportContainer.focus({ preventScroll: true });
     const p = local(ev), dot = ev.button === 0 && compassDots().reverse().find(d => Math.hypot(d.x - p.x, d.y - p.y) < 11);
     if (dot) { view(dot.view); return; }
+    if (ev.button === 0 && api.physics().poking && api.physics().pokeDown(partAt(p), api.ensureRenderer3D().camera)) return;
     if (ev.button === 0 && !ev.shiftKey && api.faceParts().editing() && api.faceParts().grab(partAt(p))) { partDrag = true; return; }
     const h = ev.button === 0 && !ev.shiftKey ? hitGizmo(p, ev.pointerType === 'touch') : null;
     if (h) begin(mode, h, p, false);
     else nav = { x: p.x, y: p.y, p0: p, id: ev.pointerId, moved: false, pan: ev.shiftKey || ev.button === 2, click: ev.button === 0 };
   }, true);
   window.addEventListener('pointermove', (ev) => {
+    if (api.physics().pokeMove(rayAt(local(ev)).ray)) return;
     if (partDrag) { api.faceParts().dragTo(rayAt(local(ev)).ray); return; }
     if (!op && !nav) {
       if (active() && ev.pointerType === 'mouse' && viewportContainer.contains(ev.target)) { const h = hitGizmo(local(ev)); if (h !== hover) { hover = h; drawOverlay(); viewportContainer.style.cursor = h ? 'pointer' : 'default'; } }
@@ -334,6 +336,7 @@ window.StudioScene3D = function (api) {
   }, true);
   const lift = (ev) => {
     fingers.delete(ev.pointerId);
+    if (api.physics().pokeUp()) return;
     if (partDrag) { partDrag = false; api.commitSoon(); return; }
     if (op && !op.modal) { finish(ev.type === 'pointerup'); return; }
     if (!nav || ev.pointerId !== nav.id) return;
@@ -454,7 +457,8 @@ window.StudioScene3D = function (api) {
       e.root.traverse(o => src.push(o));
       root.traverse(o => out.push(o));
       out.forEach((o, i) => { if (!o.isMesh) return; const m = src[i].userData.origMat || src[i].material; o.material = Array.isArray(m) ? m.map(q => q.clone()) : m.clone(); if (e.kind === 'text') o.geometry = o.geometry.clone(); });
-      c = Object.assign(api.make3DEntry('', e.kind, new T.Group(), {}), extra, { root });
+      if (e.head) { c = Object.assign(api.make3DEntry('', e.kind, new T.Group(), {}), extra, { head: { ...e.head } }); c.root.children[0].position.copy(e.headRig.group.position); }
+      else c = Object.assign(api.make3DEntry('', e.kind, new T.Group(), {}), extra, { root });
       if (c.look !== 'original') api.applyLook(c);
     }
     if (e.parts) {
@@ -476,7 +480,7 @@ window.StudioScene3D = function (api) {
   }
 
   /* ---------------------------------------------------------------- UNDO */
-  const KEEP = [...FIELDS, 'name', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts'];
+  const KEEP = [...FIELDS, 'name', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts', 'head', 'soft'];
   function snapshot() {
     return { objs: state.objs3D.slice(), data: { list: state.objs3D.map(e => [e.id, ...KEEP.map(k => e[k])]), cam: { ...cam }, light: { ...state.light3 }, shadow: { ...state.shadow3 }, shots: shots() } };
   }

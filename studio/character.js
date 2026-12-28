@@ -34,17 +34,17 @@ window.StudioCharacter = function (api) {
   const OBJ = ['rx', 'ry', 'rz', 's', 'px', 'py', 'pz', 'sx', 'sy', 'sz', 'rough'], LAMP = ['power', 'cone'];
   const TEXT = ['x', 'y', 'size', 'arc', 'warpAmt', 'reveal', 'opacity'];
   const CAM = ['az', 'tilt', 'zoom', 'x', 'y', 'z', 'roll', 'lens'];
-  const FACE = ['mouth', 'blink', 'smile', 'brow', 'expr'];
+  const FACE = ['mouth', 'blink', 'smile', 'brow', 'expr', 'wide', 'press', 'tongue', 'puff', 'sneer', 'lookx', 'looky'];
   const NAMES = {
     rx: 'Tilt', ry: 'Turn', rz: 'Roll', s: 'Size', px: 'Left / right', py: 'Up / down', pz: 'Back / forward', sx: 'Width', sy: 'Height', sz: 'Depth', power: 'Brightness', cone: 'Beam width', lens: 'Lens', rough: 'Roughness',
     az: 'Orbit', tilt: 'Height', zoom: 'Zoom', roll: 'Roll', int: 'Brightness', el: 'Height', x: 'X', y: 'Y', z: 'Z',
     size: 'Size', arc: 'Arc', warpAmt: 'Warp', reveal: 'Letters shown', opacity: 'Opacity', strength: 'Shadow strength', pos: 'Shadow position',
-    mouth: 'Mouth open', blink: 'Blink', smile: 'Smile', brow: 'Eyebrows', expr: 'Expression', filterIntensity: 'Filter'
+    mouth: 'Mouth open', blink: 'Blink', smile: 'Smile', brow: 'Eyebrows', expr: 'Expression', wide: 'Round / wide', press: 'Lips together', tongue: 'Tongue', puff: 'Puffed cheeks', sneer: 'Snarl', lookx: 'Eyes left / right', looky: 'Eyes up / down', filterIntensity: 'Filter'
   };
   const objOf = (id) => state.objs3D.find(x => x.id === id.split('|')[0]);
 
   // A face is a picture on the head, 3D parts, or both; they share one set of values
-  const hasFace = (e) => !!(e.face || e.parts);
+  const hasFace = (e) => !!(e.face || e.parts || e.head);
 
   function resolve(id) {
     const p = id.split('|');
@@ -153,6 +153,7 @@ window.StudioCharacter = function (api) {
   }
   function applyFrame(f) {
     anim.frame = f;
+    if (api.physics().active()) state.obj3DDirty = true;
     setMany(valuesAt(f));
     if (!anim.playing && !anim.exporting) syncSnap();
   }
@@ -943,7 +944,7 @@ window.StudioCharacter = function (api) {
 
   function drawFace(e) {
     const f = e.face;
-    if (e.parts) { api.faceParts().pose(e); state.obj3DDirty = true; }
+    if (e.parts || e.head) { api.faceParts().pose(e); state.obj3DDirty = true; }
     if (!f || !f.slots.length) return;
     const s = f.slots[clamp(Math.round(f.v.expr), 0, f.slots.length - 1)], x = f.canvas.getContext('2d');
     paintFace(x, s, f.v);
@@ -1067,6 +1068,7 @@ window.StudioCharacter = function (api) {
   // Where the head is, for 3D face parts: +Z points out of the face, the middle of the head is 0.
   // Call it at rest. A figure without a skeleton uses its top part, a simple shape uses all of itself.
   function headFrame(e) {
+    if (e.head) { const T = three(), p = e.headRig.group.position; return { matrix: new T.Matrix4().makeTranslation(p.x, p.y - 0.05, p.z), half: new T.Vector3(0.8, 1.2, 1), attach: e.root }; }
     const T = three(), g = e.rig, inv = e.root.matrixWorld.clone().invert(), P = e.parts;
     if (!P.frame) P.frame = e.root.getWorldQuaternion(new T.Quaternion()).toArray();
     const q = g ? g.qBi.clone() : new T.Quaternion().fromArray(P.frame), M = new T.Matrix4().makeRotationFromQuaternion(q).multiply(inv);
@@ -1305,7 +1307,68 @@ window.StudioCharacter = function (api) {
     for (let f = fps * 0.8, i = 0; f + 0.3 * fps < anim.frames; f += fps * (1.6 + 1.7 * ((i * 0.618) % 1)), i++) list.push([f, 0], [f + 0.09 * fps, 100], [f + 0.24 * fps, 0]);
     keysFor(e.id + '|f|blink', list, 0);
   }
+  /* Speech. Letters become sounds, and every sound is a mouth shape: [jaw, round/wide, lips together, tongue] */
+  const SHAPES = {
+    A: [72, 5, 0, 0], E: [40, 45, 0, 10], I: [20, 80, 0, 25], O: [55, -65, 0, 0], U: [22, -100, 0, 0], M: [0, 0, 100, 0], F: [12, 15, 60, 0], TH: [18, 10, 0, 95], L: [32, 10, 0, 75],
+    T: [14, 22, 0, 62], S: [7, 50, 0, 30], SH: [14, -60, 0, 25], R: [20, -48, 0, 35], W: [12, -92, 0, 0], K: [24, 6, 0, 10], UH: [38, 0, 0, 0], H: [30, 5, 0, 0]
+  };
+  const SOUNDS = [['tion', 'SH UH M'], ['igh', 'A I'], ['tch', 'T SH'], ['sch', 'S K'], ['th', 'TH'], ['sh', 'SH'], ['ch', 'T SH'], ['ph', 'F'], ['wh', 'W'], ['ck', 'K'], ['ng', 'K'], ['qu', 'K W'], ['ee', 'I'], ['ea', 'I'], ['ie', 'I'], ['oo', 'U'], ['ou', 'A U'], ['ow', 'A U'], ['oa', 'O U'], ['oi', 'O I'], ['oy', 'O I'], ['ai', 'E I'], ['ay', 'E I'], ['ey', 'E I'], ['au', 'O'], ['aw', 'O'], ['er', 'UH R'], ['ur', 'UH R'], ['ir', 'UH R'],
+    ['a', 'A'], ['e', 'E'], ['i', 'E'], ['o', 'O'], ['u', 'UH'], ['y', 'I'], ['m', 'M'], ['b', 'M'], ['p', 'M'], ['f', 'F'], ['v', 'F'], ['l', 'L'], ['t', 'T'], ['d', 'T'], ['n', 'T'], ['s', 'S'], ['z', 'S'], ['c', 'K'], ['x', 'K S'], ['j', 'SH'], ['g', 'K'], ['k', 'K'], ['q', 'K'], ['r', 'R'], ['w', 'W'], ['h', 'H']];
+  const VOWEL = new Set(['A', 'E', 'I', 'O', 'U', 'UH']);
+  function soundsOf(words) {
+    const out = [];
+    words.toLowerCase().split(/\s+/).forEach(w => {
+      const letters = w.replace(/[^a-z]/g, ''), end = /[.!?…]$/.test(w) ? 6 : /[,;:]$/.test(w) ? 3.5 : 0.5;
+      let i = 0, first = true;
+      while (i < letters.length) {
+        const s = SOUNDS.find(([k]) => letters.startsWith(k, i));
+        // A last silent e, and doubled letters, make no sound of their own
+        if (s && !(s[0] === 'e' && i === letters.length - 1 && letters.length > 3) && !(i && s[0].length === 1 && letters[i - 1] === s[0])) s[1].split(' ').forEach(x => { const v = VOWEL.has(x); out.push({ x, n: v ? (first ? 2.4 : 1.7) : 1, a: v ? (first ? 1.12 : 0.85) : 1 }); if (v) first = false; });
+        i += s ? s[0].length : 1;
+      }
+      out.push({ x: null, n: end });
+    });
+    return out;
+  }
+  function speak(e, words, f0, end) {
+    const list = soundsOf(words), unit = anim.fps * 0.062 * 100 / speed, ids = ['mouth', 'wide', 'press', 'tongue'].map(k => e.id + '|f|' + k);
+    // Long lines are fitted into the time there is
+    const total = list.reduce((s, q) => s + q.n, 0) * unit, k = Math.min(1, Math.max(1, end - f0 - 2) / total), last = Math.min(end, Math.ceil(f0 + total * k) + 2), loud = strength / 100;
+    wipe(ids, f0, last);
+    const put = (f, s, a = 1) => ids.forEach((id, i) => { putKey(id, Math.round(f), +clamp(s[i] * (i === 0 ? a * loud : 1), -100, 110).toFixed(1), 'smooth').ease = 'smooth'; });
+    let f = f0 + 1;
+    put(f0, [0, 0, 0, 0]);
+    list.forEach((q) => {
+      const len = q.n * unit * k;
+      if (q.x) put(f + len * 0.45, SHAPES[q.x], q.a);
+      else if (q.n > 1) { put(f + Math.min(2, len * 0.3), [0, 0, 0, 0]); put(f + len, [0, 0, 0, 0]); }
+      f += len;
+    });
+    put(last, [0, 0, 0, 0]);
+    // Eyebrows lift on the first word, and a little on questions
+    const b = e.id + '|f|brow', bv = get(b);
+    wipe([b], f0, last);
+    [[f0, bv], [f0 + 4, clamp(bv + 28, -100, 100)], [f0 + 12, bv], [last - 6, clamp(bv + (/\?/.test(words) ? 45 : 0), -100, 100)], [last, bv]].forEach(([q, v]) => { if (q >= f0 && q <= last) putKey(b, Math.round(q), v, 'smooth'); });
+    return last;
+  }
+  // Eyes jump from place to place and rest there, the way real ones do
+  function glanceKeys(e) {
+    const ids = ['lookx', 'looky'].map(k => e.id + '|f|' + k);
+    wipe(ids, 0, anim.frames);
+    let f = 0, i = 1, x = 0, y = 0;
+    const R = (n) => { const s = Math.sin(n * 91.7 + 2.1) * 43758.5; return s - Math.floor(s); };
+    ids.forEach(id => putKey(id, 0, 0, 'smooth'));
+    while (f < anim.frames - 4) {
+      f += Math.round(anim.fps * (0.5 + 1.4 * R(i)));
+      if (f >= anim.frames - 3) break;
+      putKey(ids[0], f, x, 'smooth'); putKey(ids[1], f, y, 'smooth');
+      x = i % 3 === 0 ? 0 : Math.round((R(i + 40) - 0.5) * 80); y = i % 3 === 0 ? 0 : Math.round((R(i + 80) - 0.5) * 40);
+      putKey(ids[0], f + 2, x, 'smooth'); putKey(ids[1], f + 2, y, 'smooth');
+      i++;
+    }
+  }
   function talkKeys(e, words, f0, end) {
+    if (!e.face) return speak(e, words, f0, end);
     const list = [[f0, 0]], step = Math.max(1, anim.fps * 0.075 * 100 / speed);
     const open = { a: 85, o: 72, u: 40, e: 55, i: 45, y: 38, m: 0, b: 0, p: 0, f: 8, v: 8, w: 25, ' ': 4 };
     let f = f0 + step;
@@ -1704,12 +1767,19 @@ window.StudioCharacter = function (api) {
   function tabFace(p, e) {
     const add = btn(e.face ? 'Add another face' : 'Choose a face picture', () => pick('image/*', addFace, true), MAIN);
     const kit = btn(e.parts ? 'Change the 3D parts' : 'Add 3D eyes, nose, mouth…', api.openFaceKit);
-    if (!e.face && e.parts) {
-      const words = el('input', FIELD), id = e.id + '|f|';
+    if (!e.face && (e.parts || e.head)) {
+      const words = el('textarea', FIELD), id = e.id + '|f|';
+      words.rows = 2;
       words.placeholder = 'Type words to say';
       words.setAttribute('aria-label', 'Words to say');
-      p.append(words, row(btn('Say it', () => { mark(); const [f0, end] = span(); talkKeys(e, words.value || 'hello there', f0, end); done('Talking added from frame ' + f0 + '.'); }, MAIN), btn('Auto blink', () => { mark(); blinkKeys(e); done('Blinking added.'); }), kit, btn('Use a face picture', () => pick('image/*', addFace, true))),
-        grid(track('Mouth open', id + 'mouth', 0, 100, 1), track('Blink', id + 'blink', 0, 100, 1), track('Smile', id + 'smile', -100, 100, 1), track('Eyebrows', id + 'brow', -100, 100, 1)));
+      p.append(words, row(btn('Say it', () => { mark(); const [f0, end] = span(); talkKeys(e, words.value || 'hello there', f0, end); done('Talking added from frame ' + f0 + '.'); }, MAIN), btn('Auto blink', () => { mark(); blinkKeys(e); done('Blinking added.'); }), btn('Eyes look around', () => { mark(); glanceKeys(e); done('Eye movement added.'); })));
+      // One click sets the whole face; what a set does not name goes back to rest
+      const chips = (title, set) => { const r = row(...Object.keys(set).map(k => btn(k, () => { mark(); const v = {}; FACE.forEach(q => { if (q !== 'expr' && (title === 'Feelings' || ['mouth', 'wide', 'press', 'tongue'].includes(q))) v[id + q] = set[k][q] || 0; }); setMany(v); render(); drawTab(); }))); r.setAttribute('role', 'group'); r.setAttribute('aria-label', title); p.append(head(title), r); };
+      const T4 = (s) => ({ mouth: s[0], wide: s[1], press: s[2], tongue: s[3] });
+      chips('Feelings', { Calm: {}, Happy: { smile: 80, brow: 20, mouth: 8, wide: 15 }, Laughing: { smile: 100, mouth: 62, brow: 30, blink: 55, wide: 25 }, Sad: { smile: -75, brow: -20, blink: 25, looky: -35 }, Angry: { brow: -100, sneer: 65, press: 35, smile: -30, wide: 20 }, Surprised: { mouth: 55, wide: -45, brow: 100 }, Scared: { mouth: 30, wide: 60, brow: 80, smile: -40 }, Disgusted: { sneer: 100, smile: -50, brow: -50, blink: 30, tongue: 30, mouth: 12 }, Smug: { smile: 45, press: 60, blink: 35, lookx: 45, brow: 25 }, Tired: { blink: 62, mouth: 10, smile: -15 }, Shouting: { mouth: 105, wide: 25, brow: -70, sneer: 50 }, Silly: { mouth: 45, tongue: 100, blink: 20, lookx: -60, looky: 40, smile: 60 } });
+      chips('Mouth shapes', { 'Ah': T4(SHAPES.A), 'Eh': T4(SHAPES.E), 'Ee': T4(SHAPES.I), 'Oh': T4(SHAPES.O), 'Oo': T4(SHAPES.U), 'M B P': T4(SHAPES.M), 'F V': T4(SHAPES.F), 'Th': T4(SHAPES.TH), 'L': T4(SHAPES.L), 'S Z': T4(SHAPES.S), 'Sh Ch': T4(SHAPES.SH), 'R': T4(SHAPES.R), 'W': T4(SHAPES.W), Kiss: { mouth: 4, wide: -100, press: 35 } });
+      p.append(grid(...[['Mouth open', 'mouth', 0], ['Round / wide', 'wide', -100], ['Lips together', 'press', 0], ['Tongue', 'tongue', 0], ['Smile', 'smile', -100], ['Snarl', 'sneer', 0], ['Puffed cheeks', 'puff', 0], ['Eyebrows', 'brow', -100], ['Blink', 'blink', 0], ['Eyes left / right', 'lookx', -100], ['Eyes up / down', 'looky', -100]].map(([t, k, a]) => track(t, id + k, a, 100, 1))));
+      p.append(row(kit, ...(e.head ? [] : [btn('Use a face picture', () => pick('image/*', addFace, true))])));
       return;
     }
     if (!e.face) {

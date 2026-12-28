@@ -342,6 +342,11 @@
       <!-- 3D -->
       <div id="panel3D" class="tool-body hidden">
         <button type="button" id="btnImport3D" class="btn primary block">Add a 3D model</button>
+        <div class="stack">
+          <h4 id="headsTitle">Heads that can talk</h4>
+          <div id="addHeads" class="chips" role="group" aria-labelledby="headsTitle"></div>
+          <h4>Shapes and lights</h4>
+        </div>
         <div class="stack" role="group" aria-label="Add a shape or light">
           <div class="chips"><button type="button" class="btn small" data-shape="Cube">Cube</button><button type="button" class="btn small" data-shape="Ball">Ball</button><button type="button" class="btn small" data-shape="Cylinder">Cylinder</button><button type="button" class="btn small" data-shape="Cone">Cone</button><button type="button" class="btn small" data-shape="Ring">Ring</button><button type="button" class="btn small" data-shape="Pill">Pill</button><button type="button" class="btn small" data-shape="Pyramid">Pyramid</button><button type="button" class="btn small" data-shape="Gem">Gem</button><button type="button" class="btn small" data-shape="Panel">Panel</button></div>
           <div class="chips"><button type="button" class="btn small" data-light="point">Lamp</button><button type="button" class="btn small" data-light="spot">Spotlight</button></div>
@@ -368,10 +373,23 @@
             </div>
           </div>
         </div>
+        <details class="sec hidden" id="softSec" open>
+          <summary><h3>Hair and skin movement</h3></summary>
+          <div class="sec-body">
+            <div id="softPresets" class="chips" role="group" aria-label="Movement presets"></div>
+            <div class="row"><button type="button" id="btnShake" class="btn small">Shake the head</button><button type="button" id="btnPoke" class="btn small" aria-pressed="false">Poke and pull</button></div>
+            <div id="hairRow" class="grid2"></div>
+            <div id="softSliders" class="grid2"></div>
+          </div>
+        </details>
         <details class="sec" id="faceSec" open>
           <summary><h3>Face</h3></summary>
           <div class="sec-body">
-            <p class="hint">Pick a whole face, or add one part at a time.</p>
+            <div id="headShape" class="hidden stack">
+              <div class="pair"><label class="fld inline"><input type="color" id="headSkinColor" /> Skin</label><label class="fld inline"><input type="color" id="headLipColor" /> Lips</label></div>
+              <div id="headSliders" class="grid2"></div>
+            </div>
+            <p class="hint" id="faceHint">Pick a whole face, or add one part at a time.</p>
             <div id="facePresets" class="chips" role="group" aria-label="Whole faces"></div>
             <div id="partAdd" class="chips add" role="group" aria-label="Add a face part"></div>
             <ul id="partList" class="list"></ul>
@@ -746,6 +764,8 @@
   <!-- ===================================================================== -->
   <script src="character.js"></script>
   <script src="scene3d.js"></script>
+  <script src="heads.js"></script>
+  <script src="headphysics.js"></script>
   <script src="faceparts.js"></script>
   <script src="magdata.js"></script>
   <script src="magazine.js"></script>
@@ -3886,6 +3906,7 @@
           e.root.visible = !e.hide;
           e.root.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.decal || !!o.userData.part; });
           FP.check(e);
+          PH.frame(e);
         });
         const c = state.cam3, r = camDistance(), a = c.az * D, t = Math.max(-89, Math.min(89, c.tilt)) * D;
         R.camera.position.set(c.x + Math.sin(a) * Math.cos(t) * r, c.y + Math.sin(t) * r, c.z + Math.cos(a) * Math.cos(t) * r);
@@ -4116,7 +4137,7 @@
         document.getElementById('btnDelete3D').classList.toggle('hidden', !e);
         CS.refresh();
         S3.syncPanel();
-        FP.syncPanel();
+        FP.syncPanel(); PH.syncPanel();
         if (!e || e.kind === 'light') return;
         const set = (id, v) => { document.getElementById(id).value = v; document.getElementById(id.replace('param-', 'val-')).textContent = v; };
         set('param-rotX', e.rx); set('param-rotY', e.ry); set('param-rotZ', e.rz);
@@ -4860,7 +4881,7 @@
         getBone: rigBone,
         setBone: (b) => { const e = rigEntry(); if (e) { rigBoneIdx = Math.max(0, e.bones.indexOf(b)); refreshRig(); } },
         resetRig,
-        faceParts: () => FP,
+        faceParts: () => FP, physics: () => PH,
         openFaceKit: () => { setTool('three'); const s = document.getElementById('faceSec'); s.open = true; s.scrollIntoView({ block: 'nearest' }); },
         tracing: { get on() { return ptOn; }, get run() { return ptRun; } }
       });
@@ -4868,7 +4889,7 @@
       const S3 = window.StudioScene3D({
         state, render, sel3D, viewportContainer, glCanvas, uvToScreen, CAM_Z, CAM_HALF_H, LENS: state.cam3.lens, camDistance,
         ensureRenderer3D, place3D, threeReady, make3DEntry, addEntry3D, applyLook, rebuild3DText, refresh3DPanel, remove3D,
-        faceParts: () => FP,
+        faceParts: () => FP, physics: () => PH,
         tool: () => activeTool, painting: () => paintOn, typing: () => typing(), commitSoon: () => commitSoon(),
         showToast: (m) => showToast(m), floorHeight: () => CS.floorHeight(), keyCamera: (v, cut) => CS.keyCamera(v, cut),
         pickText: (ev) => { const r = glCanvas.getBoundingClientRect(), t = hitText((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height); if (t) { state.selectedTextId = t.id; updateTextPanel(); render(); } return !!t; }
@@ -4890,8 +4911,9 @@
         }
       });
 
+      const PH = window.StudioHeadPhysics({ state, render, sel3D, values: (e) => FP.values(e), pose: (e) => FP.pose(e), tracing: () => ptOn, commitSoon: () => commitSoon(), showToast: (m) => showToast(m) });
       const FP = window.StudioFaceParts({
-        state, render, sel3D, headFrame: (e) => CS.headFrame(e), atRest: (e, fn) => CS.atRest(e, fn),
+        state, render, sel3D, make3DEntry, addEntry3D, threeReady, applyLook, headFrame: (e) => CS.headFrame(e), atRest: (e, fn) => CS.atRest(e, fn),
         refreshFaceTab: () => CS.refresh(), commitSoon: () => commitSoon(), showToast: (m) => showToast(m), lookFrom: () => state.cam3,
         lookAt: (c, r, az, tilt) => { const s = state.cam3; Object.assign(s, { x: c.x, y: c.y, z: c.z, az, tilt, roll: 0, zoom: CAM_Z * 12 / s.lens / (r * 1.45) }); state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); }
       });
