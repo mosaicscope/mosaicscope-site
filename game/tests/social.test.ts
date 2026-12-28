@@ -81,7 +81,8 @@ describe("dialogue", () => {
     b.x = a.x + 1; b.y = a.y; a.nextThink = b.nextThink = 1e9;
     const fam0 = peek(a, b.id)?.fam ?? 0;
     expect(sim.startConversation(a, b, "chat")).toBe(true);
-    for (let i = 0; i < 60 * 15; i++) sim.step();
+    // Stop when this chat ends: an NPC that is free again may start another one.
+    for (let i = 0; i < 60 * 15 && a.talkWith === b.id; i++) sim.step();
     expect(a.talkWith).toBe(-1);
     expect(peek(a, b.id)!.fam).toBeGreaterThan(fam0);
     expect(a.memories.some((m) => m.kind === "talked" && m.subj === b.id)).toBe(true);

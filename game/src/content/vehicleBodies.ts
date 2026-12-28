@@ -2,6 +2,7 @@
 import {EXPANDED_FLEET,EXPANSION_BODY_FAMILIES} from './fleetExpansion';
 import {STREET_FLEET} from './streetFleet';
 import {CITY_FLEET} from './cityFleet';
+import {FLEET_MODELS,type FleetModel} from './fleet';
 export interface BodyShape{cf:number;cr:number;hood:number;deck:number;cab:[number,number];roof:[number,number];cw:number;rw:number;wheel:number;rh?:number;boxy?:boolean;open?:boolean;pill?:number;tray?:boolean}
 const families:[string,string,BodyShape][]=[
  ['short hatch','demi fit peugeot colt',{cf:.23,cr:.05,hood:.42,deck:.6,cab:[-.45,.13],roof:[-.39,-.08],cw:.89,rw:.76,wheel:.26}],
@@ -32,5 +33,6 @@ const bodies=new Map(families.flatMap(([family,ids,shape])=>ids.split(' ').map(i
 for(const[id,model]of Object.entries(EXPANDED_FLEET))if(model.body)bodies.set(id,model.body);
 for(const[id,model]of Object.entries(STREET_FLEET))if(model.body)bodies.set(id,model.body);
 for(const[id,model]of Object.entries(CITY_FLEET))if(model.body)bodies.set(id,model.body);
+for(const[id,model]of Object.entries(FLEET_MODELS as Record<string,FleetModel>))if(model.body)bodies.set(id,model.body);
 export const fleetBody=(id:string)=>bodies.get(id);
 export const BODY_FAMILIES=[...families.map(([name])=>name),...EXPANSION_BODY_FAMILIES];

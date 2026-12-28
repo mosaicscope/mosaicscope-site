@@ -1,1 +1,0 @@
-export{Ct as DestinationBuildings}from"./index-s5wu7Rky.js";
