@@ -48,6 +48,7 @@
       <button class="key" id="clock" type="button">Clock</button>
       <a class="key" href="deals.html">Deals</a>
       <a class="key" href="planet/">Globe</a>
+      <button class="key" data-open="account" data-orqify type="button">Orqify</button>
       <button class="key" id="more-tools" type="button" aria-expanded="false">More</button>
       <form id="scan"><label for="scan-url">Scan a page</label><input id="scan-url" type="text" inputmode="url" placeholder="Paste a web address" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="key" type="submit">Scan</button></form>
       <form id="search" role="search"><label for="q">Ask me</label><input id="q" type="search" placeholder="Ask me anything" autocomplete="off" spellcheck="true" enterkeyhint="send"><button class="key key--live" type="submit">Ask</button><button class="key" id="find-out" type="submit">Research</button><button class="key" id="find-book" type="submit">Books</button></form>
@@ -192,6 +193,7 @@
     <p class="note" id="voice-note" role="status"></p>
     <h3>Orqify</h3>
     <p>Orqify is Smoses's sister app: a media server on a PC on your home network. Connect it here, then say things like “Smoses, what's playing on Orqify” or “Smoses, pause Orqify”. Orqify itself must be started with its <code>--allow-app</code> option pointed at this page before it will answer — that's set on its own PC, not here.</p>
+    <p>Don't have Orqify yet? <a href="https://smoses.pages.dev/orqify/" target="_blank" rel="noopener">Get it here</a> — downloads for Windows, Linux and Python, and how to connect it to this page.</p>
     <form class="acct" id="orqify-add">
       <label class="stack"><span>Address (from Orqify's own screen)</span><input id="orqify-url" type="text" placeholder="https://192.168.1.50:8443" autocomplete="off"></label>
       <label class="stack"><span>PIN</span><input id="orqify-pin" type="text" inputmode="numeric" maxlength="6" autocomplete="off"></label>

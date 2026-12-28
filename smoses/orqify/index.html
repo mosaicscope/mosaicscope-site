@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orqify — a media server for your own PC</title>
+<meta name="description" content="Orqify watches your video folders and streams them to your phone or browser, with a shared watch-together position. Smoses's sister app.">
+<style>
+  :root { --bg: #07070b; --panel: rgba(22,22,30,.72); --edge: rgba(255,255,255,.09); --text: #f4f4f8; --soft: #9a9aab; --live: #4db5ff; --accent: #8fe9ff; }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; min-height: 100dvh; color: var(--text); background: radial-gradient(ellipse at top, #0e0e16, var(--bg) 60%); font: 400 1rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 24px 96px; }
+  header { text-align: center; margin-bottom: 48px; }
+  h1 { font-size: clamp(2.2rem, 1.8rem + 1.6vw, 3.2rem); margin: 0 0 8px; letter-spacing: -.02em; }
+  .tag { color: var(--soft); font-size: 1.125rem; margin: 0; }
+  .pill { display: inline-block; font-size: .8125rem; color: var(--live); border: 1px solid rgba(77,181,255,.4); border-radius: 999px; padding: 4px 14px; margin-bottom: 18px; }
+  .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 20px; padding: 28px 28px; margin-bottom: 24px; box-shadow: 0 30px 80px rgba(0,0,0,.4); }
+  .panel h2 { margin: 0 0 14px; font-size: 1.4rem; }
+  .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .dl { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--edge); border-radius: 14px; padding: 18px; text-decoration: none; color: var(--text); background: rgba(255,255,255,.03); transition: border-color .15s, background .15s; }
+  .dl:hover { border-color: var(--live); background: rgba(77,181,255,.07); }
+  .dl b { font-size: 1.05rem; }
+  .dl span { color: var(--soft); font-size: .875rem; }
+  code { background: rgba(255,255,255,.08); border-radius: 6px; padding: 2px 7px; font-size: .9em; }
+  pre { background: rgba(255,255,255,.06); border: 1px solid var(--edge); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: .875rem; }
+  ol { padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
+  .sister { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; color: var(--soft); font-size: .9375rem; }
+  footer { text-align: center; color: var(--soft); font-size: .875rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="pill">Smoses's sister app</p>
+    <h1>Orqify</h1>
+    <p class="tag">A media server for one PC on your own network. Watches your video folders, streams them to your phone or browser, and keeps everyone paired in step on the same film.</p>
+  </header>
+
+  <section class="panel">
+    <h2>Get it</h2>
+    <div class="downloads">
+      <a class="dl" href="https://github.com/mosaicscope/orqify/releases/latest/download/Orqify-windows.zip">
+        <b>Windows</b><span>Unzip, run OrqifyServer.exe. Nothing else to install.</span>
+      </a>
+      <a class="dl" href="https://github.com/mosaicscope/orqify/releases/latest/download/Orqify-linux.tar.gz">
+        <b>Linux</b><span>Untar, run ./OrqifyServer. Nothing else to install.</span>
+      </a>
+      <a class="dl" href="https://raw.githubusercontent.com/mosaicscope/orqify/main/orqify.py">
+        <b>Python (any OS)</b><span>One script. Needs <code>pip install cryptography</code> once.</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Starting it</h2>
+    <p>Run it from a terminal (or just double-click the Windows build). It prints a PIN and a QR code to pair your phone with:</p>
+    <pre>OrqifyServer.exe --watch "D:\Videos" --allow-app https://smoses.pages.dev</pre>
+    <p><code>--allow-app</code> is what lets Smoses connect to it — leave it out and only Orqify's own page can reach it.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Connecting Smoses to it</h2>
+    <ol>
+      <li>Start Orqify on your PC with <code>--allow-app https://smoses.pages.dev</code>.</li>
+      <li>Open <code>https://&lt;your-pc's-address&gt;:8443/qr</code> on that PC to see its address and PIN.</li>
+      <li>In Smoses, open <b>Settings → Account</b>, and under Orqify enter that address and PIN, then Connect.</li>
+      <li>Try saying "Smoses, what's playing on Orqify".</li>
+    </ol>
+    <p class="sister">↔ <a href="https://smoses.pages.dev">smoses.pages.dev</a></p>
+  </section>
+
+  <footer>
+    <p><a href="https://github.com/mosaicscope/orqify">Source on GitHub</a> — runs entirely on your own PC; nothing here is a hosted service.</p>
+  </footer>
+</div>
+</body>
+</html>

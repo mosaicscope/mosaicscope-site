@@ -1021,7 +1021,10 @@ $("offer-no").onclick = () => { prefs.noAi = true; savePrefs(); status(); };
 $("forget-ai").onclick = async () => { halt(null); await ai.forget(); prefs.ai = []; if (isAi(prefs.voice)) prefs.voice = speaker.voice = ""; if (isAi(prefs.cohost)) prefs.cohost = ""; savePrefs(); drawVoices(); };
 for (const e of ["pointerdown", "keydown"]) addEventListener(e, () => (isAi(prefs.voice) || isAi(prefs.cohost) || $("settings").open) && speaker.unlock(), { passive: true });
 $("q").oninput = (e) => { query = e.target.value.trim(); limit = PAGE; if (query && !visible().length) query = ""; render(); };      // narrows the list as you type, unless nothing matches
-for (const b of document.querySelectorAll("[data-open]")) b.onclick = () => openSettings(b.dataset.open);
+for (const b of document.querySelectorAll("[data-open]")) b.onclick = () => {
+  openSettings(b.dataset.open);
+  if (b.hasAttribute("data-orqify")) $("orqify-url").scrollIntoView({ block: "center" });
+};
 for (const b of $("tabs").children) b.onclick = () => pickTab(b.id.slice(4));
 $("tabs").onkeydown = (e) => {
   const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!by) return;
