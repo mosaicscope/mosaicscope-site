@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { brief, collect, parseFeed, plain, SOURCES } from "../functions/api/news.js";
+import { collect, SOURCES } from "../functions/api/news.js";
+import { onRequestGet as pageApi } from "../functions/api/page.js";
+import { brief, parseFeed, plain } from "../lib/feeds.js";
+import { publicUrl, scanPage, scanSite } from "../lib/web.js";
 import { buildStories, cluster, emptyPrefs, learn } from "../engine.js";
-import { parseCommand, sentences } from "../voice.js";
+import { parseCommand, sentences, setNicknames } from "../voice.js";
 
 const now = Date.parse("2026-12-28T12:00:00Z"), bbc = SOURCES[0];
 const item = (source, title, hoursAgo = 1, extra = {}) => ({ source, title, url: `https://${source}.test/${encodeURIComponent(title)}`, time: now - hoursAgo * 3600e3, text: "", image: "", ...extra });
@@ -46,6 +49,10 @@ test("matches on the summary too, but not on two unrelated breaches", () => {
   ]);
   assert.deepEqual(groups.map((g) => g.length).sort(), [1, 2]);
 });
+test("a second feed from the same website doesn't count as more coverage", () => {
+  const sources = [...SOURCES, { id: "site:x", name: "TechCrunch", weight: 1.1 }], t = "Vodafone confirms big customer data theft";
+  assert.equal(buildStories([item("techcrunch", t), item("site:x", t)], sources, emptyPrefs(), now)[0].outlets.length, 1);
+});
 test("ranks wide coverage first, drops junk, and follows your taste", () => {
   const items = [item("bbc", "OpenAI sued by publishers over ChatGPT training"), item("nyt", "Publishers sue OpenAI over ChatGPT training data"),
     item("verge", "Nintendo reveals new Zelda game"), item("engadget", "Best Black Friday laptop deals"), item("sky", "Tesla robotaxi expands to Austin suburbs", 100)];
@@ -60,20 +67,61 @@ test("ranks wide coverage first, drops junk, and follows your taste", () => {
 test("voice: needs the wake word unless you're mid-conversation", () => {
   assert.equal(parseCommand("stop the car"), null);
   assert.equal(parseCommand("next", true).cmd, "next");
-  assert.equal(parseCommand("Scout").cmd, "wake");
+  assert.equal(parseCommand("I think lunch is ready", true), null);
+  assert.equal(parseCommand("Smoses").cmd, "wake");
 });
 test("voice: understands what people say", () => {
   const cases = { "read the news": "read", "read me the headlines": "read", "next": "next", "stop": "stop", "stop listening": "sleep", "tell me more": "more", "open number three": "open", "save this": "save",
     "what's new": "filter", "read AI news": "filter", "show security": "filter", "show saved": "filter", "search for Apple": "search", "not interested": "dislike", "more like this": "like", "faster": "faster", "help": "help", "banana": "unknown" };
-  for (const [said, cmd] of Object.entries(cases)) assert.equal(parseCommand(`Hey Scout, ${said}.`)?.cmd, cmd, said);
-  assert.equal(parseCommand("scout read the top five").count, 5);
-  assert.equal(parseCommand("scout read story 4").from, 4);
-  assert.equal(parseCommand("scout read the third story").from, 3);
-  assert.equal(parseCommand("scout any news about space x").arg, "space x");
-  assert.equal(parseCommand("scout open number three").n, 3);
+  for (const [said, cmd] of Object.entries(cases)) assert.equal(parseCommand(`Hey Smoses, ${said}.`)?.cmd, cmd, said);
+  assert.equal(parseCommand("smoses read the top five").count, 5);
+  assert.equal(parseCommand("smoses read story 4").from, 4);
+  assert.equal(parseCommand("smoses read the third story").from, 3);
+  assert.equal(parseCommand("smoses any news about space x").arg, "space x");
+  assert.equal(parseCommand("smoses open number three").n, 3);
 });
 test("long passages are split without losing words", () => {
   const t = "Version 3.5 costs $1.2bn, the U.S. says. " + "word ".repeat(120) + "end.";
   const parts = sentences(t);
   assert.ok(parts.every((p) => p.length <= 221)); assert.equal(parts.join(" ").replace(/\s+/g, " "), t.replace(/\s+/g, " "));
+});
+
+test("voice: answers to its name however the browser spells it, and to nicknames", () => {
+  for (const n of ["Smoses", "Moses", "hey smosis", "It's Moses", "S Moses"]) assert.equal(parseCommand(`${n} next`)?.cmd, "next", n);
+  assert.equal(parseCommand("computer next"), null);
+  setNicknames(["computer"]); assert.equal(parseCommand("computer next").cmd, "next"); setNicknames();
+  assert.equal(parseCommand("smoses read the full story").cmd, "full"); assert.equal(parseCommand("smoses scan this page").cmd, "full");
+});
+const para = (n) => `<p>Paragraph ${n} has plenty of real words in it, enough to count as writing and not a caption or a label.</p>`;
+const pageHtml = `<html><head><title>Big story | Site</title><meta property="og:site_name" content="Site"><script src="https://www.googletagmanager.com/gtm.js"></script></head><body class="has-ads">
+  <nav><p>Navigation words that go on for quite a while so that they might look like an article to a careless scanner.</p></nav>
+  <article class="post"><h2>Part one</h2>${[1, 2, 3].map(para).join("")}<div class="ad-slot"><p>Buy this amazing mattress today, it is the best mattress you will ever own, honestly.</p></div>
+  <div class="newsletter-signup"><p>Give us your email address and we will send you many emails every single day of the week.</p></div>
+  ${[4, 5, 6].map(para).join("")}<p>5 &lt; 6 &amp; that is <b>fine</b>.</p><p>Advertisement</p></article><footer>${para("foot")}</footer></body></html>`;
+test("page scanner keeps the article and drops ads, sign-ups and menus", () => {
+  const p = scanPage(pageHtml, new URL("https://site.com/news/big-story")), all = p.body.map((b) => b.text).join("\n");
+  assert.equal(p.title, "Big story"); assert.equal(p.body[0].kind, "heading");
+  assert.ok(all.includes("Paragraph 1") && all.includes("Paragraph 6") && all.includes("5 < 6 & that is fine."), all);
+  assert.ok(!/mattress|email|Navigation|foot|Advertisement/.test(all), all);
+  assert.deepEqual(p.blocked, { ads: 1, trackers: 1 });
+});
+test("a front page gives its headlines instead", () => {
+  const p = scanPage(`<body><h1>Site</h1>${["alpha", "beta", "gamma"].map((w) => `<a href="/news/${w}-story">The ${w} project ships after years of work</a>`).join("")}<a href="https://ads.example/x-y-z-long">A link to another website that is long enough</a></body>`, new URL("https://site.com/"));
+  assert.equal(p.headlines.length, 3); assert.equal(p.headlines[0].url, "https://site.com/news/alpha-story");
+});
+test("only public web addresses are accepted", () => {
+  assert.equal(publicUrl("bbc.com/news").href, "https://bbc.com/news");
+  for (const bad of ["", "http://localhost/x", "http://127.0.0.1", "http://[::1]/", "http://2130706433/", "http://169.254.169.254/latest", "https://a.internal/", "file:///etc/passwd", "javascript:alert(1)", "https://user:pw@site.com", "https://site.com:8080/"]) assert.equal(publicUrl(bad), null, bad);
+});
+test("redirects to private addresses are refused, and outsiders can't use the scanner", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 302, headers: { location: "http://127.0.0.1/admin" } }));
+  const ask = (site) => pageApi({ request: { url: "https://smoses.dev/api/page?url=https://site.com/a", headers: new Headers({ "Sec-Fetch-Site": site }) } });
+  assert.equal((await ask("same-origin")).status, 422); assert.equal(globalThis.fetch.mock.callCount(), 1);
+  assert.equal((await ask("cross-site")).status, 403); assert.equal(globalThis.fetch.mock.callCount(), 1);
+});
+test("adding a website finds its feed", async (t) => {
+  const rss = `<rss><channel><title>My Blog - Latest</title><item><title>Hello world again</title><link>https://site.com/1</link><pubDate>Mon, 28 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>`;
+  t.mock.method(globalThis, "fetch", async (u) => String(u).endsWith("/feed.xml") ? new Response(rss, { headers: { "content-type": "application/rss+xml" } }) : new Response(`<head><title>Home</title><meta property="og:site_name" content="My Blog"><link rel="alternate" type="application/rss+xml" href="/feed.xml"></head>`, { headers: { "content-type": "text/html" } }));
+  const s = await scanSite(new URL("https://site.com/"));
+  assert.deepEqual([s.name, s.kind, s.url, s.items.length], ["My Blog", "feed", "https://site.com/feed.xml", 1]);
 });

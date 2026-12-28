@@ -1,12 +1,12 @@
 {
-  "name": "Scout",
-  "short_name": "Scout",
-  "description": "Live tech news, read to you.",
+  "name": "Smoses News",
+  "short_name": "Smoses",
+  "description": "Live tech news without the ads, read to you.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#eaf0ef",
-  "theme_color": "#eaf0ef",
+  "background_color": "#15181c",
+  "theme_color": "#15181c",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

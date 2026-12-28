@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smoses News</title>
+<meta name="description" content="Live tech news from the websites you choose, with the ads taken out, read to you by the voice you like.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#b9c0c7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Public+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#stories">Skip to the stories</a>
+
+<header class="mast">
+  <div class="mast__in">
+    <h1>Smoses</h1>
+    <p class="live"><span id="live-dot" aria-hidden="true"></span><span id="live">Loading</span></p>
+    <nav class="mast__nav" aria-label="Settings">
+      <button class="key" data-open="sites" type="button">Websites</button>
+      <button class="key" data-open="topics" type="button">Topics</button>
+      <button class="key" data-open="voices" type="button">Voices</button>
+      <button class="key" data-open="ads" type="button">Ads &amp; pages</button>
+      <button class="key" data-open="mic" type="button">Mic</button>
+    </nav>
+    <button class="key mast__one" data-open="sites" type="button">Settings</button>
+  </div>
+</header>
+
+<nav class="views" id="views" aria-label="Topics"></nav>
+
+<div class="floor">
+  <main>
+    <div class="tools">
+      <form id="scan"><label for="scan-url">Scan a page</label><input id="scan-url" type="text" inputmode="url" placeholder="Paste a web address" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="key" type="submit">Scan</button></form>
+      <form id="search" role="search"><label for="q">Search</label><input id="q" type="search" placeholder="Last three days" autocomplete="off"></form>
+    </div>
+    <button class="key key--live fresh" id="fresh" type="button" hidden></button>
+    <ol id="stories" tabindex="-1"></ol>
+    <p class="empty" id="empty" hidden></p>
+    <button class="key" id="more" type="button" hidden>Show more stories</button>
+  </main>
+  <aside aria-label="Reader">
+    <button class="key" id="close" type="button">Back to the list</button>
+    <article id="reader"></article>
+  </aside>
+</div>
+
+<section class="console" aria-label="Voice controls">
+  <div class="console__in">
+    <div class="console__keys">
+      <button class="knob" id="prev" type="button" aria-label="Previous story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14L8 12zM5 5h2.5v14H5z"/></svg></button>
+      <button class="knob knob--main" id="read" type="button" aria-label="Read the news"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15L20 12z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+      <button class="knob" id="next" type="button" aria-label="Next story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l10-7zM16.5 5H19v14h-2.5z"/></svg></button>
+      <button class="knob" id="mic" type="button" aria-pressed="false" aria-label="Turn the microphone on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+    <p id="say" role="status">Press play to hear the news.</p>
+    <div class="seg" id="depth" role="group" aria-label="How much to read"><button type="button" data-full="false">Summaries</button><button type="button" data-full="true">Full</button></div>
+  </div>
+</section>
+
+<dialog id="settings" aria-labelledby="settings-h">
+  <div class="dialog__top"><h2 id="settings-h">Settings</h2><button class="key" id="settings-close" type="button">Done</button></div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Settings sections">
+    <button type="button" role="tab" id="tab-sites" aria-controls="p-sites">Websites</button>
+    <button type="button" role="tab" id="tab-topics" aria-controls="p-topics">Topics</button>
+    <button type="button" role="tab" id="tab-voices" aria-controls="p-voices">Voices</button>
+    <button type="button" role="tab" id="tab-ads" aria-controls="p-ads">Ads &amp; pages</button>
+    <button type="button" role="tab" id="tab-mic" aria-controls="p-mic">Mic</button>
+  </div>
+
+  <div class="panel" id="p-sites" role="tabpanel" aria-labelledby="tab-sites">
+    <p>Switch websites on or off, and choose whose stories come first. Add any news site or blog of your own.</p>
+    <form class="adder" id="add"><input id="add-url" type="text" inputmode="url" placeholder="example.com" aria-label="Website to add" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="key key--live" type="submit">Add website</button></form>
+    <p class="note" id="add-note" role="status"></p>
+    <div class="bulk"><button class="key" id="all-on" type="button">All on</button><button class="key" id="all-off" type="button">All off</button></div>
+    <ul class="sites" id="sites"></ul>
+  </div>
+
+  <div class="panel" id="p-topics" role="tabpanel" aria-labelledby="tab-topics" hidden>
+    <p>Follow what you care about and it moves up. Mute the rest and it sinks.</p>
+    <div id="set-topics"></div>
+    <label class="stack"><span>Hide stories that mention</span><input id="set-muted" type="text" placeholder="crypto, wordle" autocomplete="off"></label>
+    <button class="key" id="reset" type="button">Forget what it learned about me</button>
+  </div>
+
+  <div class="panel" id="p-voices" role="tabpanel" aria-labelledby="tab-voices" hidden>
+    <label class="field"><span>Speed <b id="rate-label"></b></span><input type="range" id="set-rate" min="0.7" max="1.8" step="0.1"></label>
+    <label class="field"><span>Pitch <b id="pitch-label"></b></span><input type="range" id="set-pitch" min="0.6" max="1.4" step="0.1"></label>
+    <label class="switch"><input type="checkbox" id="set-auto"><span>Read big new stories out as they arrive</span></label>
+    <p>Pick a main voice. Add a co-host and the two take turns, story by story.</p>
+    <ul class="voices" id="voices"></ul>
+  </div>
+
+  <div class="panel" id="p-ads" role="tabpanel" aria-labelledby="tab-ads" hidden>
+    <p>Smoses opens stories in its own reader, with the ads, trackers and pop-ups taken out. So far it has blocked <b id="blocked-total">0</b>. If you tap through to the original website, that site shows its own ads.</p>
+    <label class="switch"><input type="checkbox" id="set-scan"><span>Scan the full page when I open a story</span></label>
+    <label class="switch"><input type="checkbox" id="set-junk"><span>Hide shopping deals and sponsored posts</span></label>
+    <label class="switch"><input type="checkbox" id="set-pics"><span>Show pictures</span></label>
+  </div>
+
+  <div class="panel" id="p-mic" role="tabpanel" aria-labelledby="tab-mic" hidden>
+    <button class="key key--live" id="mic-big" type="button">Turn the mic on</button>
+    <p>Say “Smoses”, then:</p>
+    <ul class="cmds">
+      <li>Read the news</li><li>Read the full story</li><li>Read the top five</li><li>Read AI news</li><li>What’s new</li><li>Next</li><li>Go back</li><li>Pause</li><li>Continue</li><li>Stop</li>
+      <li>Tell me more</li><li>Open number three</li><li>Save this</li><li>More like this</li><li>Not interested</li><li>Search for Apple</li><li>Faster</li><li>Stop listening</li>
+    </ul>
+    <label class="stack"><span>Also answer to</span><input id="set-names" type="text" placeholder="computer, newsroom" autocomplete="off"></label>
+    <p>“Smoses” isn’t a dictionary word, so your browser may hear something else. The bar at the bottom shows what it heard; add that here and it will answer to it.</p>
+    <p>The mic stays on while Smoses is open and on screen. Your browser turns the speech into text, and most browsers send the audio to their maker to do it (Chrome uses Google). Smoses never receives or stores it. Your choices and saved stories stay on this device.</p>
+  </div>
+</dialog>
+
+<noscript><p class="empty">Smoses needs JavaScript to load the stories.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

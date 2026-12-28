@@ -91,35 +91,37 @@ export function cluster(items) {
   return groups.map((g) => g.map((d) => d.item));
 }
 
-export const emptyPrefs = () => ({ topics: {}, learned: {}, off: [], muted: [], hidden: [] });
+export const emptyPrefs = () => ({ topics: {}, learned: {}, off: [], muted: [], hidden: [], rank: {}, junk: false });
 
 export function buildStories(items, sources, prefs = emptyPrefs(), now = Date.now()) {
   const src = new Map(sources.map((s) => [s.id, s])), off = new Set(prefs.off), hidden = new Set(prefs.hidden);
   const muted = prefs.muted.map((m) => m.toLowerCase()).filter(Boolean);
-  const usable = items.filter((i) => src.has(i.source) && !off.has(i.source) && now - i.time < MAX_AGE && !isJunk(i)
+  const usable = items.filter((i) => src.has(i.source) && !off.has(i.source) && now - i.time < MAX_AGE && (prefs.junk || !isJunk(i))
     && !muted.some((m) => (i.title + " " + i.text).toLowerCase().includes(m)));
+  const trust = (id) => src.get(id).weight * (prefs.rank[id] || 1);      // you can put a website first or last
   const stories = [];
   for (const group of cluster(usable)) {
-    const weight = (i) => src.get(i.source).weight;
+    const weight = (i) => trust(i.source);
     // Hacker News links to other people's reporting, so an outlet's own version leads when there is one
     const lead = [...group].sort((a, b) => (a.source === "hn") - (b.source === "hn") || weight(b) - weight(a) || b.time - a.time)[0];
     if (group.some((i) => hidden.has(canonical(i.url)))) continue;
-    const outlets = [...new Set([lead, ...group].map((i) => i.source))];
+    // two feeds from one website are still one website
+    const outlets = [...new Map([...group].reverse().concat(lead).map((i) => [src.get(i.source).name, i.source])).values()].sort((a, b) => (b === lead.source) - (a === lead.source));
     const text = lead.text.length > 60 ? lead.text : group.map((i) => i.text).sort((a, b) => b.length - a.length)[0] || "";
     const topics = topicsOf({ title: group.map((i) => i.title).join(" · "), text });
     const newest = Math.max(...group.map((i) => i.time)), hn = group.find((i) => i.source === "hn");
     const age = Math.max(0, now - newest) / HOUR;
     const press = outlets.filter((o) => o !== "hn");
-    const reach = press.reduce((s, o) => s + src.get(o).weight, 0);
+    const reach = press.reduce((s, o) => s + trust(o), 0);
     let score = 1 + reach + Math.max(0, press.length - 1) * 1.6 + Math.log10(1 + (hn?.points || 0)) * 0.7 + (BIG.test(lead.title) ? 0.7 : 0);
     if (!topics.length) score *= 0.4;             // general news from a tech outlet's feed
     if (!press.length) score *= 0.7;              // people are talking about it, but nobody has reported it
     if (EVERGREEN.test(lead.title)) score *= 0.3;
     const like = topics.reduce((s, t, i) => s + ((prefs.topics[t] || 0) * 0.45 + (prefs.learned[t] || 0) * 0.08) / (i + 1), 0);
-    score *= Math.exp(Math.max(-1.6, Math.min(1.2, like))) * Math.pow(0.5, age / 14);
+    score *= Math.exp(Math.max(-1.6, Math.min(1.2, like))) * Math.max(...outlets.map((o) => prefs.rank[o] || 1)) **0.8 * Math.pow(0.5, age / 14);
     stories.push({
       id: canonical(lead.url), title: lead.title, url: lead.url, text, source: lead.source,
-      image: lead.image || group.find((i) => i.image)?.image || "", time: newest, outlets, topics, score,
+      image: lead.image || group.find((i) => i.image)?.image || "", time: newest, seen: lead.seen || false, outlets, topics, score,
       points: hn?.points || 0, comments: hn?.comments || 0, discuss: hn?.discuss || "",
       links: [...new Map(group.map((i) => [i.source, { source: i.source, title: i.title, url: i.url }])).values()],
     });
