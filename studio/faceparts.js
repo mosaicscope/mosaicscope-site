@@ -10,7 +10,7 @@ window.StudioFaceParts = function (api) {
   const three = () => window.ThreeKit.THREE;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
   const bump = (x, w) => Math.exp(-(x * x) / (w * w));
-  const HEADS = window.StudioHeads();
+  const HEADS = window.StudioHeads(), BODY = window.StudioBody;
   let selPart = null, building = false;
 
   /* type: label, styles, default colour, colour label, start position, pair (mirrored), from (side dropped from) */
@@ -20,10 +20,10 @@ window.StudioFaceParts = function (api) {
     nose: { label: 'Nose', styles: ['Soft', 'Button', 'Long', 'Wide', 'Pointed', 'Clown', 'Snout', 'Cat'], color: '', tint: 'Colour', x: 0, y: -0.14 },
     mouth: { label: 'Mouth', styles: ['Lips', 'Thin', 'Grin', 'Fangs', 'Beak'], color: '#b8575c', tint: 'Lip colour', x: 0, y: -0.52 },
     ears: { label: 'Ears', styles: ['Natural', 'Elf', 'Round', 'Cat', 'Rabbit'], color: '', tint: 'Colour', x: 0, y: 0, pair: true },
-    glasses: { label: 'Glasses', styles: ['Round', 'Square', 'Sunglasses'], color: '#20242b', tint: 'Frame colour', x: 0, y: 0.1 },
+    glasses: { label: 'Glasses', styles: ['Round', 'Square', 'Sunglasses', 'Aviator', 'Cat eye', 'Heart', 'Star', 'Monocle', 'Goggles', '3D glasses'], color: '#20242b', tint: 'Frame colour', x: 0, y: 0.1 },
     hair: { label: 'Hair', styles: HEADS.HAIR, color: '#4a2f1f', tint: 'Hair colour', x: 0, y: 0, grows: 'hair' },
     beard: { label: 'Beard', styles: HEADS.BEARD, color: '#4a2f1f', tint: 'Hair colour', x: 0, y: 0, grows: 'beard' },
-    tash: { label: 'Moustache', styles: ['Classic', 'Handlebar'], color: '#3b2a20', tint: 'Hair colour', x: 0, y: -0.36 }
+    tash: { label: 'Moustache', styles: ['Classic', 'Handlebar', 'Walrus', 'Pencil'], color: '#3b2a20', tint: 'Hair colour', x: 0, y: -0.36 }
   };
   const TOP = new Set(['Cat', 'Rabbit', 'Round']);
   const PRESETS = {
@@ -96,6 +96,9 @@ window.StudioFaceParts = function (api) {
     return t;
   }
 
+  const PROPS = window.StudioProps({ sheet, mat, mesh, shade, mix, bump, rnd, hairs });
+  Object.assign(TYPES, PROPS.TYPES);
+
   /* Each maker returns { node, pose(v) }. Units: 1 is half the width of the head. +Z points out of the face. */
   const MAKE = {
     eyes(it, c) {
@@ -129,7 +132,7 @@ window.StudioFaceParts = function (api) {
         }
         return l;
       };
-      const a = lid(true), b = lid(false), rest = st === 'Sleepy' ? 0.02 : st === 'Big' ? -0.85 : -0.56;
+      const a = lid(true), b = lid(false), rest = st === 'Sleepy' ? -0.24 : st === 'Big' ? -0.85 : -0.56;
       g.add(ball, a, b);
       if (st === 'Cat') { a.rotation.z = 0.16; b.rotation.z = 0.16; }
       g.children.forEach(k => { k.position.z = -r * 0.42; });
@@ -146,7 +149,7 @@ window.StudioFaceParts = function (api) {
         const t = rnd(i), x = mix(-0.25, 0.3, t), arch = 0.09 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.72) - 0.1 * Math.max(0, t - 0.7), taper = 1 - 0.65 * Math.pow(t, 2.2), y = arch + (rnd(i + 500) - 0.5) * 2 * th * taper, a = mix(1.05, -0.12, Math.pow(t, 0.55)) + (rnd(i + 900) - 0.5) * 0.5;
         list.push({ p: [x, y, 0.012 + rnd(i + 300) * 0.02 - x * x * 0.35], d: [Math.cos(a), Math.sin(a), 0.22], l: 0.1 + rnd(i + 70) * 0.06 + (st === 'Bushy' ? 0.05 : 0), r: st === 'Thin' ? 0.005 : 0.0075, bend: [0.2, -0.15, -0.25] });
       }
-      const h = mesh(hairs(list), mat(it.color, 0.7, { side: T.DoubleSide }));
+      const h = mesh(hairs(list), mat(it.color, 0.9, { side: T.DoubleSide, specularIntensity: 0.15, sheen: 0 }));
       g.add(h);
       return { node: g, pose: v => { const b = clamp(v.brow, -100, 100) / 100; h.position.y = b * 0.12; h.rotation.z = b < 0 ? -b * 0.35 : b * 0.06; } };
     },
@@ -221,36 +224,74 @@ window.StudioFaceParts = function (api) {
       return { node: g, pose: () => {}, side: true };
     },
     glasses(it, c) {
-      const T = three(), g = new T.Group(), st = it.style, sun = st === 'Sunglasses', fr = mat(it.color, 0.22, { clearcoat: 1, metalness: st === 'Round' ? 0.8 : 0 }), R = 0.29, sq = st === 'Round' ? 2 : 4.5, th = st === 'Round' ? 0.02 : 0.038;
-      const pane = mat(sun ? '#14171c' : '#ffffff', 0.04, sun ? { transparent: true, opacity: 0.88, clearcoat: 1 } : { transparent: true, opacity: 0.14, clearcoat: 1 });
-      const at = (a, k = 1) => { const x = Math.cos(a), y = Math.sin(a), r = R * k / Math.pow(Math.pow(Math.abs(x), sq) + Math.pow(Math.abs(y), sq), 1 / sq); return [x * r, y * r * (st === 'Round' ? 1 : 0.78)]; };
-      [-1, 1].forEach(s => {
-        const e = new T.Group(), curve = new T.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => new T.Vector3(...at(i / 48 * Math.PI * 2), 0)), true);
-        e.add(mesh(new T.TubeGeometry(curve, 120, th, 12, true), fr), mesh(sheet(48, 8, (u, v) => [...at(u * Math.PI * 2, v), 0.03 * (1 - v * v)]), pane));
+      const T = three(), g = new T.Group(), st = it.style, thin = ['Round', 'Aviator', 'Monocle'].includes(st), sun = ['Sunglasses', 'Aviator', 'Heart', 'Star'].includes(st), fr = mat(it.color, 0.22, { clearcoat: 1, metalness: thin ? 0.8 : 0 }), R = 0.29, sq = thin || st === 'Goggles' ? 2 : 4.5, th = thin ? 0.018 : st === 'Goggles' ? 0.06 : 0.036, form = { Heart: PROPS.heartPts(0.31), Star: PROPS.starPts(0.36, 0.55) }[st];
+      const lens = (s) => mat(st === '3D glasses' ? (s > 0 ? '#1fb6e8' : '#e8283c') : form ? shade(it.color, 0.6) : sun ? '#14171c' : '#ffffff', 0.04, { transparent: true, opacity: st === '3D glasses' ? 0.6 : form ? 0.72 : sun ? 0.88 : 0.14, clearcoat: 1, side: T.DoubleSide });
+      const at = (a, k = 1, s = 1) => { if (form) { const q = a / Math.PI / 2 * form.length, i = Math.floor(q) % form.length, b = form[(i + 1) % form.length], t = q - Math.floor(q); return [mix(form[i][0], b[0], t) * k, (mix(form[i][1], b[1], t) - (st === 'Heart' ? 0 : 0.02)) * k]; } const x = Math.cos(a), y = Math.sin(a), r = R * k / Math.pow(Math.pow(Math.abs(x), sq) + Math.pow(Math.abs(y), sq), 1 / sq); let X = x * r, Y = y * r * (sq === 2 ? 1 : 0.78); if (st === 'Aviator') { Y = Y * 0.92 - 0.02; X += -s * 0.05 * Math.max(0, Y / R) * -1 - s * 0.06 * Math.max(0, -Y / R); } if (st === 'Cat eye' && s * X > 0 && Y > 0) { Y += 0.95 * (s * X) * (Y / R); X *= 1.1; } return [X, Y]; };
+      (st === 'Monocle' ? [1] : [-1, 1]).forEach(s => {
+        const pane = lens(s), e = new T.Group(), curve = new T.CatmullRomCurve3(Array.from({ length: form ? 40 : 48 }, (_, i, l) => new T.Vector3(...at(i / (form ? 40 : 48) * Math.PI * 2, 1, s), 0)), true, 'catmullrom', st === 'Star' ? 0.02 : 0.5);
+        e.add(mesh(new T.TubeGeometry(curve, 120, th, 12, true), fr), mesh(sheet(48, 8, (u, v) => [...at(u * Math.PI * 2, v, s), 0.03 * (1 - v * v)]), pane));
         e.position.x = s * 0.37; e.rotation.y = s * 0.1;
-        pane.side = T.DoubleSide; // seen from the front and from behind
         g.add(e);
+        if (st === 'Monocle') { g.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[0.64, -0.1, 0], [0.72, -0.5, -0.12], [0.62, -1.0, -0.25], [0.5, -1.5, -0.35]].map(p => new T.Vector3(...p))), 40, 0.008, 8), mat('#e0b04a', 0.2, { metalness: 1 }))); return; }
+        if (st === 'Goggles') { const cup = mesh(sheet(48, 6, (u, v) => { const [x, y] = at(u * Math.PI * 2, 1 + 0.06 * v, s); return [x, y, -0.16 * v]; }), mat(shade(it.color, 0.6), 0.6, { side: T.DoubleSide })); e.add(cup); }
         const arm = new T.CatmullRomCurve3([new T.Vector3(s * 0.66, 0.06, -0.02), new T.Vector3(s * Math.max(0.8, c.wide + 0.05), 0.07, -0.16), new T.Vector3(s * (c.wide + 0.05), 0.06, -c.deep * 0.55), new T.Vector3(s * (c.wide + 0.02), -0.1, -c.deep * 0.9)]);
         g.add(mesh(new T.TubeGeometry(arm, 48, th * 0.8, 10), fr));
       });
-      g.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[-0.09, 0.02, 0], [0, 0.07, 0.03], [0.09, 0.02, 0]].map(p => new T.Vector3(...p))), 24, th * 0.9, 10), fr));
+      if (st !== 'Monocle') g.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[-0.09, 0.02, 0], [0, 0.07, 0.03], [0.09, 0.02, 0]].map(p => new T.Vector3(...p))), 24, th * 0.9, 10), fr));
       g.children.forEach(k => { k.position.z += 0.17; });
       return { node: g, pose: () => {} };
     },
     tash(it, c) {
-      const T = three(), g = new T.Group(), list = [], bar = it.style === 'Handlebar';
-      for (let i = 0; i < 620; i++) {
-        const s = i % 2 ? 1 : -1, t = Math.pow(rnd(i), 0.8), x = 0.02 + t * 0.34, th = 0.085 * Math.pow(1 - t, 0.5), y = 0.02 - 0.05 * t + (rnd(i + 400) - 0.5) * 2 * th, a = mix(-1.0, bar ? 0.15 : -0.45, t) + (rnd(i + 800) - 0.5) * 0.35;
-        list.push({ p: [s * x, y, 0.03 + 0.05 * (1 - t) * rnd(i + 200) - c.bend * x * x], d: [s * Math.cos(a), Math.sin(a), 0.2], l: 0.13 + rnd(i + 60) * 0.06, r: 0.0085, bend: [0, bar ? 0.9 * t * t : -0.1, -0.2] });
+      const T = three(), g = new T.Group(), list = [], bar = it.style === 'Handlebar', W = it.style === 'Walrus', pen = it.style === 'Pencil';
+      for (let i = 0; i < (W ? 1300 : pen ? 420 : 760); i++) {
+        const s = i % 2 ? 1 : -1, t = Math.pow(rnd(i), 0.8), x = 0.02 + t * 0.34, th = (pen ? 0.018 : W ? 0.1 : 0.085) * Math.pow(1 - t, 0.5), y = (pen ? -0.02 : 0.02) - 0.05 * t + (rnd(i + 400) - 0.5) * 2 * th, a = mix(-1.0, bar ? 0.15 : -0.45, t) + (rnd(i + 800) - 0.5) * 0.35;
+        list.push({ p: [s * x, y, 0.03 + 0.05 * (1 - t) * rnd(i + 200) - c.bend * x * x], d: [s * Math.cos(a), Math.sin(a), 0.2], l: (pen ? 0.05 : W ? 0.24 : 0.13) + rnd(i + 60) * (pen ? 0.02 : 0.06), r: pen ? 0.005 : 0.0065, bend: [0, bar ? 0.9 * t * t : -0.1, -0.2] });
       }
-      const h = mesh(hairs(list), mat(it.color, 0.65, { side: T.DoubleSide }));
+      const h = mesh(hairs(list), mat(it.color, 0.9, { side: T.DoubleSide, specularIntensity: 0.15 }));
       g.add(h);
       return { node: g, pose: v => { h.position.y = clamp(v.mouth, 0, 100) / 100 * 0.04; } };
     }
   };
 
+  const MAKERS = Object.assign({}, MAKE, PROPS.MAKE);
+
   /* ---------------------------------------------------------------- PLACING */
-  const solids = (e) => { const l = []; e.root.traverse(o => { if (o.isMesh && !o.userData.decal && o.visible) l.push(o); }); return l; };
+  // How far forward the face comes at each place, from one look at all the triangles
+  function relief(tris, U) {
+    const N = 96, R = 1.6, z = new Float32Array(N * N).fill(-9), g = (c) => (c / U / R * 0.5 + 0.5) * (N - 1);
+    for (let i = 0; i < tris.length; i += 9) {
+      const X = [0, 3, 6].map(k => g(tris[i + k])), Y = [1, 4, 7].map(k => g(tris[i + k])), Z = [2, 5, 8].map(k => tris[i + k] / U), d = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
+      if (Math.abs(d) < 1e-9) continue;
+      for (let y = Math.max(0, Math.ceil(Math.min(...Y))); y <= Math.min(N - 1, Math.max(...Y)); y++) for (let x = Math.max(0, Math.ceil(Math.min(...X))); x <= Math.min(N - 1, Math.max(...X)); x++) {
+        const b = ((x - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (y - Y[0])) / d, c = ((X[1] - X[0]) * (y - Y[0]) - (x - X[0]) * (Y[1] - Y[0])) / d;
+        if (b >= -1e-6 && c >= -1e-6 && b + c <= 1.000001) { const q = Z[0] + (Z[1] - Z[0]) * b + (Z[2] - Z[0]) * c; if (q > z[y * N + x]) z[y * N + x] = q; }
+      }
+    }
+    // Beside the head it keeps curving away
+    for (let pass = 0; pass < 24; pass++) { const f = z.slice(); for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const o = y * N + x; if (f[o] > -9) continue; const m = Math.max(f[o - 1], f[o + 1], f[o - N], f[o + N]); if (m > -9) z[o] = m - 0.11; } }
+    return (x, y) => { const a = clamp(g(x * U), 0, N - 1.001), b = clamp(g(y * U), 0, N - 1.001), i = Math.floor(a), j = Math.floor(b), s = a - i, t = b - j, o = j * N + i; return Math.max(-1, mix(mix(z[o], z[o + 1], s), mix(z[o + N], z[o + N + 1], s), t)); };
+  }
+  // What an accessory needs to know about the head, in units of half its width
+  function fit(e, F, half, U) {
+    const L = e.head, b = e.bodyRig, front = relief(skinTris(e, F), U);
+    let skull = { rx: half.x / U, ry: half.y / U * 0.72, rz: half.z / U, cy: half.y / U * 0.28, cz: 0 };
+    if (L) { const sk = 1 + L.skull * 0.13, w = 1 + L.width * 0.14; skull = { rx: 0.79 * w * sk / 0.8, ry: (0.86 * sk + 0.05 * (L.foreTall || 0)) / 0.8, rz: 0.97 * sk / 0.8, cy: (0.36 + 0.08 * (sk - 1) + 0.05 + 0.03 * (L.foreTall || 0)) / 0.8, cz: -0.15 }; }
+    const r = L ? (0.43 + 0.07 * L.neck) * 1.04 / 0.8 : 0.5, y = L ? -1.75 : -half.y / U * 1.02, z = L ? -0.34 : -0.1;
+    // On a body a necklace lies on the chest
+    const lean = (d) => { if (!b) return 0; const q = BODY.front(b, (y - d) * 0.8 - 0.05) / 0.8; return Math.max(0, q - z - r); };
+    return { skull, front, wide: half.x / U, eyeY: L ? 0.125 : 0.1, mouthY: L ? -0.81 : -0.6, neck: { r, y, z, lean } };
+  }
+  // Ties loose hairs or a small thing to the skin under it, so the muscles carry it along
+  function near(S, x, y, z) { let b = 0, best = 1e9; for (let i = 0; i < S.info.length; i++) { const o = i * 3, dx = S.pos[o] - x, dy = S.pos[o + 1] - y, dz = S.pos[o + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < best) { best = d; b = i; } } return b; }
+  function stickHairs(e, m, hold) {
+    const T = three(), S = e.headRig.S, p = m.geometry.attributes.position, rest = p.array.slice(), n = 15, v = new T.Vector3(), of = new Uint32Array(p.count / n);
+    e.partHost.updateMatrixWorld(true);
+    const L = e.partHost.matrixWorld.clone().invert().multiply(m.matrixWorld), inv = new T.Matrix3().setFromMatrix4(L.clone().invert());
+    for (let i = 0; i < of.length; i++) { v.set(rest[i * n * 3 + 3], rest[i * n * 3 + 4], rest[i * n * 3 + 5]).applyMatrix4(L); of[i] = near(S, v.x, v.y - 0.05, v.z); }
+    return () => { const A = e.headRig.geo.attributes.position.array; for (let i = 0; i < of.length; i++) { const o = of[i] * 3; v.set(A[o] - S.pos[o], A[o + 1] - S.pos[o + 1], A[o + 2] - S.pos[o + 2]).applyMatrix3(inv); for (let k = 0; k < n; k++) { const q = (i * n + k) * 3; p.array[q] = rest[q] + v.x; p.array[q + 1] = rest[q + 1] + v.y; p.array[q + 2] = rest[q + 2] + v.z; } } p.needsUpdate = true; };
+  }
+  function stickThing(e, hold) { const S = e.headRig.S, at = hold.position.clone(), o = near(S, at.x, at.y - 0.05, at.z) * 3; return () => { const A = e.headRig.geo.attributes.position.array; hold.position.set(at.x + A[o] - S.pos[o], at.y + A[o + 1] - S.pos[o + 1], at.z + A[o + 2] - S.pos[o + 2]); }; }
+  const solids = (e) => { if (e.head && e.headRig) return [e.headRig.group.children[0]]; const l = []; e.root.traverse(o => { if (o.isMesh && !o.userData.decal && o.visible) l.push(o); }); return l; };
   function drop(e, F, from, dir) {
     const T = three(), rc = new T.Raycaster(), o = new T.Vector3(...from).applyMatrix4(F), t = new T.Vector3(...from).add(new T.Vector3(...dir)).applyMatrix4(F), list = solids(e);
     list.forEach(m => { if (m.isSkinnedMesh) { m.computeBoundingSphere(); m.computeBoundingBox(); } });
@@ -290,7 +331,8 @@ window.StudioFaceParts = function (api) {
     if (!e.partHost) return;
     e.partHost.parent && e.partHost.parent.remove(e.partHost);
     e.partHost.traverse(o => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
-    e.partHost = null; e.partPose = [];
+    (e.partMore || []).forEach(g => { g.removeFromParent(); g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach(m => m.dispose()); } }); });
+    e.partHost = null; e.partPose = []; e.partMore = [];
   }
   function build(e) {
     if (building) return;
@@ -314,75 +356,154 @@ window.StudioFaceParts = function (api) {
       host.updateMatrixWorld(true);
       e.partHost = host; e.partPose = [];
       const F = host.matrixWorld, mid = drop(e, F, [0, -half.y * 0.1, half.z * 4], [0, 0, -1]), skin = e.head ? e.head.skin : skinColour(e, mid && mid.hit), frontZ = mid ? mid.at.z : half.z;
+      const hat = e.parts.items.find(i => i.type === 'hat'), cap = hat && PROPS.COVER[hat.style] || (e.parts.items.some(i => i.type === 'mask' && i.style === 'Ninja') ? 0.5 : undefined); let FIT = null;
       e.parts.items.forEach(it => {
-        const ty = TYPES[it.type], sides = ty.pair ? [1, -1] : [0];
+        const ty = TYPES[it.type]; if (ty.on && ty.on !== 'ear') { wearProp(e, it, ty, host, F, half, U, FIT = FIT || fit(e, F, half, U)); return; }
+        const sides = ty.pair ? [1, -1] : [0];
         if (ty.grows) {
-          const geo = HEADS.grow(skinTris(e, F), half, ty.grows, it.style, it.size, it);
+          const geo = HEADS.grow(skinTris(e, F), half, ty.grows, it.style, it.size, { ...it, cap: it.type === 'hair' && cap !== undefined ? cap * U : undefined });
           if (!geo) return;
-          const m = mesh(geo, mat(it.color, 0.42, { side: T.DoubleSide, vertexColors: true, sheen: 0.35, sheenRoughness: 0.4, sheenColor: new T.Color(it.color).lerp(new T.Color('#ffffff'), 0.08), specularIntensity: 0.45 }));
+          const m = mesh(geo, mat(it.color, 0.42, { side: T.DoubleSide, vertexColors: true, sheen: 0.3, sheenRoughness: 0.4, sheenColor: new T.Color(it.color), specularIntensity: 0.12 + 0.4 * new T.Color(it.color).getHSL({}).l }));
           m.userData = { decal: true, part: it.id }; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
           host.add(m);
           if (e.head && it.type === 'beard') e.partPose.push(HEADS.follow(e.headRig, m));
           return;
         }
         sides.forEach(s => {
-          const ear = it.type === 'ears', top = ear && TOP.has(it.style), x = ty.pair ? s * it.x * it.gap : it.x;
+          const ring = it.type === 'earring', lobe = ring ? e.parts.items.find(i => i.type === 'ears') : null, ear = it.type === 'ears' || ring, top = ear && TOP.has(it.style), off = shift(e, it.type), x = (ty.pair ? s * it.x * it.gap : it.x) * off.w + (ty.pair ? s : 0) * off.x / half.x, own = it.size * off.size;
           let d, n = new T.Vector3(0, 0, 1);
           if (top) { d = drop(e, F, [s * half.x * 0.5 * it.gap, half.y * 4, it.x * half.z], [0, -1, 0]); n = new T.Vector3(s * 0.12, 0, 1); }
-          else if (ear) { d = drop(e, F, [s * half.x * 4, it.y * half.y, (it.x - 0.05) * half.z], [-s, 0, 0]); n = new T.Vector3(s, 0, 0.42); }
+          else if (ear) { const q = lobe && !TOP.has(lobe.style) ? lobe : it; d = drop(e, F, [s * half.x * 4, q.y * half.y, (q.x - 0.05) * half.z], [-s, 0, 0]); n = new T.Vector3(s, 0, 0.42); }
           else {
-            d = drop(e, F, [x * half.x, it.y * half.y, half.z * 4], [0, 0, -1]);
+            d = drop(e, F, [x * half.x, it.y * half.y + off.y, half.z * 4], [0, 0, -1]);
             if (d) { const nn = d.hit.face.normal.clone().transformDirection(d.hit.object.matrixWorld).transformDirection(F.clone().invert()); if (nn.z > 0.15) n.lerp(nn, it.type === 'glasses' ? 0 : it.type === 'eyes' ? 0.35 : 0.6); n.y *= 0.5; }
           }
-          if (e.head && it.type === 'eyes' && d) { const r = 0.225 * U * it.size; d.at.z -= r * (it.style === 'Dot' ? -0.05 : 0.16); n = new T.Vector3(s * 0.1, 0, 1); }
+          if (e.head && it.type === 'eyes' && d) { const r = 0.225 * U * own; d.at.z -= r * (it.style === 'Dot' ? -0.05 : 0.16); n = new T.Vector3(s * 0.1, 0, 1); }
           const at = d ? d.at : new T.Vector3(top ? s * half.x * 0.5 * it.gap : ear ? s * half.x : x * half.x, top ? half.y : it.y * half.y, ear ? 0 : frontZ * 0.9);
           if (it.type === 'glasses') at.z = Math.max(at.z, frontZ * 0.96);
           if (top) at.y += it.y * half.y * 0.4;
           // How far the head curves away beside a wide part
           let bend = 0;
           if (it.type === 'mouth' || it.type === 'tash') { const o = 0.36 * U * it.size, q = drop(e, F, [at.x + o, at.y, half.z * 4], [0, 0, -1]); if (q) bend = clamp((at.z - q.at.z) / U / Math.pow(o / U, 2), 0, 3); }
-          const made = MAKE[it.type](it, { skin, bend: bend * it.size, wide: half.x / U / it.size, deep: half.z / U / it.size }), hold = new T.Group();
+          const made = MAKERS[it.type](it, { skin, bend: bend * it.size, wide: half.x / U / it.size, deep: half.z / U / it.size }), hold = new T.Group();
           hold.position.copy(at);
           n.normalize();
           const up = new T.Vector3(0, 1, 0), sideways = up.clone().cross(n).normalize();
           hold.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(sideways, n.clone().cross(sideways), n));
-          hold.rotateZ((s < 0 ? -1 : 1) * it.turn * Math.PI / 180 - (top ? s * 0.22 : 0));
-          hold.scale.setScalar(U * it.size);
+          hold.userData = { type: it.type, s }; hold.rotateZ((s < 0 ? -1 : 1) * (it.turn + off.turn) * Math.PI / 180 - (top ? s * 0.22 : 0));
+          hold.scale.setScalar(U * own * (lobe ? lobe.size : 1));
           // The left one is a mirror image
           const flip = made.side ? s > 0 : s < 0;
           if (flip) { made.node.scale.x *= -1; }
           hold.add(made.node);
           hold.traverse(o => { if (o.isMesh) { o.userData = { decal: true, part: it.id }; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
           host.add(hold);
+          const stuck = e.head && (it.type === 'brows' || it.type === 'tash');
+          if (stuck) { hold.updateMatrixWorld(true); hold.traverse(o => { if (o.isMesh) e.partPose.push(stickHairs(e, o, hold)); }); return; }
           e.partPose.push(v => made.pose(e.head && it.type === 'eyes' ? { ...v, blink: 20 + 0.8 * clamp(v.blink, 0, 100) - 14 * clamp(v.brow, 0, 100) / 100 } : v, flip ? -1 : 1));
         });
       });
+      if (e.head && e.head.fuzz > 0) { const g = HEADS.grow(skinTris(e, F), half, 'fuzz', '', e.head.fuzz); if (g) { const m = mesh(g, mat(new T.Color(skin).lerp(new T.Color('#ffe9d0'), 0.12), 1, { side: T.DoubleSide, specularIntensity: 0, transparent: true, opacity: 0.3, depthWrite: false })); m.userData = { decal: true, part: 'fuzz' }; m.frustumCulled = false; host.add(m); e.partPose.push(HEADS.follow(e.headRig, m)); } }
       pose(e);
   }
+  // The shape of the face also decides where eyes, eyebrows and glasses sit
+  function shift(e, type, look) {
+    const L = look || e.head, o = { x: 0, y: 0, w: 1, size: 1, turn: 0 }; if (!L) return o;
+    if (type === 'eyes' || type === 'brows') { o.w = 1 + L.width * 0.14; o.x = 0.045 * (L.eyeWide || 0); o.y = 0.05 * (L.eyeHigh || 0) + (type === 'brows' ? 0.05 * (L.browHigh || 0) : 0); o.size = type === 'eyes' ? 1 + 0.24 * (L.eyeSize || 0) : 1 + 0.08 * (L.eyeSize || 0); o.turn = 7 * (L.eyeTilt || 0); if (type === 'brows') o.y += 0.03 * Math.max(0, L.eyeSize || 0); }
+    if (type === 'glasses') o.y = 0.05 * (L.eyeHigh || 0);
+    if (type === 'tash') o.y = 0.06 * (L.mouthHigh || 0);
+    return o;
+  }
+  // While the face is pulled, its eyes come along until the new ones are made
+  function slide(e, look) {
+    if (!e.partHost) return;
+    e.partHost.children.forEach(h => { const u = h.userData; if (u.type !== 'eyes') return; if (!u.home) u.home = { p: h.position.clone(), z: h.rotation.z, s: h.scale.x, was: shift(e, 'eyes') }; const a = u.home.was, b = shift(e, 'eyes', look), s = u.s; h.position.set(u.home.p.x * b.w / a.w + s * (b.x - a.x), u.home.p.y + b.y - a.y, u.home.p.z - 0.045 * ((look.eyeDeep || 0) - (e.head.eyeDeep || 0))); h.scale.setScalar(u.home.s * b.size / a.size); h.rotation.z = u.home.z + s * (b.turn - a.turn) * Math.PI / 180; });
+  }
+  function wearProp(e, it, ty, host, F, half, U, c) {
+    const T = three(), made = MAKERS[it.type](it, c), hold = new T.Group(), R = e.bodyRig, M = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z), side = ty.on === 'R' || ty.on === 'L';
+    const tie = (role, at) => { const g = new T.Group(), p = R.at[role]; g.matrixAutoUpdate = false; g.matrix.copy(M(-p[0], -p[1], -p[2]).multiply(at)); R.by[role].add(g); g.add(hold); e.partMore.push(g); };
+    hold.add(made.node);
+    hold.scale.setScalar(U * it.size);
+    if (side) { if (!R) return; tie(ty.on + 'Hand', BODY.grip(R, ty.on)); hold.rotation.y = it.turn * Math.PI / 180; }
+    else if (ty.on === 'back') { if (!R) return; const y = R.P.T(-3.05); tie('chest', M(0, y, BODY.front(R, y, -1) - 0.06).multiply(new T.Matrix4().makeRotationY(Math.PI))); hold.position.y = it.y * 0.8; }
+    else if (ty.on === 'neck' && R) { tie('chest', M(0, -0.05, 0)); hold.position.y = it.y * 0.4; }
+    else if (ty.on === 'face') {
+      const d = drop(e, F, [it.x * half.x, it.y * half.y, half.z * 4], [0, 0, -1]);
+      hold.position.copy(d ? d.at : new T.Vector3(it.x * half.x, it.y * half.y, half.z));
+      if (d) { const n = d.hit.face.normal.clone().transformDirection(d.hit.object.matrixWorld).transformDirection(F.clone().invert()); n.y *= 0.4; n.z = Math.max(n.z, 0.3); n.normalize(); const s = new T.Vector3(0, 1, 0).cross(n).normalize(); if (!['Nose ring', 'Lip ring', 'Septum ring', 'Lollipop', 'Pipe', 'Rose in the teeth', 'Clown nose'].includes(it.style)) hold.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(s, n.clone().cross(s), n)); }
+      hold.rotateZ(it.turn * Math.PI / 180);
+      host.add(hold);
+      if (e.head) e.partPose.push(stickThing(e, hold));
+    } else { hold.position.set(it.x * half.x * 0.6, it.y * half.y * 0.6, 0); hold.rotation.z = it.turn * Math.PI / 180; host.add(hold); }
+    hold.traverse(o => { if (o.isMesh) { o.userData = { decal: true, part: it.id }; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+    if (made.pose) e.partPose.push(v => made.pose(v, 1, state.anim.frame));
+  }
   function pose(e) { if (e.headRig) HEADS.shape(e.headRig, values(e)); if (e.partPose) { const v = values(e); e.partPose.forEach(p => p(v)); } }
-  const stamp = (e) => (e.rig ? 'r' + (e.bones || []).length + e.rig.H : 'n') + JSON.stringify(e.parts || null);
+  const stamp = (e) => (e.bodyFor || '') + (e.rig ? 'r' + (e.bones || []).length + e.rig.H : 'n') + JSON.stringify(e.parts || null);
   // Called whenever the scene is placed: builds parts that changed, or whose skeleton did
   function check(e) {
+    if (e.head && !e.body && e.parts && e.parts.items.some(i => TYPES[i.type].body)) e.body = bodyFor(e);
     if (e.head && e.headFor !== JSON.stringify(e.head)) reshape(e);
+    if (e.head && (e.body || e.bodyRig) && e.bodyFor !== bodyKey(e)) rebody(e);
     if (!building && (e.parts || e.partHost) && e.partsFor !== stamp(e)) build(e);
   }
   // Sculpts the head again after a slider moves, or after undo
   function reshape(e) {
     const old = e.headRig, h = HEADS.make(e.head);
     e.headFor = JSON.stringify(e.head);
-    h.group.position.copy(old ? old.group.position : e.root.children[0].position);
-    if (old) { e.root.remove(old.group); HEADS.dispose(old); }
-    e.root.add(h.group);
+    if (!e.home) e.home = { base: e.base, at: e.root.children[0].position.toArray() };
+    if (old) { old.group.removeFromParent(); HEADS.dispose(old); }
     e.headRig = h;
+    seat(e);
     if (e.look !== 'original') api.applyLook(e);
     HEADS.shape(h, values(e));
+    if (e.muscles) showMuscles(e, true);
     e.partsFor = null;
   }
-  function addHead(name) {
+  // The head sits on its own, or on the head bone of its body
+  function seat(e) {
+    const g = e.headRig.group, R = e.bodyRig;
+    if (R) { const p = R.at.head; g.position.set(-p[0], -p[1], -p[2]); R.by.head.add(g); BODY.neck(R, e.headRig); } else { g.position.fromArray(e.home.at); e.root.add(g); }
+  }
+  const holds = (e, t) => !!(e.parts && e.parts.items.some(i => i.type === t));
+  const hairOf = (e) => ((e.parts && e.parts.items.find(i => i.type === 'hair' || i.type === 'brows')) || {}).color;
+  const bodyKey = (e) => e.body ? JSON.stringify([e.body, e.head.neck, e.head.skin, hairOf(e), holds(e, 'held'), holds(e, 'held2')]) : '';
+  const bodyFor = (e) => Object.assign({}, BODY.BASE, e.dress || BODY.FOR[(e.name || '').replace(/ \d+$/, '')] || {});
+  // Builds the body, or takes it away. The pose stays, because the bones are always the same ones
+  function rebody(e) {
+    const old = e.bodyRig, first = !old;
+    clear(e);
+    e.bodyFor = bodyKey(e);
+    api.rebone(e, () => {
+      e.headRig.group.removeFromParent();
+      if (old) { old.fig.removeFromParent(); BODY.dispose(old); }
+      e.bodyRig = null; e.headRig.neck = null; e.headRig.neckMoved = null;
+      if (e.body) {
+        const R = e.bodyRig = BODY.make(e.body, { neck: e.head.neck, skin: e.head.skin, hairColor: hairOf(e), scatter: HEADS.scatter, slopes: HEADS.pores().tex() }, { L: holds(e, 'held2'), R: holds(e, 'held') });
+        R.fig.position.set(0, R.tall / 2 - 1.24, 0.25);
+        e.base = 1 / R.tall;
+        e.root.add(R.fig);
+      } else e.base = e.home.base;
+      seat(e);
+    });
+    if (first && e.body) api.standing(e);
+    e.partsFor = null;
+  }
+  // Puts a body on or takes it off, keeping the figure a sensible size in the picture
+  function setBody(e, on) {
+    if (!!e.body === !!on) return;
+    if (on) { e.body = bodyFor(e); Object.assign(e, { s: 1.62, py: 0, rx: 0, rz: 0 }); }
+    else { delete e.body; e.parts.items = e.parts.items.filter(i => !TYPES[i.type].body); Object.assign(e, { s: 1, py: -0.05 }); }
+    e.partsFor = null; state.obj3DDirty = true;
+  }
+  function showMuscles(e, on) { e.muscles = on; const h = e.headRig; if (!h) return; if (h.view) { h.view.removeFromParent(); h.view = null; } if (on) { h.view = window.StudioMuscles.show(three(), h); h.group.add(h.view); h.view.userData.sync(); } }
+  function addHead(name, change) {
     if (!api.threeReady()) return;
-    const t = HEADS.TYPES[name], look = Object.assign({}, HEADS.BASE, t.look), h = HEADS.make(look), e = api.make3DEntry(name, 'model', h.group, { s: 1, rough: 0.52 });
+    const t = HEADS.TYPES[name] || HEADS.TYPES.Woman, look = Object.assign({}, HEADS.BASE, t.look), h = HEADS.make(look), e = api.make3DEntry(name, 'model', h.group, { s: 1, rough: 0.52 });
     Object.assign(e, { head: look, headFor: JSON.stringify(look), headRig: h, parts: { items: t.parts.map(a => fresh(...a)) } });
+    e.home = { base: e.base, at: h.group.position.toArray() };
     placeEyes(e);
+    if (change) change(e);
     let n = 1;
     while (state.objs3D.some(q => q.name === e.name)) e.name = name + ' ' + (++n);
     api.addEntry3D(e);
@@ -419,7 +540,7 @@ window.StudioFaceParts = function (api) {
     e.partsFor = null; state.obj3DDirty = true;
   }
   // On a built-in head the eyes belong in the sockets
-  function placeEyes(e) { e.parts.items.forEach(i => { if (i.type === 'eyes') { i.x = +(HEADS.EYE.x * (1 + e.head.width * 0.14) / 0.8).toFixed(3); i.y = 0.083; i.size *= i.style === 'Dot' ? 1 : i.style === 'Big' ? 0.72 : 0.8; } if (i.type === 'brows') { i.x = 0.4; i.y = 0.255; i.size *= 0.82; } if (i.type === 'ears') { i.x = -0.1; i.y = -0.02; i.size *= 0.92; } if (i.type === 'glasses') { i.y = 0.09; i.size = 0.95; } if (i.type === 'tash') { i.y = -0.4; i.size = 0.8; } }); }
+  function placeEyes(e) { e.parts.items.forEach(i => { if (i.type === 'eyes') { i.x = +(HEADS.EYE.x / 0.8).toFixed(3); i.y = 0.083; i.size *= i.style === 'Dot' ? 1 : i.style === 'Big' ? 0.72 : 0.8; } if (i.type === 'brows') { i.x = 0.4; i.y = 0.255; i.size *= 0.82; } if (i.type === 'ears') { i.x = -0.1; i.y = -0.02; i.size *= 0.92; } if (i.type === 'glasses') { i.y = 0.09; i.size = 0.95; } if (i.type === 'tash') { i.y = -0.4; i.size = 0.8; } }); }
 
   /* ---------------------------------------------------------------- PANEL */
   const target = () => { const e = sel3D(); return e && e.kind !== 'light' ? e : null; };
@@ -427,7 +548,9 @@ window.StudioFaceParts = function (api) {
   const done = () => { state.obj3DDirty = true; render(); syncPanel(); api.refreshFaceTab(); api.commitSoon(); };
   function fresh(type, style, color, size) {
     const t = TYPES[type], id = 'p' + Math.random().toString(36).slice(2, 8);
-    return { id, type, style: style || t.styles[0], color: color || t.color, x: t.x, y: type === 'ears' && !TOP.has(style || '') ? 0.02 : t.y, size: size || 1, gap: 1, turn: 0 };
+    const at = t.at && t.at[style || t.styles[0]];
+    if (at) return { id, type, style: style || t.styles[0], color: color || t.color, x: at[0], y: +(at[1] * 0.667).toFixed(3), size: size || 1, gap: 1, turn: 0 };
+    return { id, type, style: style || t.styles[0], color: color || PROPS.TINT[style || t.styles[0]] || t.color, x: t.x, y: type === 'ears' && !TOP.has(style || '') ? 0.02 : t.y, size: size || 1, gap: 1, turn: 0 };
   }
   function add(type) {
     const e = target();
@@ -437,9 +560,12 @@ window.StudioFaceParts = function (api) {
     if (was) { selPart = was.id; syncPanel(); return; }
     const it = fresh(type);
     if (e.head) placeEyes({ head: e.head, parts: { items: [it] } });
+    if (TYPES[type].body && !e.head) { api.showToast('Only the built-in people have hands and a back'); return; }
     e.parts.items.push(it);
     selPart = it.id;
+    if (TYPES[type].body && !e.body) setBody(e, true);
     done();
+    if (type === 'held' || type === 'held2') { api.holdPose(e, type === 'held' ? 'R' : 'L'); render(); }
   }
   function preset(name) {
     const e = target();
@@ -462,7 +588,8 @@ window.StudioFaceParts = function (api) {
     const e = target(), it = item(), list = $('partList');
     $('faceSec').classList.toggle('hidden', !e);
     $('headShape').classList.toggle('hidden', !e || !e.head);
-    if (e && e.head) { $('headSkinColor').value = e.head.skin; $('headLipColor').value = e.head.lip; HEADS.SLIDERS.forEach(([k]) => { const s = $('param-head-' + k); if (document.activeElement !== s) s.value = e.head[k]; }); }
+    syncBody(e); api.facesSync();
+    if (e && e.head) { $('headSkinColor').value = e.head.skin; $('headLipColor').value = e.head.lip; $('headTeeth').value = e.head.teeth || 'Natural'; HEADS.SLIDERS.forEach(([k]) => { const s = $('param-head-' + k); if (document.activeElement !== s) s.value = e.head[k] === undefined ? HEADS.BASE[k] : e.head[k]; }); }
     list.textContent = '';
     if (!e) return;
     ((e.parts && e.parts.items) || []).forEach(p => {
@@ -480,7 +607,7 @@ window.StudioFaceParts = function (api) {
     if (!it) return;
     const t = TYPES[it.type], st = $('partStyles');
     st.textContent = '';
-    t.styles.forEach(s => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = s; b.setAttribute('aria-pressed', it.style === s); b.addEventListener('click', () => { it.style = s; done(); }); st.append(b); });
+    t.styles.forEach(s => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = s; b.setAttribute('aria-pressed', it.style === s); b.addEventListener('click', () => { it.style = s; if (PROPS.TINT[s] && t.on) it.color = PROPS.TINT[s]; if (t.at) { it.x = t.at[s][0]; it.y = +(t.at[s][1] * 0.667).toFixed(3); } done(); }); st.append(b); });
     $('partTint').textContent = t.tint;
     $('partColor').value = it.color || (e.partHost ? '#d9a184' : '#d9a184');
     [['partSize', it.size], ['partGap', it.gap], ['partX', it.x], ['partY', it.y], ['partTurn', it.turn]].forEach(([k, v]) => { const s = $('param-' + k); if (document.activeElement !== s) s.value = v; $('val-' + k).textContent = +(+v).toFixed(2); });
@@ -494,6 +621,7 @@ window.StudioFaceParts = function (api) {
   $('partColor').addEventListener('input', (ev) => { const it = item(); if (it) { it.color = ev.target.value; done(); } });
   const chips = (host, names, fn) => names.forEach(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = t; b.addEventListener('click', () => fn(v)); $(host).append(b); });
   chips('addHeads', Object.keys(HEADS.TYPES).map(n => [n, n]), addHead);
+  const folds = Object.entries(HEADS.GROUPS).map(([name, keys]) => { const d = document.createElement('details'), s = document.createElement('summary'), h = document.createElement('h4'), b = document.createElement('div'); d.className = 'sec'; b.className = 'sec-body grid2'; h.textContent = name; s.append(h); d.append(s, b); $('headSliders').append(d); return [keys, b]; });
   HEADS.SLIDERS.forEach(([k, label, a = -1.5, b = 1.5]) => {
     const d = document.createElement('div'), l = document.createElement('label'), s = document.createElement('input');
     l.textContent = label; l.htmlFor = s.id = 'param-head-' + k; s.type = 'range'; s.className = 'slider'; s.min = a; s.max = b; s.step = 0.05;
@@ -501,18 +629,42 @@ window.StudioFaceParts = function (api) {
     let t = 0;
     s.addEventListener('input', () => { const e = target(); if (!e || !e.head) return; e.head[k] = +s.value; clearTimeout(t); t = setTimeout(done, 60); });
     d.append(l, s);
-    $('headSliders').append(d);
+    folds.find(([l]) => l.includes(k))[1].append(d);
   });
   [['headSkinColor', 'skin'], ['headLipColor', 'lip']].forEach(([id, k]) => $(id).addEventListener('change', (ev) => { const e = target(); if (e && e.head) { e.head[k] = ev.target.value; done(); } }));
+  HEADS.TEETH.forEach(n => { const o = document.createElement('option'); o.value = o.textContent = n; $('headTeeth').append(o); });
+  $('headTeeth').addEventListener('change', (ev) => { const e = target(); if (e && e.head) { e.head.teeth = ev.target.value; done(); } });
   chips('facePresets', Object.keys(PRESETS).map(n => [n, n]), preset);
   chips('facePresets', [['', 'Surprise me']], surprise);
-  chips('partAdd', Object.keys(TYPES).map(k => [k, TYPES[k].label]), add);
+  chips('partAdd', Object.keys(TYPES).filter(k => !TYPES[k].on).map(k => [k, TYPES[k].label]), add);
+  chips('propAdd', Object.keys(TYPES).filter(k => TYPES[k].on).map(k => [k, TYPES[k].label]), add);
+
+  /* The body: a button to put it on, then its shape and its clothes */
+  const bodySet = (k, v) => { const e = target(); if (!e || !e.body) return; e.body[k] = v; done(); };
+  BODY.SLIDERS.concat([['soft', 'Softness', 0, 100]]).forEach(([k, label, a = -1.5, b = 1.5]) => {
+    const d = document.createElement('div'), l = document.createElement('label'), s = document.createElement('input'); let t = 0;
+    l.textContent = label; l.htmlFor = s.id = 'param-body-' + k; s.type = 'range'; s.className = 'slider'; s.min = a; s.max = b; s.step = k === 'soft' ? 1 : 0.05;
+    s.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => bodySet(k, +s.value), 90); });
+    d.append(l, s); $('bodySliders').append(d);
+  });
+  [['top', BODY.TOPS], ['bottom', BODY.BOTTOMS], ['shoes', BODY.SHOES]].forEach(([k, l]) => { l.forEach(n => { const o = document.createElement('option'); o.textContent = o.value = n; $('body-' + k).append(o); }); $('body-' + k).addEventListener('change', (ev) => bodySet(k, ev.target.value)); });
+  ['topColor', 'bottomColor', 'shoeColor'].forEach(k => $('body-' + k).addEventListener('change', (ev) => bodySet(k, ev.target.value)));
+  $('btnBody').addEventListener('click', () => { const e = target(); if (e && e.head) { setBody(e, !e.body); done(); api.refresh3D(); } });
+  function syncBody(e) {
+    const on = !!(e && e.head && e.body);
+    $('bodySec').classList.toggle('hidden', !e || !e.head);
+    $('btnBody').textContent = on ? 'Take the body away' : 'Give this head a body';
+    $('bodyEdit').classList.toggle('hidden', !on);
+    if (!on) return;
+    BODY.SLIDERS.concat([['soft']]).forEach(([k]) => { const s = $('param-body-' + k); if (document.activeElement !== s) s.value = e.body[k]; });
+    ['top', 'bottom', 'shoes', 'topColor', 'bottomColor', 'shoeColor'].forEach(k => { $('body-' + k).value = e.body[k]; });
+  }
 
   /* Dragging a part on the picture: it slides over the surface, and a pair stays mirrored */
   function grab(hit) { const id = hit && hit.object.userData.part, e = target(); if (!id || !e || !e.parts || !e.parts.items.some(i => i.id === id)) return false; selPart = id; syncPanel(); return true; }
   function dragTo(ray) {
     const e = target(), it = item();
-    if (!e || !it || !e.partHost) return;
+    if (!e || !it || !e.partHost || (TYPES[it.type].on && TYPES[it.type].on !== 'face')) return;
     const T = three(), rc = new T.Raycaster();
     rc.ray.copy(ray);
     const hit = rc.intersectObjects(solids(e), false)[0], fr = e.partHost;
@@ -542,5 +694,5 @@ window.StudioFaceParts = function (api) {
     z.normalize();
     api.lookAt(c, Math.max(e.partHalf.x, e.partHalf.y) * k, Math.atan2(z.x, z.z) * 180 / Math.PI, Math.asin(clamp(z.y, -1, 1)) * 180 / Math.PI * 0.6);
   });
-  return { addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset };
+  return { slide, HEADS, BODY, PROPS, TYPES, fresh, placeEyes, setBody, bodyFor, target, done, showMuscles, addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset };
 };

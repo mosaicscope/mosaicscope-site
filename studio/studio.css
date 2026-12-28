@@ -300,3 +300,23 @@ textarea.field { resize: vertical; font: inherit; color: inherit; }
   .roll { position: fixed; inset: 22dvh 0 0; z-index: 70; height: auto; padding: 6px 8px; overflow-y: auto; }
   .roll-grid { min-height: 150px; }
 }
+
+/* Faces and set pieces: a picture and a name in every cell. faces.webp holds 20 faces across, 96 px each */
+.dialog.faces { width: min(820px, calc(100vw - 24px)); }
+.face-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; grid-auto-rows: max-content; height: min(52dvh, 520px); overflow-y: auto; align-content: start; }
+#startList { height: auto; overflow: visible; }
+.face-grid.mine { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.face { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; padding: 4px; border: 1px solid transparent; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.face:hover, .face:focus-visible { border-color: var(--edge); background: var(--raise, #ffffff14); }
+.face i { flex: none; width: 96px; height: 96px; border-radius: 8px; background: #56606c url(faces.webp); }
+.face i.set { background-image: url(set.webp); }
+#obj3DList { max-height: 260px; overflow-y: auto; }
+.face img { width: 96px; height: 96px; border-radius: 8px; }
+.face span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.face-mine { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--edge); border-radius: 8px; }
+
+/* On a phone the kinds are one row to swipe, so the pictures get the room */
+@media (max-width: 767px) {
+  #setKinds, #facesKinds { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
+  #setKinds > .btn, #facesKinds > .btn { flex: none; }
+}

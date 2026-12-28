@@ -341,11 +341,23 @@
 
       <!-- 3D -->
       <div id="panel3D" class="tool-body hidden">
+        <h3>Press one and watch</h3>
+        <div id="startList" class="face-grid" role="group" aria-label="Ready-made starts"></div>
         <button type="button" id="btnEasyHead" class="btn primary block">Make a talking head</button>
+        <button type="button" id="btnWorlds" class="btn primary block">Build a world</button>
+        <button type="button" id="btnSetAdd" class="btn block">Add an object from the big box</button>
+        <div id="setBar" class="stack hidden" role="group" aria-label="The chosen object">
+          <h4 id="setName"></h4>
+          <p class="hint">Drag it over the floor. Small things land on tables.</p>
+          <div class="row"><button type="button" id="setTurn" class="btn">Turn</button><button type="button" id="setBig" class="btn">Bigger</button><button type="button" id="setSmall" class="btn">Smaller</button><button type="button" id="setCopy" class="btn">Copy</button><button type="button" id="setGone" class="btn">Remove</button></div>
+          <label class="fld inline"><input type="color" id="setColor" value="#ffffff" /> Colour</label>
+        </div>
+        <button type="button" id="btnSetClear" class="btn block hidden">Clear the world</button>
         <button type="button" id="btnImport3D" class="btn block">Add a 3D model</button>
         <div class="stack">
           <h4 id="headsTitle">Heads that can talk</h4>
           <div id="addHeads" class="chips" role="group" aria-labelledby="headsTitle"></div>
+          <div class="row"><button type="button" id="btnFacesAdd" class="btn small primary">Pick from 360 faces</button><button type="button" id="btnMine" class="btn small hidden">My characters</button></div>
           <h4>Shapes and lights</h4>
         </div>
         <div class="stack" role="group" aria-label="Add a shape or light">
@@ -387,12 +399,22 @@
           <summary><h3>Face</h3></summary>
           <div class="sec-body">
             <div id="headShape" class="hidden stack">
+              <div class="row"><button type="button" id="btnFaces" class="btn small">360 faces</button><button type="button" id="btnSavePerson" class="btn small">Save this character</button></div>
+              <h4 id="shaperTitle">Face shaper</h4>
+              <button type="button" id="btnPull" class="btn primary block" aria-pressed="false">Pull the face into shape</button>
+              <p class="hint hidden" id="pullHint">Drag a dot. Both sides move together. Turn the head to pull the nose, chin or brow forward. Dragging beside the dots turns the view.</p>
+              <div id="faceShapes" class="chips" role="group" aria-label="Face shapes"></div>
+              <div class="row"><button type="button" id="btnMoreFace" class="btn small">Exaggerate</button><button type="button" id="btnLessFace" class="btn small">Soften</button><button type="button" id="btnTwistFace" class="btn small">Small surprise</button><button type="button" id="btnMixWith" class="btn small">Mix with another face</button></div>
+              <div class="ctl hidden" id="mixRow"><div class="ctl-top"><label for="param-mixFace">Your face to the other one</label><span class="val"><span id="val-mixFace">50</span>%</span></div><input type="range" id="param-mixFace" class="slider" min="0" max="100" step="1" value="50" /></div>
               <div class="pair"><label class="fld inline"><input type="color" id="headSkinColor" /> Skin</label><label class="fld inline"><input type="color" id="headLipColor" /> Lips</label></div>
-              <div id="headSliders" class="grid2"></div>
+              <label class="fld">Teeth <select id="headTeeth" class="field"></select></label>
+              <div id="headSliders"></div>
             </div>
             <p class="hint" id="faceHint">Pick a whole face, or add one part at a time.</p>
             <div id="facePresets" class="chips" role="group" aria-label="Whole faces"></div>
             <div id="partAdd" class="chips add" role="group" aria-label="Add a face part"></div>
+            <h4>Accessories</h4>
+            <div id="propAdd" class="chips add" role="group" aria-label="Add an accessory"></div>
             <ul id="partList" class="list"></ul>
             <div id="partEdit" class="hidden stack">
               <div id="partStyles" class="chips" role="group" aria-label="Style"></div>
@@ -421,6 +443,22 @@
               <button type="button" id="btnPartDone" class="btn small">Done</button>
             </div>
             <div class="row"><button type="button" id="btnFaceView" class="btn small">Look at the face</button><button type="button" id="btnFaceFront" class="btn small">Move the face to this side</button></div>
+          </div>
+        </details>
+        <details class="sec hidden" id="bodySec" open>
+          <summary><h3>Body</h3></summary>
+          <div class="sec-body">
+            <button type="button" id="btnBody" class="btn">Give this head a body</button>
+            <div id="bodyEdit" class="hidden stack">
+              <div id="bodySliders" class="grid2"></div>
+              <h4>Clothes</h4>
+              <div class="grid2">
+                <label class="fld">Top <select id="body-top" class="field"></select></label><label class="fld inline"><input type="color" id="body-topColor" /> Top colour</label>
+                <label class="fld">Bottom <select id="body-bottom" class="field"></select></label><label class="fld inline"><input type="color" id="body-bottomColor" /> Bottom colour</label>
+                <label class="fld">Shoes <select id="body-shoes" class="field"></select></label><label class="fld inline"><input type="color" id="body-shoeColor" /> Shoe colour</label>
+              </div>
+              <p class="hint">Poses, motions and the skeleton in Animate work on this body.</p>
+            </div>
           </div>
         </details>
         <details class="sec" open>
@@ -782,6 +820,21 @@
     </div>
   </div>
 
+  <dialog id="setDialog" class="dialog faces" aria-labelledby="setTitle">
+    <h2 id="setTitle">Build your world</h2>
+    <label class="fld">Find something <input type="search" id="setFind" class="field" placeholder="tree, car, cake" /></label>
+    <div id="setKinds" class="chips" role="group" aria-label="Kind of object"></div>
+    <div id="setGrid" class="face-grid"></div>
+    <div class="row"><label class="fld inline"><input type="checkbox" id="setStay" /> Keep this open to add more</label><button type="button" id="setClose" class="btn">Close</button></div>
+  </dialog>
+  <dialog id="facesDialog" class="dialog faces" aria-labelledby="facesTitle">
+    <h2 id="facesTitle">Faces</h2>
+    <p class="hint" id="facesHint"></p>
+    <div id="facesKinds" class="chips" role="group" aria-label="Kind of face"></div>
+    <div id="facesGrid" class="face-grid"></div>
+    <div class="row"><button type="button" id="facesAny" class="btn primary">Surprise me</button><button type="button" id="facesLoad" class="btn">Add a character file</button><button type="button" id="facesClose" class="btn">Close</button></div>
+    <input type="file" id="facesFile" accept=".json" class="hidden" aria-label="Character file" />
+  </dialog>
   <dialog id="exportModal" class="dialog" aria-labelledby="exportTitle">
     <h2 id="exportTitle">Save photo</h2>
     <fieldset><legend>Size</legend><div class="seg">
@@ -859,6 +912,7 @@
   <!-- ===================================================================== -->
   <script src="character.js"></script>
   <script src="scene3d.js"></script>
+  <script src="muscles.js"></script>
   <script src="heads.js"></script>
   <script src="headphysics.js"></script>
   <script src="sculpt.js"></script>
@@ -866,7 +920,12 @@
   <script src="movie.js"></script>
   <script src="voxcore.js"></script>
   <script src="voice.js"></script>
+  <script src="props.js"></script>
+  <script src="body.js"></script>
   <script src="faceparts.js"></script>
+  <script src="faces.js"></script>
+  <script src="setdata.js"></script>
+  <script src="setkit.js"></script>
   <script src="magbig.js"></script>
   <script src="magdata.js"></script>
   <script src="zine.js"></script>
@@ -4021,6 +4080,7 @@
           e.root.position.set(e.px * CAM_HALF_H * aspect, e.py * CAM_HALF_H, e.pz * CAM_HALF_H);
           e.root.visible = !e.hide;
           e.root.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.decal || !!o.userData.part; });
+          if (SE) SE.check(e);
           FP.check(e);
           SC.check(e);
           PH.frame(e);
@@ -4040,6 +4100,9 @@
         R.key.intensity = l.int;
         R.key.color.set(l.color || '#ffffff');
         R.key.shadow.radius = 1 + ptOpt.soft * 2;
+        // A whole world needs a wider light than one head does
+        const wide = SE && SE.has() ? 7 : 3, sc = R.key.shadow.camera;
+        if (sc.right !== wide) { Object.assign(sc, { left: -wide, right: wide, top: wide, bottom: -wide, near: wide > 3 ? -14 : 0.1, far: wide > 3 ? 26 : 14 }); sc.updateProjectionMatrix(); }
         const s = state.shadow3;
         R.catcher.visible = s.on !== 'off';
         R.catcher.material.opacity = s.strength / 100;
@@ -4248,6 +4311,7 @@
       let syncFx = () => {};
       function refresh3DPanel() {
         refreshRig();
+        if (SE) SE.sync();
         const list = document.getElementById('obj3DList');
         list.textContent = '';
         state.objs3D.forEach(e => {
@@ -4653,8 +4717,12 @@
           R.scene.remove(R.key);
           R.scene.add(panel);
         }
+        SE.trace(true);
+        // The tracer fills in missing colours with four numbers a point, so ours need four as well or they slip out of step
+        const narrow = new Map();
+        R.scene.traverse(o => { const g = o.isMesh && o.geometry, c = g && g.attributes.color; if (!c || c.itemSize !== 3 || narrow.has(g)) return; const w = new Float32Array(c.count * 4); for (let i = 0; i < c.count; i++) { w[i * 4] = c.getX(i); w[i * 4 + 1] = c.getY(i); w[i * 4 + 2] = c.getZ(i); w[i * 4 + 3] = 1; } narrow.set(g, c); g.setAttribute('color', new T.BufferAttribute(w, 4)); });
         try { pt.setScene(R.scene, R.ptCam); }
-        finally { hidden.forEach(e => R.scene.add(e.root)); R.scene.add(R.catcher); if (panel) { R.scene.remove(panel); R.scene.add(R.key); } }
+        finally { narrow.forEach((c, g) => g.setAttribute('color', c)); SE.trace(false); hidden.forEach(e => R.scene.add(e.root)); R.scene.add(R.catcher); if (panel) { R.scene.remove(panel); R.scene.add(R.key); } }
       }
 
       // Starts a new progressive run. ptRun settles when it finishes or is replaced.
@@ -5058,7 +5126,7 @@
       const S3 = window.StudioScene3D({
         state, render, sel3D, viewportContainer, glCanvas, uvToScreen, CAM_Z, CAM_HALF_H, LENS: state.cam3.lens, camDistance,
         ensureRenderer3D, place3D, threeReady, make3DEntry, addEntry3D, applyLook, rebuild3DText, refresh3DPanel, remove3D,
-        faceParts: () => FP, physics: () => PH, sculpt: () => SC,
+        faceParts: () => FP, physics: () => PH, set: () => SE, sculpt: () => FA.on ? FA : SC,
         tool: () => activeTool, painting: () => paintOn, typing: () => typing(), commitSoon: () => commitSoon(),
         showToast: (m) => showToast(m), floorHeight: () => CS.floorHeight(), keyCamera: (v, cut) => CS.keyCamera(v, cut),
         pickText: (ev) => { const r = glCanvas.getBoundingClientRect(), t = hitText((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height); if (t) { state.selectedTextId = t.id; updateTextPanel(); render(); } return !!t; }
@@ -5080,15 +5148,15 @@
         }
       });
 
-      const SC = window.StudioSculpt({ state, render, sel3D, rayAt: (p) => S3.rayAt(p), toScreen: (v) => S3.toScreen(v), worldPerPixel: (v) => S3.worldPerPixel(v), redraw: () => S3.drawOverlay(), camera: () => ensureRenderer3D().camera, pose: (e) => FP.pose(e), refit: (e) => { e.partsFor = null; }, stopParts: () => FP.stop(), commitSoon: () => commitSoon(), showToast: (m) => showToast(m) });
+      const SC = window.StudioSculpt({ state, render, sel3D, rayAt: (p) => S3.rayAt(p), toScreen: (v) => S3.toScreen(v), worldPerPixel: (v) => S3.worldPerPixel(v), redraw: () => S3.drawOverlay(), camera: () => ensureRenderer3D().camera, pose: (e) => FP.pose(e), refit: (e) => { e.partsFor = null; }, pullOff: () => { if (FA.on) FA.pull(false); }, stopParts: () => FP.stop(), commitSoon: () => commitSoon(), showToast: (m) => showToast(m) });
       const physSay = (m) => { document.getElementById('physStatus').textContent = m; };
       const PX = window.StudioPhysics({ state, sel3D, threeReady, HALF_H: CAM_HALF_H, aspect: () => state.imgWidth / state.imgHeight, say: physSay, mark: () => CS.mark(), toStart: () => CS.showFrame(0), copies: (e, n, fn) => S3.copies(e, n, fn), done: (m) => { CS.showFrame(0); refresh3DPanel(); commitSoon(); physSay(m); CS.play(true); } });
       document.getElementById('btnPhysPlay').addEventListener('click', () => CS.play());
       const MV = window.StudioMovie({
         state, sel3D, uvToScreen, viewportContainer, glCanvas, downloadBlob, HALF_H: CAM_HALF_H,
-        shown: () => activeTool !== 'magazine', render, voice: () => VX, faceParts: () => FP, refresh3D: () => refresh3DPanel(), headNames: ['Woman', 'Man', 'Child', 'Elder', 'Heavy', 'Hero', 'Alien', 'Goofy'],
+        shown: () => activeTool !== 'magazine', render, voice: () => VX, faceParts: () => FP, faces: () => FA, set: () => SE, refresh3D: () => refresh3DPanel(), headNames: ['Woman', 'Man', 'Child', 'Elder', 'Heavy', 'Hero', 'Alien', 'Goofy'],
         openFaceKit: () => { setTool('three'); const s = document.getElementById('faceSec'); s.open = true; s.scrollIntoView({ block: 'nearest' }); }, valueAt: (k, f) => CS.valueAt(k, f), changed: () => { render(); commitSoon(); },
-        addHead: (n) => FP.addHead(n), recast: (e, n) => FP.recast(e, n),
+        drop: (e) => { const was = state.sel3D; state.sel3D = e.id; remove3D(); state.sel3D = was === e.id ? null : was; }, addHead: (n) => FP.addHead(n), recast: (e, n) => FP.recast(e, n),
         // Where someone's mouth is in the picture, from 0 to 1
         whereIs: (id) => { const e = state.objs3D.find(o => o.id === id); if (!e || !r3D) return null; const v = e.root.position.clone(); v.y -= e.s * CAM_HALF_H * 0.25; v.project(r3D.camera); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; },
         setLight: (env, int, color) => { env3DMode = document.getElementById('selEnv3D').value = env; state.light3.int = int; state.light3.color = color; state.obj3DDirty = true; S3.drawOverlay(); }
@@ -5098,10 +5166,24 @@
         stage: document.querySelector('.stage'), addHead: (n) => FP.addHead(n), headNames: ['Woman', 'Man', 'Child', 'Elder', 'Heavy', 'Hero', 'Alien', 'Goofy']
       });
       const PH = window.StudioHeadPhysics({ state, render, sel3D, values: (e) => FP.values(e), pose: (e) => FP.pose(e), tracing: () => ptOn, commitSoon: () => commitSoon(), showToast: (m) => showToast(m) });
+      let FA = null, SE = null;
       const FP = window.StudioFaceParts({
+        facesSync: () => { if (FA) FA.sync(); },
+        rebone: (e, fn) => CS.rebone(e, fn), standing: (e) => CS.standing(e), holdPose: (e, s) => CS.holdPose(e, s), refresh3D: () => refresh3DPanel(),
         state, render, sel3D, make3DEntry, addEntry3D, threeReady, applyLook, headFrame: (e) => CS.headFrame(e), atRest: (e, fn) => CS.atRest(e, fn),
         refreshFaceTab: () => CS.refresh(), commitSoon: () => commitSoon(), showToast: (m) => showToast(m), lookFrom: () => state.cam3,
         lookAt: (c, r, az, tilt) => { const s = state.cam3; Object.assign(s, { x: c.x, y: c.y, z: c.z, az, tilt, roll: 0, zoom: CAM_Z * 12 / s.lens / (r * 1.45) }); state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); }
+      });
+
+      SE = window.StudioSet({
+        uvToScreen,
+        state, HALF_H: CAM_HALF_H, threeReady, ensureRenderer3D, place3D, make3DEntry, addEntry3D, applyLook, showToast: (m) => showToast(m), rayAt: (p) => S3.rayAt(p), pick: (p) => S3.pick(p), soon: () => S3.soon(), lightEntry: (k, x) => S3.lightEntry(k, x), duplicate: () => S3.duplicate(), remove: () => remove3D(),
+        setEnv: (n) => { env3DMode = document.getElementById('selEnv3D').value = n; }, done: () => { state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); }
+      });
+
+      FA = window.StudioFaces({
+        state, render, FP, showToast: (m) => showToast(m), camera: () => ensureRenderer3D().camera, renderer: () => ensureRenderer3D(), rayAt: (p) => S3.rayAt(p), toScreen: (v) => S3.toScreen(v), redraw: () => S3.drawOverlay(),
+        sculptOff: () => SC.stop(), shapeOf: (e) => SC.shapeOf(e), shapeFrom: (t) => SC.shapeFrom(t), voicePreset: (n) => VX.preset(n), settled: () => { state.obj3DDirty = true; render(); commitSoon(); }, refresh3D: () => refresh3DPanel(), download: downloadBlob
       });
 
       /* -------------------------------------------------------------------
@@ -6429,7 +6511,7 @@
           : { rev: glowRev, has: state.glow.hasPaint, data: state.glow.hasPaint ? glowCanvas2D.getContext('2d').getImageData(0, 0, glowCanvas2D.width, glowCanvas2D.height) : null };
         const text = JSON.stringify({
           global: state.global, cat: state.activeFilterCategory, variant: state.activeFilterVariant, amount: state.filterIntensity, p2: state.filterParam2, lut: state.activeLutId,
-          masks: state.masks.map(m => ({ ...m, buffer: undefined })), texts: state.texts.map(t => ({ ...t, selChar: -1 })), glowAmount: state.glow.amount, scene: scene.data, mag: MG.data(), movie: MV.data(), length: [state.anim.frames, state.anim.fps], keys: state.anim.keys
+          masks: state.masks.map(m => ({ ...m, buffer: undefined })), texts: state.texts.map(t => ({ ...t, selChar: -1 })), glowAmount: state.glow.amount, scene: scene.data, mag: MG.data(), movie: MV.data() || null, length: [state.anim.frames, state.anim.fps], keys: state.anim.keys
         });
         return { text, buffers, glow, objs: scene.objs, frame: state.anim.frame, keyText: JSON.stringify(state.anim.keys) };
       }
@@ -6531,6 +6613,7 @@
       document.getElementById('btnCloseIdeas').addEventListener('click', () => ideasDialog.close());
       const makeHead = () => { setTool('animate'); CS.easy(); };
       document.getElementById('btnEasyHead').addEventListener('click', makeHead);
+      Object.entries(MV.STARTS).forEach(([n, s]) => { const b = document.createElement('button'), t = document.createElement('span'); b.type = 'button'; b.className = 'face'; t.textContent = n; b.append(SE.worldPic(s.world), t); b.addEventListener('click', () => { if (!threeReady()) return; CS.start(n); }); document.getElementById('startList').append(b); });
       ideasDialog.querySelectorAll('[data-idea]').forEach(b => b.addEventListener('click', () => { ideasDialog.close(); if (b.dataset.idea === 'animate') makeHead(); else setTool(b.dataset.idea); if (b.dataset.idea === 'magazine') document.getElementById('zineSay').focus(); }));
       [helpDialog, exportModal, ideasDialog].forEach(d => d.addEventListener('click', (e) => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }));
       const typing = () => { const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && !/^(range|checkbox|radio|color|file)$/.test(a.type))); };

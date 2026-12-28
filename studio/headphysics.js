@@ -2,8 +2,8 @@
 
    Hair: a few hundred guide locks are simulated (inertia, gravity, wind, stiffness, no stretching, no going
    through the head) and every other lock follows its three nearest guides.
-   Skin: soft spots on the cheeks, jowls, chin, nose and lips hang on springs, and a poke or pull adds a new
-   spot wherever the pointer lands.
+   Skin: 64 soft points (muscles.js) hang on springs and hold on to their neighbours, so the soft parts trail
+   behind the muscles and the jaw. A poke or pull adds a new point wherever the pointer lands.
    Settings live in e.soft, so they undo, duplicate and save like everything else. On the timeline the motion
    advances one step per frame from the start of the clip, so an export always looks the same. */
 window.StudioHeadPhysics = function (api) {
@@ -12,18 +12,16 @@ window.StudioHeadPhysics = function (api) {
   const $ = (id) => document.getElementById(id);
   const three = () => window.ThreeKit.THREE;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const DEF = { sway: 60, stiff: 35, weight: 45, wind: 0, windTurn: 90, wobble: 35, firm: 55, shine: 45, pores: 50, sweat: 0 };
+  const DEF = { sway: 60, stiff: 35, weight: 45, wind: 0, windTurn: 90, wobble: 35, firm: 55, power: 100, shine: 45, pores: 50, sweat: 0 };
   const PRESETS = {
     Natural: {}, Still: { sway: 0, weight: 0, wobble: 0 }, Silky: { sway: 85, stiff: 10, weight: 70 }, Bouncy: { sway: 100, stiff: 55, weight: 20, wobble: 65, firm: 40 },
     Jelly: { sway: 90, stiff: 20, wobble: 100, firm: 5 }, Windy: { sway: 80, stiff: 12, weight: 50, wind: 55 }, Storm: { sway: 100, stiff: 4, weight: 45, wind: 100, wobble: 60, sweat: 80 },
     'Zero gravity': { sway: 55, stiff: 3, weight: -45, wind: 6 }, Underwater: { sway: 100, stiff: 3, weight: -15, wind: 16, wobble: 45, firm: 15, sweat: 100 }
   };
-  const SLIDERS = [['sway', 'Hair swing', 0, 100], ['stiff', 'Hair stiffness', 0, 100], ['weight', 'Hair weight', -100, 100], ['wind', 'Wind', 0, 100], ['windTurn', 'Wind direction', 0, 360], ['wobble', 'Skin wobble', 0, 100], ['firm', 'Skin firmness', 0, 100], ['shine', 'Skin shine', 0, 100], ['pores', 'Skin texture', 0, 100], ['sweat', 'Wet look', 0, 100]];
-  const HAIR = [['size', 'Hair length', 0.3, 2.5, 1], ['thick', 'Hair thickness', 0.4, 2.5, 1], ['curl', 'Extra curl', 0, 3, 0]];
+  const SLIDERS = [['sway', 'Hair swing', 0, 100], ['stiff', 'Hair stiffness', 0, 100], ['weight', 'Hair weight', -100, 100], ['wind', 'Wind', 0, 100], ['windTurn', 'Wind direction', 0, 360], ['power', 'Muscle strength', 0, 150], ['wobble', 'Skin wobble', 0, 100], ['firm', 'Skin firmness', 0, 100], ['shine', 'Skin shine', 0, 100], ['pores', 'Skin texture', 0, 100], ['sweat', 'Wet look', 0, 100]];
+  const HAIR = [['size', 'Hair length', 0.3, 2.5, 1], ['thick', 'Hair thickness', 0.4, 2.5, 1], ['curl', 'Extra curl', 0, 3, 0], ['fine', 'Individual hairs', 1, 4, 1]];
   const soft = (e) => Object.assign({}, DEF, e.soft);
-  const store = new WeakMap();
-  // [x, y, z, reach, softness]
-  const SPOTS = [[0.42, -0.45, 0.55, 0.3, 1], [-0.42, -0.45, 0.55, 0.3, 1], [0.4, -0.82, 0.35, 0.28, 0.9], [-0.4, -0.82, 0.35, 0.28, 0.9], [0, -1.12, 0.65, 0.24, 0.6], [0, -0.33, 1.05, 0.15, 0.3], [0, -0.72, 0.88, 0.18, 0.35], [0, -1.35, 0.2, 0.3, 0.8]];
+  const store = new WeakMap(), BODY = window.StudioBody;
   const hash = (n) => { const s = Math.sin(n * 78.233 + 1.3) * 43758.5453; return s - Math.floor(s); };
 
   /* ---------------------------------------------------------------- HAIR */
@@ -64,6 +62,8 @@ window.StudioHeadPhysics = function (api) {
       // Stay outside the head
       const hy = Math.max(-0.4, b / half.y), rr = Math.hypot(a / half.x, hy, c / half.z);
       if (rr < 1.02 && b / half.y > -0.95) { const s = 1.02 / (rr || 1); a *= s; c *= s; if (b > 0) b *= s; }
+      // A lock bends in one soft curve and never folds: each piece is carried along by the piece above it
+      if (k > 1) { const e = j - 3, B = 0.1 + 0.3 * stiff; a += (R[j] + p[e] - R[e] - a) * B; b += (R[j + 1] + p[e + 1] - R[e + 1] - b) * B; c += (R[j + 2] + p[e + 2] - R[e + 2] - c) * B; }
       // Never stretch
       const dx = a - p[j - 3], dy = b - p[j - 2], dz = c - p[j - 1], s = len[i * n + k] / (Math.hypot(dx, dy, dz) || 1);
       a = p[j - 3] + dx * s; b = p[j - 2] + dy * s; c = p[j - 1] + dz * s;
@@ -96,16 +96,23 @@ window.StudioHeadPhysics = function (api) {
     }
     return { x, y, z, r, k, id, w, d: [0, 0, 0], q: [0, 0, 0], age: 0, held: null };
   }
-  function skinStep(S, m, o, dt, kick) {
+  function skinStep(S, m, o, dt, push) {
     const wob = o.wobble / 100, K = 60 + 900 * (o.firm / 100) ** 2, damp = Math.pow(0.02 + 0.12 * (1 - o.firm / 100), dt);
     let moved = 0;
-    S.spots.forEach(s => {
+    const was = S.spots.map(s => s.d.slice()), most = 0.035 + 0.25 * Math.max(0, wob - 0.5);
+    S.spots.forEach((s, si) => {
       if (s.held) { for (let a = 0; a < 3; a++) { s.q[a] = s.d[a]; s.d[a] += (s.held[a] - s.d[a]) * Math.min(1, dt * 22); } moved = 1; return; }
       const loose = s.poke ? 1 : s.k * wob, l = [s.x + s.d[0], s.y + s.d[1], s.z + s.d[2]];
       for (let a = 0; a < 3; a++) {
         const carry = m ? clamp((m[a] * l[0] + m[a + 4] * l[1] + m[a + 8] * l[2] + m[a + 12] - l[a]) * loose, -0.15, 0.15) : 0, d = s.d[a] + carry, v = (s.d[a] - s.q[a]) * damp;
-        let n = d + v - Math.min(0.9, K / (0.4 + s.k) * dt * dt) * d + (a === 1 ? kick * loose : 0);
-        n = clamp(n, -s.r * 0.9, s.r * 0.9);
+        let n = d + v - Math.min(0.9, K / (0.4 + s.k) * dt * dt) * d;
+        if (s.node !== undefined) {
+          // The skin has already moved with its muscle; the weight under it follows late
+          if (push) n -= clamp(push[s.node * 3 + a], -0.12, 0.12) * loose * 0.75;
+          let near = 0; for (const j of s.near) near += was[j][a];
+          n += (near / (s.near.length || 1) - d) * Math.min(0.4, dt * 9);
+        }
+        { const top = s.node !== undefined ? Math.min(most, s.r * 0.9) : s.r * 0.9; n = clamp(n, -top, top); }
         s.q[a] = d; s.d[a] = n;
         moved = Math.max(moved, Math.abs(n - d) / dt, Math.abs(n));
       }
@@ -122,20 +129,37 @@ window.StudioHeadPhysics = function (api) {
     const s = { host: e.partHost, rig: e.headRig, hairs: [], spots: [], M: null, frame: state.anim.frame, due: 0, t: 0, jaw: null, shake: 0, energy: 0 };
     if (e.partHost) e.partHost.children.forEach(m => { if (m.geometry && m.geometry.userData.strands && m.geometry.userData.kind === 'hair') { const h = hairSim(m, e.partHalf); if (h) s.hairs.push(h); } });
     if (e.headRig) {
-      s.spots = SPOTS.map(a => spot(e.headRig, ...a));
+      const nodes = e.headRig.M.nodes, sum = new Float32Array(e.headRig.S.info.length);
+      s.spots = nodes.map((q, i) => Object.assign(spot(e.headRig, q.x, q.y, q.z, q.r * 0.95, q.k), { node: i, near: nodes.map((b, j) => [j, Math.hypot(b.x - q.x, b.y - q.y, b.z - q.z)]).filter(b => b[0] !== i && b[1] < 0.42).sort((a, b) => a[1] - b[1]).slice(0, 5).map(b => b[0]) }));
+      // Together the points never move the skin further than one of them would
+      s.spots.forEach(q => q.id.forEach((v, i) => { sum[v] += Math.max(0, q.w[i]); }));
+      s.spots.forEach(q => { q.w = q.w.map((w, i) => w / Math.max(1, sum[q.id[i]])); });
       e.headRig.soft = (A) => s.spots.forEach(({ id, w, d }) => { if (Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]) < 1e-5) return; for (let i = 0; i < id.length; i++) { const o = id[i] * 3; A[o] += d[0] * w[i]; A[o + 1] += d[1] * w[i]; A[o + 2] += d[2] * w[i]; } });
     }
     store.set(e, s);
     return s;
   }
-  function calm(s) { s.hairs.forEach(H => { H.p.set(H.R); H.q.set(H.R); }); s.spots = s.spots.filter(q => !q.poke); s.spots.forEach(q => { q.d = [0, 0, 0]; q.q = [0, 0, 0]; }); }
+  function calm(s) { if (s.body) BODY.calm(s.body); s.hairs.forEach(H => { H.p.set(H.R); H.q.set(H.R); }); s.spots = s.spots.filter(q => !q.poke); s.spots.forEach(q => { q.d = [0, 0, 0]; q.q = [0, 0, 0]; }); }
   // Called for every object each time the scene is drawn
   function frame(e) {
+    const s0 = store.get(e), t0 = s0 ? s0.t : 0, R = e.bodyRig;
+    frameHead(e);
+    const s = store.get(e);
+    if (!R || !s) return;
+    if (s.body !== R) { s.body = R; BODY.calm(R); }
+    // The body gives and settles; its chest breathes while the clip runs
+    const dt = s === s0 ? Math.max(0, Math.min(0.35, s.t - t0)) : 0;
+    e.root.updateMatrixWorld(true);
+    s.energy = Math.max(s.energy, BODY.step(R, dt, s.t, e.body.soft) * 0.4);
+    BODY.update(R, false, state.anim.frame ? 0.5 - 0.5 * Math.cos(s.t * Math.PI * 2 / 3.8) : 0);
+    if (e.headRig.neckMoved && e.headRig.neckMoved()) api.pose(e);
+  }
+  function frameHead(e) {
     if (!has(e) || !e.partHost && !e.headRig) return;
     let s = store.get(e);
     if (!s || s.host !== e.partHost || s.rig !== e.headRig) s = setup(e);
     const o = soft(e), T = three(), an = state.anim, host = e.partHost || e.headRig.group;
-    if (e.headRig) { const m = e.headRig.mat; m.roughness = clamp(0.88 - o.shine * 0.0078 - o.sweat * 0.002, 0.08, 1); m.bumpScale = o.pores * 0.011; m.clearcoat = 0.06 + o.sweat * 0.0094; m.clearcoatRoughness = 0.45 - o.sweat * 0.0037; }
+    if (e.headRig) { const m = e.headRig.mat; if (e.headRig.power !== o.power / 100) { e.headRig.power = o.power / 100; api.pose(e); } m.roughness = clamp(0.88 - o.shine * 0.0078 - o.sweat * 0.002, 0.08, 1); m.normalScale.setScalar(o.pores * 0.012); m.clearcoat = 0.06 + o.sweat * 0.0094; m.clearcoatRoughness = 0.45 - o.sweat * 0.0037; }
     e.root.updateMatrixWorld(true);
     const M = host.matrixWorld.clone();
     if (!s.M) s.M = M.clone();
@@ -155,14 +179,14 @@ window.StudioHeadPhysics = function (api) {
     const still = !differs(rel, null), inv = new T.Matrix3().setFromMatrix4(M.clone().invert()), dir = (x, y, z) => { const v = new T.Vector3(x, y, z).applyMatrix3(inv).normalize(); return [v.x, v.y, v.z]; };
     // Styled hair already hangs, so only the change from upright pulls on it. Negative weight floats
     const g = dir(0, -1, 0), down = o.weight >= 0 ? [g[0], g[1] + 1, g[2]] : g, a = o.windTurn * Math.PI / 180, wd = dir(Math.sin(a), 0.12, Math.cos(a)), wind = [...wd, (o.wind / 100) ** 1.4 * 42];
-    const v = api.values(e), jaw = v ? v.mouth || 0 : 0, kick = s.jaw === null ? 0 : (s.jaw - jaw) / 100 * 0.05;
-    s.jaw = jaw;
+    let push = null;
+    if (e.headRig) { const at = e.headRig.M.at; if (s.jaw) push = at.map((c, i) => c - s.jaw[i]); s.jaw = at.slice(); }
     const N = Math.max(1, Math.round(dt * 60)), h = dt / N;
     let en = 0;
     for (let i = 0; i < N; i++) {
       const m = i || still ? null : el;
       if (o.sway || o.weight || o.wind) s.hairs.forEach(H => { en = Math.max(en, hairStep(H, m, down, wind, o, h, s.t - dt + (i + 1) * h)); });
-      if (s.spots.length) en = Math.max(en, skinStep(s, m, o, h, i ? 0 : kick) * 0.5);
+      if (s.spots.length) en = Math.max(en, skinStep(s, m, o, h, i ? null : push) * 0.5);
     }
     s.energy = Math.max(en, s.shake);
     show(e, s);
