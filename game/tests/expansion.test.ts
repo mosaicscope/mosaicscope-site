@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { newExpansion, encounterAt, farmDay, DAY, HOUR, cropYield, passCourse, QUESTIONS, DEGREES, wageBoost, baccarat } from "../src/sim/Expansion";
-import { damageTick, damageParts, repairVehicle } from "../src/sim/VehicleDamage";
+import { damageTick, damageParts, repairVehicle,burnSeconds } from "../src/sim/VehicleDamage";
 import type { Vehicle } from "../src/entities/types";
 import { serialize, restore } from "../src/persistence/SaveSystem";
 import { small } from "./helpers";
@@ -55,6 +55,8 @@ describe("vehicle component damage", () => {
     damageParts(v);expect(v.glassDamage).toBeGreaterThan(0.8);expect(v.engineDamage).toBe(0);
     v.dmgF=1;v.dmgL=1;damageParts(v);expect(v.flatLeft).toBe(true);expect(v.flatRight).toBeFalsy();
     for(let i=0;i<100;i++) damageTick(v,1);
+    expect(v.burning).toBe(true);expect(v.burnt).toBeFalsy(); // alight, with time left for the fire crew
+    for(let i=0;i<burnSeconds(v);i++) damageTick(v,1);
     expect(v.burnt).toBe(true);expect(v.speed).toBe(0);
     repairVehicle(v);damageTick(v,1);expect(v.burnt).toBe(false);expect(v.flatLeft).toBe(false);expect(v.engineDamage).toBe(0);expect(v.glassDamage).toBe(0);expect(v.leak).toBe(0);
   });

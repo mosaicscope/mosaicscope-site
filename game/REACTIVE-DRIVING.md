@@ -33,7 +33,7 @@ Inspect vehicle condition reports structure and fluid state. Rebuild crash-damag
 
 - Ballistic wounds retain up to eight entry/exit marks per wound; bandaging still stops bleeding. Rubber ammunition and protective equipment retain their existing rules.
 - Pedestrian impact blood is bounded at twelve panel-local stains per car, moves with deformation and dries. The blood-effects setting controls visibility; initial blood particle bursts are capped at 48.
-- Explicit road width is preserved. Tagged lane counts use an estimated 3.4 m width only when width is missing. Directional lanes drive both traffic paths and markings. More lanes are no longer painted solely because a road looks wide.
+- Explicit road width is kept, except that every lane gets at least 3.7 m so vehicles fit side by side. Without a width, the lane count and road class set it. Directional lanes drive both traffic paths and markings. More lanes are no longer painted solely because a road looks wide.
 - Following uses the leader's speed and available braking distance. Parallel lanes do not create a false crossing signal at an ordinary polyline vertex. Existing swept collision checks and buffered, offscreen stall recovery remain active.
 - Numeric speed limits (including mph) replace the old blanket 60 km/h cap. Missing limits use conservative road-class estimates. Faster vehicle gearing is available only on mapped roads above 72 km/h, capped by the road limit; entering a slower road reduces power rather than deleting momentum.
 - Existing map footprints and licensed aerial roof photography are retained. Missing wall, roof pitch, height, lane direction and speed data remain estimates; satellite images cannot establish exact hidden geometry.
