@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scout: live tech news, read to you</title>
+<meta name="description" content="Live technology news from the BBC and other major outlets, merged, ranked and read out loud.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#eaf0ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1a1b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#stories">Skip to the stories</a>
+
+<header class="side">
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="10" cy="22" r="4.5" fill="currentColor"/><path d="M10 11.5A10.5 10.5 0 0 1 20.5 22M10 4.5A17.5 17.5 0 0 1 27.5 22" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Scout</h1>
+  <nav class="views" id="views" aria-label="Topics"></nav>
+  <p class="live"><span id="live-dot" aria-hidden="true"></span><span id="live">Loading</span></p>
+  <button class="plain" id="settings-open" type="button">Settings</button>
+</header>
+
+<main>
+  <form id="search" role="search"><input id="q" type="search" placeholder="Search the last three days" aria-label="Search stories" autocomplete="off"></form>
+  <button class="fresh" id="fresh" type="button" hidden></button>
+  <ol id="stories" tabindex="-1"></ol>
+  <p class="empty" id="empty" hidden></p>
+  <button class="plain" id="more" type="button" hidden>Show more stories</button>
+</main>
+
+<aside aria-label="Reader and voice controls">
+  <button class="plain" id="close" type="button">Back to list</button>
+  <article id="reader"></article>
+  <div class="player">
+    <p id="say" role="status">Press play to hear the news.</p>
+    <div class="player__row">
+      <button id="prev" type="button" aria-label="Previous story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14L8 12zM5 5h2.5v14H5z"/></svg></button>
+      <button id="read" type="button" aria-label="Read the news"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15L20 12z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+      <button id="next" type="button" aria-label="Next story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l10-7zM16.5 5H19v14h-2.5z"/></svg></button>
+      <button id="mic" type="button" aria-pressed="false" aria-label="Turn the microphone on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+  </div>
+</aside>
+
+<dialog id="settings" aria-labelledby="settings-h">
+  <div class="dialog__top"><h2 id="settings-h">Settings</h2><button class="plain" id="settings-close" type="button">Done</button></div>
+  <h3>Topics</h3>
+  <p>Follow what you care about and it moves up. Mute the rest and it sinks.</p>
+  <div id="set-topics"></div>
+  <h3>Outlets</h3>
+  <div class="checks" id="set-outlets"></div>
+  <h3>Hide stories that mention</h3>
+  <input id="set-muted" type="text" placeholder="crypto, wordle" aria-label="Words to hide, separated by commas" autocomplete="off">
+  <h3>Reading aloud</h3>
+  <label class="check"><input type="checkbox" id="set-auto"><span>Read big new stories out as they arrive</span></label>
+  <label class="field"><span>Voice</span><select id="set-voice"></select></label>
+  <label class="field"><span>Speed <b id="rate-label"></b></span><input type="range" id="set-rate" min="0.7" max="1.8" step="0.1"></label>
+  <h3>What you can say</h3>
+  <p>Turn the mic on, start with “Scout”, then:</p>
+  <ul class="cmds">
+    <li>Read the news</li><li>Read the top five</li><li>Read AI news</li><li>What’s new</li><li>Next</li><li>Go back</li><li>Pause</li><li>Continue</li><li>Stop</li>
+    <li>Tell me more</li><li>Open number three</li><li>Save this</li><li>More like this</li><li>Not interested</li><li>Search for Apple</li><li>Faster</li><li>Stop listening</li>
+  </ul>
+  <h3>Your privacy</h3>
+  <p>The mic stays on while Scout is open and on screen. Your browser turns the speech into text, and most browsers send the audio to their maker to do it (Chrome uses Google). Scout never receives or stores it. Your likes, saves and settings stay on this device.</p>
+  <button class="plain" id="reset" type="button">Forget what it learned</button>
+</dialog>
+
+<noscript><p class="empty">Scout needs JavaScript to load the stories.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
