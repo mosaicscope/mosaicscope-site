@@ -226,20 +226,41 @@ window.StudioFaceParts = function (api) {
     glasses(it, c) {
       const T = three(), g = new T.Group(), st = it.style, thin = ['Round', 'Aviator', 'Monocle'].includes(st), sun = ['Sunglasses', 'Aviator', 'Heart', 'Star'].includes(st), fr = mat(it.color, 0.22, { clearcoat: 1, metalness: thin ? 0.8 : 0 }), R = 0.29, sq = thin || st === 'Goggles' ? 2 : 4.5, th = thin ? 0.018 : st === 'Goggles' ? 0.06 : 0.036, form = { Heart: PROPS.heartPts(0.31), Star: PROPS.starPts(0.36, 0.55) }[st];
       const lens = (s) => mat(st === '3D glasses' ? (s > 0 ? '#1fb6e8' : '#e8283c') : form ? shade(it.color, 0.6) : sun ? '#14171c' : '#ffffff', 0.04, { transparent: true, opacity: st === '3D glasses' ? 0.6 : form ? 0.72 : sun ? 0.88 : 0.14, clearcoat: 1, side: T.DoubleSide });
+      const lenses = [], arms = [];
       const at = (a, k = 1, s = 1) => { if (form) { const q = a / Math.PI / 2 * form.length, i = Math.floor(q) % form.length, b = form[(i + 1) % form.length], t = q - Math.floor(q); return [mix(form[i][0], b[0], t) * k, (mix(form[i][1], b[1], t) - (st === 'Heart' ? 0 : 0.02)) * k]; } const x = Math.cos(a), y = Math.sin(a), r = R * k / Math.pow(Math.pow(Math.abs(x), sq) + Math.pow(Math.abs(y), sq), 1 / sq); let X = x * r, Y = y * r * (sq === 2 ? 1 : 0.78); if (st === 'Aviator') { Y = Y * 0.92 - 0.02; X += -s * 0.05 * Math.max(0, Y / R) * -1 - s * 0.06 * Math.max(0, -Y / R); } if (st === 'Cat eye' && s * X > 0 && Y > 0) { Y += 0.95 * (s * X) * (Y / R); X *= 1.1; } return [X, Y]; };
       (st === 'Monocle' ? [1] : [-1, 1]).forEach(s => {
         const pane = lens(s), e = new T.Group(), curve = new T.CatmullRomCurve3(Array.from({ length: form ? 40 : 48 }, (_, i, l) => new T.Vector3(...at(i / (form ? 40 : 48) * Math.PI * 2, 1, s), 0)), true, 'catmullrom', st === 'Star' ? 0.02 : 0.5);
         e.add(mesh(new T.TubeGeometry(curve, 120, th, 12, true), fr), mesh(sheet(48, 8, (u, v) => [...at(u * Math.PI * 2, v, s), 0.03 * (1 - v * v)]), pane));
         e.position.x = s * 0.37; e.rotation.y = s * 0.1;
-        g.add(e);
+        g.add(e); lenses.push(e);
         if (st === 'Monocle') { g.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[0.64, -0.1, 0], [0.72, -0.5, -0.12], [0.62, -1.0, -0.25], [0.5, -1.5, -0.35]].map(p => new T.Vector3(...p))), 40, 0.008, 8), mat('#e0b04a', 0.2, { metalness: 1 }))); return; }
         if (st === 'Goggles') { const cup = mesh(sheet(48, 6, (u, v) => { const [x, y] = at(u * Math.PI * 2, 1 + 0.06 * v, s); return [x, y, -0.16 * v]; }), mat(shade(it.color, 0.6), 0.6, { side: T.DoubleSide })); e.add(cup); }
         const arm = new T.CatmullRomCurve3([new T.Vector3(s * 0.66, 0.06, -0.02), new T.Vector3(s * Math.max(0.8, c.wide + 0.05), 0.07, -0.16), new T.Vector3(s * (c.wide + 0.05), 0.06, -c.deep * 0.55), new T.Vector3(s * (c.wide + 0.02), -0.1, -c.deep * 0.9)]);
-        g.add(mesh(new T.TubeGeometry(arm, 48, th * 0.8, 10), fr));
+        const am = mesh(new T.TubeGeometry(arm, 48, th * 0.8, 10), fr); g.add(am); arms.push([am, s]);
       });
-      if (st !== 'Monocle') g.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[-0.09, 0.02, 0], [0, 0.07, 0.03], [0.09, 0.02, 0]].map(p => new T.Vector3(...p))), 24, th * 0.9, 10), fr));
+      const bridge = st !== 'Monocle' ? mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[-0.09, 0.02, 0], [0, 0.07, 0.03], [0.09, 0.02, 0]].map(p => new T.Vector3(...p))), 24, th * 0.9, 10), fr) : null;
+      if (bridge) g.add(bridge);
       g.children.forEach(k => { k.position.z += 0.17; });
-      return { node: g, pose: () => {} };
+      const tube3 = (pts, r, n = 64) => new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p)), false, 'centripetal'), n, r, 10);
+      // Once on a head: lenses clear the eyes, pads rest on the nose, arms run along the head and hook behind the ears
+      const fit = (S) => {
+        const f = (x, y) => { const v = S.front(x, y); return v === null ? -1 : v; };
+        const zl = Math.max(f(-0.37, 0) + 0.15, f(0.37, 0) + 0.15, f(-0.37, 0.16) + 0.05, f(0.37, 0.16) + 0.05, f(-0.18, 0) + 0.06, f(0.18, 0) + 0.06, f(0, 0.05) + 0.03);
+        lenses.forEach(l => { l.position.z = zl; });
+        if (bridge) {
+          bridge.geometry.dispose(); bridge.position.z = 0;
+          bridge.geometry = tube3([[-0.1, 0.02, zl], [0, 0.07, Math.min(zl, f(0, 0.07) + th + 0.01)], [0.1, 0.02, zl]], th * 0.8, 32);
+          [-1, 1].forEach(s => { const pz = f(s * 0.1, -0.06) + 0.012; g.add(mesh(tube3([[s * 0.1, 0.02, zl], [s * 0.115, -0.03, (zl + pz) / 2], [s * 0.1, -0.06, pz]], 0.006, 16), fr)); const pad = mesh(new T.SphereGeometry(0.022, 16, 12), mat('#d8dde2', 0.15, { transparent: true, opacity: 0.7 })); pad.scale.set(0.6, 1.3, 0.5); pad.position.set(s * 0.1, -0.06, pz); g.add(pad); });
+        }
+        arms.forEach(([m, s]) => {
+          const hinge = [s * 0.66, 0.06, zl], pts = [hinge];
+          let x = 0.7;
+          [0.25, 0.5, 0.75, 1].forEach(k => { const z = zl + (S.earZ - zl) * k, w = S.side(s, 0.07, z); x = w === null ? x : w + 0.045; pts.push([s * Math.max(x, k < 0.5 ? 0.72 : 0), 0.07, z]); });
+          pts.push([s * (x - 0.01), -0.02, S.earZ - 0.16], [s * (x - 0.05), -0.22, S.earZ - 0.27]);
+          m.geometry.dispose(); m.position.z = 0; m.geometry = tube3(pts, th * 0.62);
+        });
+      };
+      return { node: g, pose: () => {}, fit };
     },
     tash(it, c) {
       const T = three(), g = new T.Group(), list = [], bar = it.style === 'Handlebar', W = it.style === 'Walrus', pen = it.style === 'Pencil';
@@ -396,6 +417,10 @@ window.StudioFaceParts = function (api) {
           const flip = made.side ? s > 0 : s < 0;
           if (flip) { made.node.scale.x *= -1; }
           hold.add(made.node);
+          if (made.fit) {
+            const k = hold.scale.x, ears = e.parts.items.find(i => i.type === 'ears'), ez = ((ears ? ears.x : -0.1) - 0.05) * half.z;
+            made.fit({ front: (x, y) => { const q = drop(e, F, [at.x + x * k, at.y + y * k, half.z * 4], [0, 0, -1]); return q ? (q.at.z - at.z) / k : null; }, side: (s, y, z) => { const q = drop(e, F, [s * half.x * 4, at.y + y * k, at.z + z * k], [-s, 0, 0]); return q ? Math.abs(q.at.x - at.x) / k : null; }, earZ: (ez - at.z) / k });
+          }
           hold.traverse(o => { if (o.isMesh) { o.userData = { decal: true, part: it.id }; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
           host.add(hold);
           const stuck = e.head && (it.type === 'brows' || it.type === 'tash');

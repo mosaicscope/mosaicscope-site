@@ -240,12 +240,12 @@ window.StudioHeads = function (api) {
       const u = x / S * C, v = y / S * C, a = Math.floor(u), b = Math.floor(v); let f1 = 9, f2 = 9, id = 0;
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = ((b + j + C) % C) * C + (a + i + C) % C, dx = px[q] - q % C + a + i - u, dy = (py[q] - Math.floor(q / C) + b + j - v) * 1.25, d = Math.sqrt(dx * dx + dy * dy); if (d < f1) { f2 = f1; f1 = d; id = q; } else if (d < f2) f2 = d; }
       const pore = rnd(id + 0.5) > 0.62 ? 0.9 * gs(f1, 0.17) : 0;
-      H[y * S + x] = 0.55 * Math.min(1, (f2 - f1) * 3.2) + 0.12 * rnd(id) - pore;
+      H[y * S + x] = 0.13 * Math.min(1, (f2 - f1) * 2.2) + 0.1 * rnd(id) + 0.09 * rnd(x * 7 + y * 1013) - pore * 0.55;
     }
     const N = new Uint8ClampedArray(S * S * 4), O = new Uint8ClampedArray(128 * 128 * 4);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const dx = H[y * S + (x + 1) % S] - H[y * S + (x + S - 1) % S], dy = H[((y + 1) % S) * S + x] - H[((y + S - 1) % S) * S + x], l = Math.hypot(dx, dy, 1.1), o = (y * S + x) * 4; N[o] = 127.5 - dx / l * 127; N[o + 1] = 127.5 + dy / l * 127; N[o + 2] = 127.5 + 1.1 / l * 127; N[o + 3] = 255; }
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const az = Math.abs(0.5 - x / 127) * 2 * Math.PI, h = (0.5 - y / 127) * 2.6, oil = Math.max(gs(az, 0.3) * gs(h + 0.1, 0.5), gs(az, 0.75) * gs(h - 0.6, 0.22), 0.8 * gs(az, 0.4) * gs(h + 1.02, 0.14)), g = 255 * (1 - 0.3 * oil - 0.05 * rnd(x * 3 + y * 131)), o = (y * 128 + x) * 4; O[o] = O[o + 1] = O[o + 2] = g; O[o + 3] = 255; }
-    return skinMaps = { slopes: tex(N, [4.6, 3.2]), oil: tex(O), body: null, tex: () => { if (!skinMaps.body) skinMaps.body = tex(N, [3.2, 3.2]); return skinMaps.body; } };
+    return skinMaps = { slopes: tex(N, [7.3, 5.3]), oil: tex(O), body: null, tex: () => { if (!skinMaps.body) skinMaps.body = tex(N, [5.1, 5.1]); return skinMaps.body; } };
   }
   /* Light sinks into skin and comes out redder, so shadows on it have a soft warm edge. The preview works this out
      from the angle of the light. The ray tracer has no true version of this; there a warm sheen stands in for it. */

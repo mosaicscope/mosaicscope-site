@@ -159,7 +159,7 @@ window.StudioHeadPhysics = function (api) {
     let s = store.get(e);
     if (!s || s.host !== e.partHost || s.rig !== e.headRig) s = setup(e);
     const o = soft(e), T = three(), an = state.anim, host = e.partHost || e.headRig.group;
-    if (e.headRig) { const m = e.headRig.mat; if (e.headRig.power !== o.power / 100) { e.headRig.power = o.power / 100; api.pose(e); } m.roughness = clamp(0.88 - o.shine * 0.0078 - o.sweat * 0.002, 0.08, 1); m.normalScale.setScalar(o.pores * 0.012); m.clearcoat = 0.06 + o.sweat * 0.0094; m.clearcoatRoughness = 0.45 - o.sweat * 0.0037; }
+    if (e.headRig) { const m = e.headRig.mat; if (e.headRig.power !== o.power / 100) { e.headRig.power = o.power / 100; api.pose(e); } m.roughness = clamp(0.88 - o.shine * 0.0078 - o.sweat * 0.002, 0.08, 1); m.normalScale.setScalar(o.pores * 0.0065); m.clearcoat = 0.06 + o.sweat * 0.0094; m.clearcoatRoughness = 0.45 - o.sweat * 0.0037; }
     e.root.updateMatrixWorld(true);
     const M = host.matrixWorld.clone();
     if (!s.M) s.M = M.clone();
