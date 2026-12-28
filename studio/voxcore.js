@@ -601,7 +601,7 @@
   }
 
   /* ---------------------------------------------------------------- SOUNDS TO MOUTH SHAPES
-     [jaw, round..wide, lips together, tongue] and how firmly each is held. Neighbours blend, but lips
+     [jaw, round..wide, lips together, tongue, lower lip on the teeth (f, v)] and how firmly each is held. Neighbours blend, but lips
      always close for m, b and p, and rounding starts early, as it does in real mouths. */
   const MOUTH = {
     AA: [76, 0, 0, 0], AE: [66, 38, 0, 6], AH: [46, 4, 0, 0], AO: [58, -52, 0, 0], AW: [68, -10, 0, 0], AY: [66, 22, 0, 0], EH: [46, 38, 0, 8], ER: [28, -42, 0, 30], EY: [40, 56, 0, 14], IH: [28, 46, 0, 18], IY: [18, 84, 0, 26], OW: [50, -76, 0, 0], OY: [54, -58, 0, 0], UH: [28, -50, 0, 0], UW: [18, -100, 0, 0],
@@ -610,15 +610,15 @@
   const END = { AW: [24, -88, 0, 0], AY: [24, 66, 0, 18], EY: [22, 76, 0, 22], OY: [22, 66, 0, 18], OW: [20, -98, 0, 0] };
   const HOLD = { M: 9, B: 9, P: 9, F: 6, V: 5, W: 4, SH: 3, CH: 3, JH: 3, S: 3, Z: 3, TH: 4, DH: 3, HH: 0.15, K: 0.5, G: 0.5, NG: 0.5, T: 0.9, D: 0.9, N: 0.9, _: 1.4 };
   function mouth(phones, fps, len) {
-    const n = Math.ceil(len * fps) + 1, out = Array.from({ length: n }, () => [0, 0, 0, 0]), L = [];
+    const n = Math.ceil(len * fps) + 1, out = Array.from({ length: n }, () => [0, 0, 0, 0, 0]), L = [];
     phones.forEach((q, i) => {
       const s = MOUTH[q.p], w = q.v ? 2 : HOLD[q.p] || 1, k = q.v ? (q.s === 0 ? 0.68 : q.s === 1 && !q.weak ? 1.08 : 0.9) : 1;
       if (q.p === '_' && q.d < 0.05 && i && i < phones.length - 1) return;
-      const add = (t, d, m) => L.push({ t, d: Math.max(0.016, d), m: [m[0] * k, m[1], m[2], m[3]], w, p: q.p });
+      const add = (t, d, m) => L.push({ t, d: Math.max(0.016, d), m: [m[0] * k, m[1], m[2], m[3], q.p === 'F' || q.p === 'V' ? 100 : 0], w, p: q.p });
       if (END[q.p]) { add(q.t + q.d * 0.27, q.d * 0.27, s); add(q.t + q.d * 0.82, q.d * 0.2, END[q.p]); }
       else if (q.d > 0.2) { const e = q.d / 2 - 0.05; add(q.t + 0.05, 0.05, s); add(q.t + q.d / 2, e, s); add(q.t + q.d - 0.05, 0.05, s); } else add(q.t + q.d / 2, q.d / 2, s);
     });
-    for (let f = 0; f < n; f++) for (let c = 0; c < 4; c++) {
+    for (let f = 0; f < n; f++) for (let c = 0; c < 5; c++) {
       let a = 0, b = 0; const lead = c === 1 ? 0.045 : 0.015, wide = c === 1 ? 0.055 : c === 0 ? 0.034 : 0.022;
       for (const q of L) { const z = Math.max(0, Math.abs(f / fps + lead - q.t) - q.d * 0.55) / wide; if (z > 5) continue; const w = q.w * (c === 2 && !q.m[2] ? 0.8 : 1) * Math.exp(-z * z); a += q.m[c] * w; b += w; }
       out[f][c] = b > 1e-5 ? a / b : 0;

@@ -255,14 +255,31 @@ window.StudioMovie = function (api) {
   }
   const WIDE = { az: 0, tilt: 2, zoom: 1.02, x: 0, y: 0, z: 0, roll: 0 };
   function closeUp(e, i) { const w = world(e); return { az: (i % 2 ? -1 : 1) * (6 + 6 * hash(i)), tilt: [0, -7, 5][i % 3], zoom: clamp((e.head ? 1.35 : 1.7) / Math.max(0.2, e.s), 0.8, 4), x: w.x, y: w.y - 0.02, z: 0, roll: i % 4 === 3 ? 6 : 0 }; }
+  /* The head while talking. Three things add up: slow wandering, a small dip with every strong syllable, and a
+     lean that belongs to the feeling. It starts before the voice, and settles after it. */
+  const LEAN = { Sad: [7, 0, 4], Tired: [6, 0, 5], Proud: [-5, 0, 0], Smug: [-3, 5, 4], Angry: [5, 0, 0], Scared: [-4, 0, 2], Surprised: [-5, 0, 0], Shouting: [-2, 0, 0], Happy: [-1, 0, 3] };
+  function act(K, e, text, f0, last, feel) {
+    const B = V().beats(e, { text, mood: feel }), fps = anim.fps, q = (e.id.charCodeAt(4) || 9) * 1.7 + f0 * 0.013, L = LEAN[feel] || [0, 0, 0], big = { Shouting: 1.7, Angry: 1.35, Happy: 1.25, Tired: 0.55, Sad: 0.65 }[feel] || 1, hits = [];
+    for (let f = 2; f < B.length - 2; f++) if (B[f] > 0.42 && B[f] >= B[f - 1] && B[f] > B[f + 1] && (!hits.length || f - hits[hits.length - 1][0] > fps * 0.24)) hits.push([f, B[f]]);
+    // The strongest syllables get the clear nods, the rest only a hint
+    const strong = hits.map(h => h[1]).sort((x, y) => y - x)[Math.floor(hits.length * 0.35)] || 1, rows = [], step = Math.max(2, Math.round(fps / 12)), a = Math.max(0, f0 - Math.round(fps * 0.25)), z = Math.min(anim.frames, last + Math.round(fps * 0.7));
+    for (let f = a; ; f = Math.min(z, f + step)) {
+      const t = f / fps, u = (f - f0) / fps, end = (last - f) / fps, on = clamp((f - a) / (fps * 0.45), 0, 1), off = clamp((z - f) / (fps * 0.75), 0, 1), w = on * on * (3 - 2 * on) * off * off * (3 - 2 * off); let nod = 0, tip = 0;
+      hits.forEach(([h, p], i) => { const s = u - h / fps + 0.03; if (s < -0.25 || s > 0.75) return; const k = (p >= strong ? 3.6 : 1.1) * p, sh = s < 0 ? -0.35 * Math.exp(-((s + 0.09) ** 2) / 0.006) : Math.exp(-((s - 0.11) ** 2) / 0.011) - 0.22 * Math.exp(-((s - 0.38) ** 2) / 0.02); nod += k * sh; tip += k * sh * 0.4 * (hash(i + f0) - 0.5); });
+      const ask = /\?\s*$/.test(text) ? clamp(1 - end / 0.5, 0, 1) : 0, no = /\b(no|not|never|nobody|nothing|don't|can't)\b/i.test(text) ? 1.7 : 1;
+      rows.push([f, w * (L[0] + big * (1.9 * K.drift(t * 0.8, q) + nod) - 3 * ask), w * (L[1] + big * no * (4.2 * K.drift(t * 0.55, q + 4) + 1.4 * K.drift(t * 1.5, q + 5)) + tip), w * (L[2] + big * (1.8 * K.drift(t * 0.5, q + 8) + tip) + 4 * ask)]);
+      if (f >= z) break;
+    }
+    K.headKeys(e, rows);
+    // Eyebrows go up with the strongest syllable or two
+    const b = e.id + '|f|brow', base = K.get(b), brow = hits.filter(h => h[1] >= strong).sort((x, y) => y[1] - x[1]).slice(0, 1 + Math.floor((last - f0) / fps / 2.2)).sort((x, y) => x[0] - y[0]);
+    brow.forEach(([h]) => { const f = f0 + h, v = (anim.keys[b] || []).filter(k => k.f <= f).pop(), at = v ? v.v : base; if (f - 4 <= f0 + 1 || f + 9 >= last - 6) return; K.wipe([b], f - 4, f + 9); K.putKey(b, f - 4, at, 'curve').ease = 'curve'; K.putKey(b, f, clamp(at + 24, -100, 100), 'curve').ease = 'curve'; K.putKey(b, f + 9, at, 'smooth').ease = 'smooth'; });
+  }
   function say(K, e, text, f0, feel, max) {
     const last = V().lay(K, e, { text, mood: feel }, f0, max || MAXF), F = FEEL[feel] || {};
     ['smile', 'sneer'].forEach(k => { const id = e.id + '|f|' + k, arr = anim.keys[id] || []; K.putKey(id, Math.max(0, f0 - 3), arr.length ? arr[arr.length - 1].v : 0, 'smooth'); K.putKey(id, f0 + 4, F[k] || 0, 'smooth'); K.putKey(id, last, F[k] || 0, 'smooth'); });
     if (F.brow) (anim.keys[e.id + '|f|brow'] || []).forEach(k => { if (k.f >= f0 && k.f <= last) k.v = clamp(k.v + F.brow, -100, 100); });
-    // Heads are never still while they talk
-    const ry = e.ry, rx = e.rx;
-    for (let f = f0, i = 0; f < last; f += Math.round(anim.fps * 0.42), i++) { K.putKey(e.id + '|rx', f, rx + (hash(f + i) - 0.4) * 9, 'smooth'); K.putKey(e.id + '|ry', f, ry + (hash(f + 7) - 0.5) * 11, 'smooth'); K.putKey(e.id + '|rz', f, (hash(f + 13) - 0.5) * 6, 'smooth'); }
-    K.putKey(e.id + '|rx', last + 6, rx, 'smooth'); K.putKey(e.id + '|ry', last + 6, ry, 'smooth'); K.putKey(e.id + '|rz', last + 6, 0, 'smooth');
+    act(K, e, text, f0, last, feel);
     return last;
   }
   // AI voices are made before their lines are laid down, so the lips get the real timing
@@ -313,6 +330,49 @@ window.StudioMovie = function (api) {
     api.setLight(...(I.light || ['studio', 1.3, '#ffffff']));
     K.done('“' + name + '” is ready. Press play, then change any line below.');
     api.changed();
+  }
+  /* ---------------------------------------------------------------- READY-MADE STARTS: press one, it plays, change anything after
+     who: which of the 360 people, act: how the body moves, go: walks from one side to the other */
+  const STARTS = {
+    'Say hello': { world: 'Living room', who: [4], act: ['chat'], music: 'Chill', lines: [[0, 'Hello! Welcome to my living room.', 'Happy'], [0, 'You can move the sofa. I will not tell anyone.', 'Smug']] },
+    'Pop star': { world: 'Music video', who: [210], act: ['dance'], song: 'Pop hook', music: 'None' },
+    'Walk in the park': { world: 'Park', who: [37], act: ['walk'], go: true, sec: 6, music: 'Happy' },
+    'Teacher': { world: 'Classroom', who: [95], act: ['chat'], music: 'None', lines: [[0, 'Good morning, everybody.', 'Happy'], [0, 'Who ate my homework?', 'Angry'], [0, 'Oh. It was me.', 'Sad']] },
+    'Space call': { world: 'Moon base', who: [305], act: ['idle'], music: 'Spooky', lines: [[0, 'Earth, can you hear me?', 'Surprised'], [0, 'Somebody parked in my crater.', 'Angry']] },
+    'Stand-up': { world: 'Theatre stage', who: [44], act: ['chat'], music: 'None', lines: [[0, 'I asked my cat for some advice.', 'Smug'], [0, 'She said nothing. She was right.', 'Happy']] },
+    'Fairy tale': { world: 'Castle', who: [242], act: ['wave'], music: 'Epic', lines: [[0, 'Once upon a time, there was a very small horse.', 'Calm'], [0, 'No, wait. That is a normal horse.', 'Surprised']] },
+    'Two friends': { world: 'Beach', who: [8, 41], act: ['chat', 'idle'], music: 'Happy', lines: [[0, 'Did you bring the sandwiches?', 'Happy'], [1, 'I brought the sand.', 'Smug'], [0, 'Good start.', 'Sad']] },
+    'Party dance': { world: 'Birthday party', who: [66, 339], act: ['twist', 'dance'], sec: 6, music: 'Happy' },
+    'Magic lesson': { world: "Wizard's den", who: [108], act: ['chat'], music: 'Spooky', lines: [[0, 'First, we warm the pot.', 'Calm'], [0, 'Then we run!', 'Surprised']] },
+    'Snow run': { world: 'Snowy village', who: [130], act: ['run'], go: true, sec: 4, music: 'Happy' },
+    'Film day': { world: 'Film studio', who: [185], act: ['clap'], music: 'Chill', lines: [[0, 'Quiet, please! And, action!', 'Happy']] }
+  };
+  async function start(name, K) {
+    const I = STARTS[name], SE = api.set(), FP = api.faceParts(), FA = api.faces(), fps = anim.fps, mine = JSON.stringify(state.objs3D.map(e => e.id));
+    K.stop(); K.say('Getting ready…'); K.mark();
+    await V().dictionary(); if (JSON.stringify(state.objs3D.map(e => e.id)) !== mine) return;
+    // People from an earlier start leave; your own people step out of the picture but stay in the list
+    state.objs3D.filter(e => e.head).forEach(e => { if (e.starter) api.drop(e); else e.hide = true; });
+    const team = I.who.map(n => { const e = api.addHead('Woman'); if (!e) return null; FP.setBody(e, true); FA.wear(e, FA.recipe(n)); e.starter = name; return e; }); if (team.includes(null)) return;
+    anim.keys = Object.fromEntries(Object.entries(anim.keys).filter(([id]) => !id.startsWith('cam|')));
+    SE.world(I.world, true);
+    const n = team.length, spot = state.objs3D.filter(e => e.head && !e.hide), k = 1 / (api.HALF_H * state.imgWidth / state.imgHeight);
+    spot.forEach((e, i) => { e.px = +((i - (n - 1) / 2) * 0.95 * k).toFixed(4); e.ry = n > 1 ? (i ? -22 : 22) : 0; if (I.go) e.pz = +(1.25 / api.HALF_H).toFixed(4); });
+    // One drawing first, so everyone has a skeleton before they get their moves
+    state.obj3DDirty = true; api.render();
+    const m = state.movie = Object.assign(JSON.parse(JSON.stringify(EMPTY)), { music: I.music || 'None', voiceAt: 0 }), cam = { ...state.cam3 };
+    anim.frame = 0; anim.frames = MAXF; let f = 8; const cuts = [], at = [];
+    if (I.song) f = await V().sing(K, team[0], I.song, 6) + 14;
+    else if (I.lines) { for (const [w, text, feel] of I.lines) { const a = f; f = say(K, team[w], text, f, feel) + 4; at.push([a, f, w]); m.subs.push({ f0: a, f1: f, text, who: team[w].id }); f += 7; } f += 12; }
+    else f = Math.round(I.sec * fps);
+    anim.frames = Math.min(MAXF, f); anim.frame = 0;
+    // The body moves under the talking: the head keeps what the words gave it
+    team.forEach((e, i) => { const said = {}; Object.keys(anim.keys).forEach(id => { if (id.startsWith(e.id + '|')) said[id] = anim.keys[id]; }); K.motion(e, I.act[i] || 'idle', !!I.go); if (I.act[i] === 'chat' || I.act[i] === 'wave' || I.act[i] === 'clap') K.motion(e, 'idle', false, true); Object.assign(anim.keys, said); K.blinkKeys(e); K.glanceKeys(e); });
+    const v = (z, more) => ({ az: cam.az, tilt: cam.tilt, zoom: cam.zoom * z, x: 0, y: cam.y, z: 0, roll: 0, ...more }), face = (e, i) => { const w = world(e); return v(1, { zoom: 1.75, x: w.x, y: (I.world === 'Theatre stage' ? 0.43 : 0) + 0.55, z: 0.3, az: i % 2 ? -14 : 12, tilt: 3 }); };
+    shot(K, 0, I.song ? 52 : at[1] ? at[1][0] - 2 : anim.frames, v(1), 1.1);
+    if (I.lines) at.forEach(([a, b, w], i) => { if (i) shot(K, a - 2, b + 6, i % 3 === 2 ? v(1.1) : face(team[w], i), 1.06); });
+    if (I.song) for (let i = 1, q = 52; q < anim.frames - 30; q += 52, i++) shot(K, q, q + 52, i % 2 ? face(team[0], i) : v(1.05, { az: i % 4 ? -20 : 18 }), 1.08);
+    state.sel3D = team[0].id; K.done('“' + name + '” is ready. Change the person, the words or the world.'); api.refresh3D(); api.changed(); K.play();
   }
   // Cuts between the heads and the wide view by who is talking
   function direct(K) {
@@ -457,7 +517,7 @@ window.StudioMovie = function (api) {
     let sound = false;
     if (parts.length) try { const b = await audio().decodeAudioData(await new Blob(parts, { type: tool.mimeType }).arrayBuffer()); sound = V().addRec(b.getChannelData(0), b.sampleRate); } catch (err) { /* keeps the movement without the sound */ }
     if (m.voiceWho === e.id || !sound) { voice = null; m.voiceWho = null; }
-    rows.forEach((r, i) => { if (i % 2 && i < rows.length - 1) return; K.putKey(e.id + '|rx', r.f, +(base.rx + r.rx).toFixed(2), 'smooth'); K.putKey(e.id + '|ry', r.f, +(base.ry + r.ry).toFixed(2), 'smooth'); ['smile', 'sneer', 'brow'].forEach(k => K.putKey(e.id + '|f|' + k, r.f, Math.round(r[k]), 'smooth')); if (!sound) K.putKey(e.id + '|f|mouth', r.f, Math.round(r.mouth), 'smooth'); });
+    rows.forEach((r, i) => { if (i % 2 && i < rows.length - 1) return; K.putKey(e.id + '|rx', r.f, +(base.rx + r.rx).toFixed(2), 'curve').ease = 'curve'; K.putKey(e.id + '|ry', r.f, +(base.ry + r.ry).toFixed(2), 'curve').ease = 'curve'; ['smile', 'sneer', 'brow'].forEach(k => { K.putKey(e.id + '|f|' + k, r.f, Math.round(r[k]), 'curve').ease = 'curve'; }); if (!sound) K.putKey(e.id + '|f|mouth', r.f, Math.round(r.mouth), 'smooth'); });
     if (sound) { if (V().silent(e)) V().own(e).src = 'synth'; V().lay(K, e, { text: '', rec: sound }, 0, anim.frames - 1, true); }
     K.blinkKeys(e); anim.frame = 0;
     K.done(sound ? 'Recorded, with your voice.' : mic ? 'Recorded the movement, but the sound could not be read.' : 'Recorded without sound: the microphone is off or not allowed.');
@@ -485,6 +545,7 @@ window.StudioMovie = function (api) {
       step(3, 'Recording', hint('Talk, and move the pointer over the picture to turn the head. No microphone? Hold the mouse button or Space to open the mouth.'), moods(), btn('Stop recording', () => take && take.stop(), MAIN));
       return;
     }
+    const go = el('details', 'sec'), gs = el('summary', '', 'Ready-made scenes: press one and watch'); go.append(gs, group('Ready-made scenes', ...Object.keys(STARTS).map(n => btn(n, () => start(n, K))), btn('Build a world', () => api.set().open('Worlds')))); go.open = !e; p.append(go);
     step(1, 'Pick a head', group('Heads', ...api.headNames.map(n => { const b = btn(n, () => {
       if (!e) { const q = api.addHead(n); if (q) { q.py = -0.05; state.obj3DDirty = true; api.changed(); K.redraw(); } return; }
       K.mark(); api.recast(e, n); e.soft = undefined; api.refresh3D(); api.changed(); K.redraw();
@@ -500,5 +561,5 @@ window.StudioMovie = function (api) {
     step(4, 'Watch and save', made ? group('Watch and save', btn(anim.playing ? 'Stop' : 'Play', () => anim.playing ? K.stop() : K.play()), btn('Save video', () => K.tab('export'), MAIN)) : hint('Record something first.'));
   }
 
-  return { easy, paint, draw, tab, playing, track, clock, encode, audioCodec, hasSound, follow, speak, audio, data: () => state.movie, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
+  return { easy, paint, draw, tab, playing, track, clock, encode, audioCodec, hasSound, follow, speak, audio, data: () => state.movie, STARTS, start, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
 };

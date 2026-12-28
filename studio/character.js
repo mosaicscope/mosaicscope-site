@@ -34,12 +34,13 @@ window.StudioCharacter = function (api) {
   const OBJ = ['rx', 'ry', 'rz', 's', 'px', 'py', 'pz', 'sx', 'sy', 'sz', 'rough'], LAMP = ['power', 'cone'];
   const TEXT = ['x', 'y', 'size', 'arc', 'warpAmt', 'reveal', 'opacity'];
   const CAM = ['az', 'tilt', 'zoom', 'x', 'y', 'z', 'roll', 'lens'];
-  const FACE = ['mouth', 'blink', 'smile', 'brow', 'expr', 'wide', 'press', 'tongue', 'puff', 'sneer', 'lookx', 'looky'];
+  const FACE = ['mouth', 'blink', 'smile', 'brow', 'expr', 'wide', 'press', 'tongue', 'puff', 'sneer', 'lookx', 'looky', 'bare', 'bite'], MU = window.StudioMuscles;
+  const faceIds = (e) => e.head ? FACE.concat(MU.TRACKS) : FACE;
   const NAMES = {
     rx: 'Tilt', ry: 'Turn', rz: 'Roll', s: 'Size', px: 'Left / right', py: 'Up / down', pz: 'Back / forward', sx: 'Width', sy: 'Height', sz: 'Depth', power: 'Brightness', cone: 'Beam width', lens: 'Lens', rough: 'Roughness',
     az: 'Orbit', tilt: 'Height', zoom: 'Zoom', roll: 'Roll', int: 'Brightness', el: 'Height', x: 'X', y: 'Y', z: 'Z',
     size: 'Size', arc: 'Arc', warpAmt: 'Warp', reveal: 'Letters shown', opacity: 'Opacity', strength: 'Shadow strength', pos: 'Shadow position',
-    mouth: 'Mouth open', blink: 'Blink', smile: 'Smile', brow: 'Eyebrows', expr: 'Expression', wide: 'Round / wide', press: 'Lips together', tongue: 'Tongue', puff: 'Puffed cheeks', sneer: 'Snarl', lookx: 'Eyes left / right', looky: 'Eyes up / down', filterIntensity: 'Filter'
+    mouth: 'Mouth open', blink: 'Blink', smile: 'Smile', brow: 'Eyebrows', expr: 'Expression', wide: 'Round / wide', press: 'Lips together', tongue: 'Tongue', puff: 'Puffed cheeks', sneer: 'Snarl', bare: 'Show the teeth', bite: 'Lip on the teeth', ...MU.LABELS, lookx: 'Eyes left / right', looky: 'Eyes up / down', filterIntensity: 'Filter'
   };
   const objOf = (id) => state.objs3D.find(x => x.id === id.split('|')[0]);
 
@@ -74,7 +75,7 @@ window.StudioCharacter = function (api) {
     state.objs3D.forEach(e => {
       OBJ.forEach(k => out.push(e.id + '|' + k));
       if (e.kind === 'light') LAMP.forEach(k => out.push(e.id + '|' + k));
-      if (hasFace(e)) FACE.forEach(k => out.push(e.id + '|f|' + k));
+      if (hasFace(e)) faceIds(e).forEach(k => out.push(e.id + '|f|' + k));
       if (e.kind !== 'model') return;
       ensure(e);
       if (!e.bones.length) return;
@@ -197,7 +198,7 @@ window.StudioCharacter = function (api) {
   /* ---------------------------------------------------------------- UNDO */
   const past = [];
   // What a movie changes on its actors, so undo can put it back
-  const ACTOR = ['name', 'head', 'parts', 'cast', 'soft', 'talks', 'voice', 'voicePitch', 'vox', 'song'];
+  const ACTOR = ['name', 'head', 'body', 'dress', 'shape', 'parts', 'cast', 'soft', 'talks', 'voice', 'voicePitch', 'vox', 'song'];
   function mark(movie) {
     const vals = {};
     allIds().forEach(id => { vals[id] = get(id); });
@@ -273,6 +274,24 @@ window.StudioCharacter = function (api) {
     if (!r.head) return null;
     return r;
   }
+
+  // New bones for a body that was made again: the pose and the motion carry over
+  function rebone(e, change) {
+    const fk = e.bones && e.bones.length ? e.bones.map(b => ({ ...b.userData.fk })) : e.fk0, hip = e.hip;
+    delete e.fk0;
+    change();
+    e.bones = null; e.rig = null; e.rigFor = null; e.hip = null;
+    ensure(e);
+    if (!fk || fk.length !== e.bones.length) return;
+    e.posed = true;
+    e.bones.forEach((b, i) => { b.userData.fk = fk[i]; applyFK(b); });
+    if (hip) { e.hip = hip; applyHip(e); }
+  }
+  // At ease: weight on one leg, elbows soft, arms a little away from the body
+  const EASE = { hips: [0, 0, 1.5], spine: [1, 0, -2], chest: [-1, 0, -0.5], head: [1, 0, 1], LArm: [3, 0, 9], RArm: [1, 0, -9], LFore: [-16, 6, 0], RFore: [-20, -6, 0], LHand: [-4, 0, -3], RHand: [-4, 0, 3], LThigh: [-2, 0, 4], RThigh: [1, 0, -4], LShin: [5, 0, 0], RShin: [1, 0, 0], LFoot: [-3, 0, -5], RFoot: [-2, 0, 3] };
+  const HOLD = { R: { RArm: [-22, 0, -10], RFore: [-78, -8, 0], RHand: [0, 0, 0] }, L: { LArm: [-22, 0, 10], LFore: [-78, 8, 0], LHand: [0, 0, 0] } };
+  function standing(e) { ensure(e); if (!e.rig || e.posed) { e.posed = false; return; } const F = Object.assign({}, FULL, EASE); if (e.parts) ['held', 'held2'].forEach((t, i) => { if (e.parts.items.some(p => p.type === t)) Object.assign(F, HOLD[i ? 'L' : 'R']); }); setPose(e, F); plantFeet(e, 0); syncSnap(); }
+  function holdPose(e, side) { ensure(e); if (!e.rig) return; setPose(e, Object.assign(getPose(e), HOLD[side])); syncSnap(); state.obj3DDirty = true; }
 
   function atRest(e, fn) {
     const keep = e.bones.map(b => Object.assign({}, b.userData.fk)), hip = e.hip;
@@ -1072,7 +1091,7 @@ window.StudioCharacter = function (api) {
   // Where the head is, for 3D face parts: +Z points out of the face, the middle of the head is 0.
   // Call it at rest. A figure without a skeleton uses its top part, a simple shape uses all of itself.
   function headFrame(e) {
-    if (e.head) { const T = three(), p = e.headRig.group.position; return { matrix: new T.Matrix4().makeTranslation(p.x, p.y - 0.05, p.z), half: new T.Vector3(0.8, 1.2, 1), attach: e.root }; }
+    if (e.head) { const T = three(), p = e.headRig.group.position; return { matrix: new T.Matrix4().makeTranslation(p.x, p.y - 0.05, p.z), half: new T.Vector3(0.8, 1.2, 1), attach: e.headRig.group.parent }; }
     const T = three(), g = e.rig, inv = e.root.matrixWorld.clone().invert(), P = e.parts;
     if (!P.frame) P.frame = e.root.getWorldQuaternion(new T.Quaternion()).toArray();
     const q = g ? g.qBi.clone() : new T.Quaternion().fromArray(P.frame), M = new T.Matrix4().makeRotationFromQuaternion(q).multiply(inv);
@@ -1132,21 +1151,48 @@ window.StudioCharacter = function (api) {
   const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, pos0 = (v) => Math.max(0, v);
   const bump = (t, a, b) => t > a && t < b ? S((t - a) / (b - a) * Math.PI) : 0;
   const ramp = (t, a, b) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+  /* Walking and running follow how people's joints really turn through one step (typical values from gait labs):
+     percent of the step, degrees. Hip and ankle: forward and up are plus. The other leg is half a step later. */
+  const GAIT = {
+    walk: { hip: [[0, 28], [12, 23], [30, 5], [50, -11], [60, -3], [72, 19], [86, 32], [94, 30]], knee: [[0, 4], [13, 19], [28, 10], [40, 5], [52, 14], [62, 40], [72, 62], [84, 34], [95, 4]], ankle: [[0, 0], [7, -7], [22, 4], [45, 11], [55, -4], [63, -18], [74, -4], [85, 2]] },
+    run: { hip: [[0, 38], [15, 30], [32, -2], [42, -12], [55, 8], [72, 52], [85, 56], [95, 43]], knee: [[0, 18], [15, 42], [32, 22], [42, 24], [58, 82], [70, 106], [84, 72], [95, 22]], ankle: [[0, 4], [16, 23], [30, 5], [40, -24], [52, -14], [70, 2], [88, 5]] }
+  };
+  // A smooth closed curve through the points
+  const along = (l, p) => { p = ((p % 1) + 1) % 1 * 100; const n = l.length; let i = n - 1; while (i >= 0 && l[i][0] > p) i--; const q = (k) => { const w = Math.floor(k / n), a = l[((k % n) + n) % n]; return [a[0] + w * 100, a[1]]; }, a = q(i - 1), b = q(i), c = q(i + 1), d = q(i + 2), t = (p - b[0]) / (c[0] - b[0]), m0 = (c[1] - a[1]) / (c[0] - a[0]) * (c[0] - b[0]), m1 = (d[1] - b[1]) / (d[0] - b[0]) * (c[0] - b[0]), t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b[1] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * c[1] + (t3 - t2) * m1; };
+  // Soft wandering that never repeats: one value, -1 to 1, that drifts from place to place
+  const drift = (x, seed) => { const i = Math.floor(x), u = x - i, k = u * u * u * (u * (6 * u - 15) + 10), h = (q) => { const v = Math.sin(q * 12.9898 + seed * 78.233) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; }; return h(i) + (h(i + 1) - h(i)) * k; };
   function stride(t, o) {
-    const F = { hips: [o.lean || 0, 5 * S(TAU * t), 3 * C(TAU * t)], spine: [0, -4 * S(TAU * t), 0], chest: [o.chest || 0, -6 * S(TAU * t), -2 * C(TAU * t)], head: [-(o.lean || 0) * 0.6, 5 * S(TAU * t), 0] };
-    [['L', 0, 1], ['R', 0.5, -1]].forEach(([s, ph, k]) => {
-      const p = TAU * (t + ph), th = -o.swing * S(p) - (o.lift || 0) * pos0(C(p - 0.5)), kn = o.knee0 + o.knee * Math.pow(pos0(C(p + 0.25)), 1.3);
-      F[s + 'Thigh'] = [th, 0, 0]; F[s + 'Shin'] = [kn, 0, 0]; F[s + 'Foot'] = [-(th + kn) * 0.7 - (o.lean || 0) * 0.5, 0, 0];
-      F[s + 'Arm'] = [o.arm * S(p), 0, k * 4]; F[s + 'Fore'] = [-o.elbow - 0.3 * o.arm * pos0(-S(p)), 0, 0]; F[s + 'Hand'] = [0, 0, 0];
+    const G = GAIT[o.gait || 'walk'], k = o.size === undefined ? 1 : o.size, L = o.lean || 0, c = C(TAU * t), s = S(TAU * t);
+    // The hips turn with the forward leg and drop on the side that swings; the shoulders turn the other way, a little late
+    const F = { hips: [L * 0.5, -(o.turn || 5) * c, -(o.drop || 3.5) * S(TAU * t + 0.5)], spine: [L * 0.3 + 1.2 * S(2 * TAU * t), (o.turn || 5) * 0.7 * c, (o.drop || 3.5) * 0.7 * S(TAU * t + 0.4)], chest: [(o.chest || 0) + L * 0.2, (o.turn || 5) * 1.5 * C(TAU * t - 0.25), (o.drop || 3.5) * 0.3 * S(TAU * t)], neck: [0, -(o.turn || 5) * 0.6 * C(TAU * t - 0.3), 0], head: [-L * 0.6 + 1.6 * S(2 * TAU * t + 0.9), -(o.turn || 5) * 0.55 * C(TAU * t - 0.4), -s * 0.8] };
+    [['L', 0, 1], ['R', 0.5, -1]].forEach(([q, ph, m]) => {
+      const p = t + ph, hip = along(G.hip, p) * k + (o.crouch || 0), kn = along(G.knee, p) * (o.lift || k) + (o.crouch || 0) * 1.7, an = along(G.ankle, p) * k + (o.crouch || 0) * 0.7, w = C(TAU * p - 0.12), e = C(TAU * p - 0.5);
+      F[q + 'Thigh'] = [-hip - L * 0.5, 0, m * 1.5]; F[q + 'Shin'] = [Math.max(0, kn), 0, 0]; F[q + 'Foot'] = [-an, 0, 0];
+      // Arms swing like loose weights: the elbow and the wrist come after the shoulder
+      F[q + 'Arm'] = [o.arm * w - (o.fore || 0), 0, m * (5 + (o.out || 0))]; F[q + 'Fore'] = [-o.elbow - o.arm * 0.42 * pos0(-e) - 3 * e, m * (o.in || 0), 0]; F[q + 'Hand'] = [4 * C(TAU * p - 0.9), 0, -m * 3];
     });
-    return { F, lift: (o.hop || 0) * Math.abs(S(TAU * t + 0.4)) };
+    return { F, lift: (o.hop || 0) * pos0(S(2 * TAU * t - 1.35)), hip: [0.012 * (o.sway === undefined ? 1 : o.sway) * S(TAU * t + 0.5), 0, 0] };
+  }
+  // Breathing in is quicker than breathing out, and there is a short rest after
+  const breath = (s) => { const u = (s / 3.9) % 1; return u < 0.4 ? 0.5 - 0.5 * C(u / 0.4 * Math.PI) : u < 0.92 ? 0.5 + 0.5 * C((u - 0.4) / 0.52 * Math.PI) : 0; };
+  // Standing: the weight rests on one leg for a while, then moves to the other
+  function stand(s, q) {
+    const w = Math.max(-1, Math.min(1, drift(s / 3.6, q) * 1.9)), b = breath(s + q % 4), n = (f, k) => drift(s * f, q + k), up = pos0(w), dn = pos0(-w);
+    return { F: { hips: [0.6 * n(0.3, 1), 3 * n(0.22, 2), 2.6 * w], spine: [0.8 + 0.8 * n(0.35, 3) - 0.8 * b, -1.6 * n(0.22, 2), -2 * w], chest: [0.4 - 1.8 * b, 1.4 * n(0.27, 5), -0.9 * w], neck: [1.2 * b, 2 * n(0.3, 6), 0.8 * n(0.33, 7)], head: [2.2 * n(0.42, 8), 6 * n(0.31, 9), 2 * n(0.37, 10) + 0.6 * w],
+      LArm: [2 + 2.5 * n(0.4, 11), 0, 7 + 1.3 * b + 1.2 * w], RArm: [1 + 2.5 * n(0.4, 12), 0, -7 - 1.3 * b + 1.2 * w], LFore: [-15 - 4 * n(0.45, 13), 6, 0], RFore: [-18 - 4 * n(0.45, 14), -6, 0], LHand: [-3 + 4 * n(0.5, 15), 0, -3], RHand: [-3 + 4 * n(0.5, 16), 0, 3],
+      LThigh: [-1 - 5 * up, 0, 3 - 2.6 * w], RThigh: [-1 - 5 * dn, 0, -3 - 2.6 * w], LShin: [2 + 10 * up, 0, 0], RShin: [2 + 10 * dn, 0, 0], LFoot: [-1 - 5 * up, 0, 0], RFoot: [-1 - 5 * dn, 0, 0] }, hip: [-0.02 * w, 0, 0.004 * n(0.3, 17)] };
+  }
+  /* Hands that go with talking: a stroke comes, holds and falls back, never twice the same. The strong hand does more */
+  function gestures(s, q) {
+    const go = (sd) => { const u = s * 0.62 + sd * 3.1, i = Math.floor(u), f = u - i, on = drift(i * 7.3 + 0.5, q + sd) > (sd === 1 ? -0.45 : 0.1) ? 1 : 0.15; return on * ramp(f, 0, 0.26) * (1 - ramp(f, 0.62, 1)); }, r = go(1), l = go(2), n = (f, k) => drift(s * f, q + k), beat = S(TAU * s * 2.1) * 0.5 + 0.5 * n(3, 30);
+    return { LArm: [-6 - 24 * l, 0, 8 + 7 * l], RArm: [-8 - 28 * r, 0, -8 - 8 * r], LFore: [-22 - 62 * l - 5 * l * beat, -14 * l * (1 + n(0.6, 31)), 0], RFore: [-26 - 64 * r - 7 * r * beat, 14 * r * (1 + n(0.6, 32)), 0], LHand: [-6 - 14 * l * n(1.3, 33), 0, -6 * l], RHand: [-6 - 16 * r * n(1.3, 34), 0, 6 * r], chest: [1 + 1.5 * n(0.5, 35), 3.5 * n(0.4, 36) + 2 * (r - l), 1.2 * n(0.35, 37)] };
   }
   const MOTIONS = {
-    idle: { name: 'Breathe', sec: 3, at: t => ({ F: { hips: [0, 0, 1.2 * S(TAU * t)], spine: [1.5 * S(TAU * t), 0, -1.2 * S(TAU * t)], chest: [-2 * S(TAU * t), 0, 0], neck: [0, 0, 0], head: [1.5 * S(TAU * t + 1), 3 * S(TAU * t), 0], LArm: [2 * S(TAU * t), 0, 3 + S(TAU * t)], RArm: [2 * S(TAU * t), 0, -3 - S(TAU * t)], LFore: [-12, 0, 0], RFore: [-12, 0, 0], LThigh: [-1, 0, 1 - 1.2 * S(TAU * t)], RThigh: [-1, 0, -1 - 1.2 * S(TAU * t)], LShin: [2, 0, 0], RShin: [2, 0, 0], LFoot: [-1, 0, 0], RFoot: [-1, 0, 0] } }) },
-    walk: { name: 'Walk', sec: 1.1, at: t => stride(t, { swing: 25, knee: 48, knee0: 5, arm: 24, elbow: 16, lean: 2 }) },
-    run: { name: 'Run', sec: 0.66, at: t => stride(t, { swing: 42, knee: 85, knee0: 14, lift: 12, arm: 46, elbow: 82, lean: 11, hop: 0.05 }) },
-    sneak: { name: 'Sneak', sec: 1.8, at: t => stride(t, { swing: 20, knee: 50, knee0: 38, lift: 28, arm: 10, elbow: 75, lean: 24, chest: 10 }) },
-    zombie: { name: 'Zombie', sec: 2, at: t => { const m = stride(t, { swing: 14, knee: 18, knee0: 6, arm: 0, elbow: 0, lean: 6 }); m.F.LArm = [-82 + 6 * S(TAU * t), 0, 6]; m.F.RArm = [-72 + 6 * C(TAU * t), 0, -4]; m.F.LFore = [-10, 0, 0]; m.F.RFore = [-18, 0, 0]; m.F.head = [6, 0, 16 * S(TAU * t)]; return m; } },
+    idle: { name: 'Stand and breathe', sec: 4, free: true, at: (t, sec, q) => stand(sec, q) },
+    walk: { name: 'Walk', sec: 1.1, at: t => stride(t, { arm: 21, elbow: 17, lean: 2.5 }) },
+    run: { name: 'Run', sec: 0.66, at: t => stride(t, { gait: 'run', arm: 38, elbow: 88, fore: 4, in: 12, lean: 9, hop: 0.055, turn: 8, drop: 4 }) },
+    sneak: { name: 'Sneak', sec: 1.8, at: t => stride(t, { size: 0.75, lift: 1.15, crouch: 24, arm: 9, elbow: 82, fore: 26, in: 10, lean: 20, chest: 8, turn: 7 }) },
+    zombie: { name: 'Zombie', sec: 2, at: t => { const m = stride(t, { size: 0.5, lift: 0.35, crouch: 6, arm: 0, elbow: 0, lean: 7, drop: 7, turn: 8, sway: 3 }); m.F.LArm = [-82 + 6 * S(TAU * t), 0, 6]; m.F.RArm = [-72 + 6 * C(TAU * t), 0, -4]; m.F.LFore = [-10, 0, 0]; m.F.RFore = [-18, 0, 0]; m.F.head = [6, 0, 16 * S(TAU * t)]; return m; } },
     dance: { name: 'Dance', sec: 2, n: 16, at: t => { const b = TAU * t, d = Math.abs(S(b * 2)); return { F: { hips: [0, 12 * S(b), 7 * S(b)], spine: [4, -8 * S(b), -7 * S(b)], chest: [6 * d, -10 * S(b), 0], head: [8 * d - 4, 10 * S(b), 5 * S(b)], LArm: [-50 - 30 * S(b), 0, 28 + 20 * C(b)], RArm: [-50 + 30 * S(b), 0, -28 - 20 * C(b)], LFore: [-85 - 20 * C(2 * b), 0, 0], RFore: [-85 + 20 * C(2 * b), 0, 0], LThigh: [-22 * d - 10 * pos0(S(b)), 0, 6 - 7 * S(b)], RThigh: [-22 * d - 10 * pos0(-S(b)), 0, -6 - 7 * S(b)], LShin: [40 * d + 16 * pos0(S(b)), 0, 0], RShin: [40 * d + 16 * pos0(-S(b)), 0, 0], LFoot: [-18 * d, 0, 0], RFoot: [-18 * d, 0, 0] }, hip: [0.045 * S(b), 0, 0] }; } },
     twist: { name: 'Twist', sec: 1, at: t => { const s = S(TAU * t); return { F: { hips: [0, 28 * s, 0], spine: [6, -22 * s, 0], chest: [4, -26 * s, 0], head: [0, 18 * s, 0], LArm: [-30 + 25 * s, 0, 18], RArm: [-30 - 25 * s, 0, -18], LFore: [-85, 0, 0], RFore: [-85, 0, 0], LThigh: [-26, 0, 7], RThigh: [-26, 0, -7], LShin: [46, 0, 0], RShin: [46, 0, 0], LFoot: [-20, 0, 0], RFoot: [-20, 0, 0] } }; } },
     jump: { name: 'Jump', sec: 1.4, once: true, n: 14, at: t => { const cr = bump(t, 0, 0.36) + 0.8 * bump(t, 0.66, 1), air = bump(t, 0.3, 0.72), up = ramp(t, 0.2, 0.38) * (1 - ramp(t, 0.6, 0.85)); return { F: { hips: [22 * cr, 0, 0], spine: [12 * cr, 0, 0], chest: [6 * cr - 8 * air, 0, 0], head: [-22 * cr, 0, 0], LArm: [40 * cr - 150 * up, 0, 10 + 10 * air], RArm: [40 * cr - 150 * up, 0, -10 - 10 * air], LFore: [-20 - 20 * cr, 0, 0], RFore: [-20 - 20 * cr, 0, 0], LThigh: [-62 * cr - 26 * air, 0, 3], RThigh: [-62 * cr - 10 * air, 0, -3], LShin: [84 * cr + 46 * air, 0, 0], RShin: [84 * cr + 30 * air, 0, 0], LFoot: [-42 * cr + 28 * air, 0, 0], RFoot: [-42 * cr + 28 * air, 0, 0] }, lift: 0.3 * air }; } },
@@ -1157,7 +1203,7 @@ window.StudioCharacter = function (api) {
     kick: { name: 'Kick', sec: 1.2, n: 12, once: true, at: t => { const w = bump(t, 0, 0.4), k = bump(t, 0.28, 0.85); return { F: { hips: [-14 * k, 10 * k, 0], spine: [8 * w - 6 * k, 0, 0], chest: [0, -12 * k, 0], head: [10 * k, 0, 0], RThigh: [26 * w - 92 * k, 0, 0], RShin: [70 * w + 12 * k, 0, 0], RFoot: [14 * k, 0, 0], LThigh: [-8 - 8 * k, 0, 0], LShin: [16, 0, 0], LFoot: [-8, 0, 0], LArm: [-60 * k, 0, 22], RArm: [44 * k, 0, -24], LFore: [-60, 0, 0], RFore: [-50, 0, 0] } }; } },
     nod: { name: 'Nod yes', sec: 0.7, top: true, at: t => ({ F: { head: [9 - 11 * C(TAU * t), 0, 0], neck: [3 - 3 * C(TAU * t), 0, 0] } }) },
     shake: { name: 'Shake no', sec: 0.8, top: true, at: t => ({ F: { head: [0, 24 * S(TAU * t), 0], neck: [0, 6 * S(TAU * t), 0] } }) },
-    chat: { name: 'Chat', sec: 2.6, top: true, n: 12, face: 'talk', at: t => ({ F: { LArm: [-18 - 12 * S(TAU * t), 0, 10], RArm: [-22 - 14 * S(TAU * 2 * t + 1), 0, -10], LFore: [-62 - 20 * S(TAU * 2 * t), 0, 0], RFore: [-58 - 24 * S(TAU * t + 2), 0, 0], head: [4 * S(TAU * 2 * t), 8 * S(TAU * t), 3 * S(TAU * t + 1)], chest: [2, 4 * S(TAU * t), 0] } }) }
+    chat: { name: 'Chat', sec: 2.6, top: true, n: 12, face: 'talk', free: true, at: (t, sec, q) => ({ F: Object.assign(gestures(sec, q), { neck: [0, 2 * drift(sec * 0.5, q + 41), 0], head: [3 * drift(sec * 0.9, q + 42), 7 * drift(sec * 0.45, q + 43), 2.5 * drift(sec * 0.6, q + 44)] }) }) }
   };
   const POSES = {
     Stand: { LFore: [-8, 0, 0], RFore: [-8, 0, 0] },
@@ -1196,18 +1242,25 @@ window.StudioCharacter = function (api) {
   }
   function span() { const f0 = anim.frame >= anim.frames - 2 ? 0 : anim.frame; return [f0, anim.frames]; }
 
-  function addMotion(key, across) {
+  // How late each part of the body follows, as a part of one cycle. Loose ends arrive last
+  const LATE = { hips: 0, spine: 0.012, chest: 0.028, neck: 0.045, head: 0.06, LArm: 0.02, RArm: 0.035, LFore: 0.05, RFore: 0.065, LHand: 0.085, RHand: 0.1 };
+  const seedOf = (e) => { let h = 7; for (const c of e.id) h = (h * 31 + c.charCodeAt(0)) % 9973; return h / 13; };
+  function addMotion(key, across, quiet, under) {
     const e = needRig();
     if (!e) return;
-    mark();
+    if (!quiet) mark();
     const m = MOTIONS[key], [f0, end] = span(), len = m.sec * anim.fps * 100 / speed;
     const cycles = m.once ? 1 : Math.max(1, Math.round((end - f0) / len)), cyc = m.once ? Math.min(len, end - f0) : (end - f0) / cycles;
-    const n = Math.min(m.n || 8, Math.max(4, Math.round(cyc / 2))), frames = [];
+    const n = Math.max(4, Math.round(cyc / Math.max(2, Math.round(anim.fps / 14)))), frames = [], q = seedOf(e), own = !m.free && !m.once && !['walk', 'run', 'sneak', 'zombie'].includes(key);
     for (let i = 0; i <= cycles * n; i++) { const f = Math.round(f0 + i * cyc / n); if (frames[frames.length - 1] !== f) frames.push(f); }
-    const k = strength / 100, first = m.at(0).F, roles = m.top ? Object.keys(first) : ROLES;
+    const k = strength / 100, first = m.at(0).F, roles = under ? ROLES.filter(r => !anim.keys[boneIds(e, r)[0]]) : m.top ? Object.keys(first) : ROLES;
     bake(e, frames, roles, !m.top, f => {
-      const u = (f - f0) / cyc, r = m.at(m.once ? clamp(u, 0, 1) : u % 1), F = m.top ? {} : Object.assign({}, FULL);
-      Object.keys(r.F).forEach(q => { F[q] = r.F[q].map(v => v * k); });
+      const u = (f - f0) / cyc, sec = (f - f0) / anim.fps * speed / 100, r = m.at(m.once ? clamp(u, 0, 1) : u % 1, sec, q), F = m.top ? {} : Object.assign({}, FULL);
+      Object.keys(r.F).forEach(b => { F[b] = r.F[b].slice(); });
+      // Loose ends come late, no two rounds are quite alike, and the body keeps breathing under it
+      if (own) Object.keys(LATE).forEach(b => { if (!r.F[b]) return; const z = m.at((((u - LATE[b]) % 1) + 1) % 1, sec, q).F[b], big = 1 + 0.1 * drift(u * 0.8, q + 3); F[b] = z.map(v => v * big); });
+      if (!m.free) { const d = (b, x, i) => { if (F[b]) F[b][x] += i; }; d('head', 0, 1.4 * drift(sec * 0.6, q + 51)); d('head', 1, 2.6 * drift(sec * 0.4, q + 52)); d('head', 2, 1.2 * drift(sec * 0.5, q + 53)); d('chest', 0, -1.2 * breath(sec)); ['LArm', 'RArm', 'LFore', 'RFore'].forEach((b, i) => d(b, 0, 2 * drift(sec * 0.7, q + 60 + i))); }
+      Object.keys(F).forEach(b => { F[b] = F[b].map(v => v * k); });
       setPose(e, F);
       if (!m.top) { const h = r.hip || [0, 0, 0]; e.hip.x = h[0] * k; e.hip.z = h[2] * k; plantFeet(e, (r.lift || 0) * k); }
     });
@@ -1218,8 +1271,17 @@ window.StudioCharacter = function (api) {
       putKey(e.id + '|px', f0, -1.25, 'linear').ease = 'linear';
       putKey(e.id + '|px', end, 1.25, 'linear');
     }
+    if (quiet) return;
     if (m.face && hasFace(e)) talkKeys(e, 'la la la oh yeah so then we go', f0, end, true);
     done(m.name + ' added from frame ' + f0 + '. Press play.');
+  }
+  // The head of someone with a body turns on the neck; without a body the whole head turns
+  function headKeys(e, rows) {
+    if (e.body) ensure(e);
+    if (e.body && e.rig) { const by = new Map(rows.map(r => [r[0], r])); bake(e, [...by.keys()], ['neck', 'head'], false, f => { const [, x, y, z] = by.get(f); setPose(e, { neck: [x * 0.35, y * 0.4, z * 0.3], head: [x * 0.65, y * 0.6, z * 0.7] }); }); return; }
+    const b = [e.rx, e.ry, e.rz];
+    wipe(['rx', 'ry', 'rz'].map(k => e.id + '|' + k), rows[0][0], rows[rows.length - 1][0]);
+    rows.forEach(([f, ...v]) => ['rx', 'ry', 'rz'].forEach((k, i) => { putKey(e.id + '|' + k, f, +(b[i] + v[i]).toFixed(2), 'curve').ease = 'curve'; }));
   }
   function done(msg) {
     applyFrame(anim.frame);
@@ -1307,13 +1369,14 @@ window.StudioCharacter = function (api) {
 
   function keysFor(id, list, f0) { wipe([id], f0, anim.frames); list.forEach(([f, v, ease]) => { putKey(id, Math.round(f), v, ease || 'smooth').ease = ease || 'smooth'; }); }
   function blinkKeys(e) {
-    const list = [[0, 0]], fps = anim.fps;
-    for (let f = fps * 0.8, i = 0; f + 0.3 * fps < anim.frames; f += fps * (1.6 + 1.7 * ((i * 0.618) % 1)), i++) list.push([f, 0], [f + 0.09 * fps, 100], [f + 0.24 * fps, 0]);
+    const list = [[0, 0]], fps = anim.fps, q = seedOf(e), R = (n) => { const s = Math.sin(n * 57.3 + q) * 43758.5; return s - Math.floor(s); };
+    // Lids drop fast and rise slowly. Waits are uneven, and now and then there are two in a row
+    for (let f = fps * (0.5 + R(1)), i = 2; f + 0.4 * fps < anim.frames; i++) { const full = 88 + 12 * R(i + 90); list.push([f, 0, 'curve'], [f + 0.08 * fps, full, 'curve'], [f + 0.17 * fps, full * 0.4, 'curve'], [f + 0.34 * fps, 0]); f += R(i + 30) < 0.13 ? 0.42 * fps : fps * (1.1 - 2 * Math.log(1 - 0.85 * R(i))); }
     keysFor(e.id + '|f|blink', list, 0);
   }
   /* Speech. Letters become sounds, and every sound is a mouth shape: [jaw, round/wide, lips together, tongue] */
   const SHAPES = {
-    A: [72, 5, 0, 0], E: [40, 45, 0, 10], I: [20, 80, 0, 25], O: [55, -65, 0, 0], U: [22, -100, 0, 0], M: [0, 0, 100, 0], F: [12, 15, 60, 0], TH: [18, 10, 0, 95], L: [32, 10, 0, 75],
+    A: [72, 5, 0, 0], E: [40, 45, 0, 10], I: [20, 80, 0, 25], O: [55, -65, 0, 0], U: [22, -100, 0, 0], M: [0, 0, 100, 0], F: [12, 15, 60, 0, 100], TH: [18, 10, 0, 95], L: [32, 10, 0, 75],
     T: [14, 22, 0, 62], S: [7, 50, 0, 30], SH: [14, -60, 0, 25], R: [20, -48, 0, 35], W: [12, -92, 0, 0], K: [24, 6, 0, 10], UH: [38, 0, 0, 0], H: [30, 5, 0, 0]
   };
   const SOUNDS = [['tion', 'SH UH M'], ['igh', 'A I'], ['tch', 'T SH'], ['sch', 'S K'], ['th', 'TH'], ['sh', 'SH'], ['ch', 'T SH'], ['ph', 'F'], ['wh', 'W'], ['ck', 'K'], ['ng', 'K'], ['qu', 'K W'], ['ee', 'I'], ['ea', 'I'], ['ie', 'I'], ['oo', 'U'], ['ou', 'A U'], ['ow', 'A U'], ['oa', 'O U'], ['oi', 'O I'], ['oy', 'O I'], ['ai', 'E I'], ['ay', 'E I'], ['ey', 'E I'], ['au', 'O'], ['aw', 'O'], ['er', 'UH R'], ['ur', 'UH R'], ['ir', 'UH R'],
@@ -1335,11 +1398,11 @@ window.StudioCharacter = function (api) {
     return out;
   }
   function speak(e, words, f0, end) {
-    const list = soundsOf(words), unit = anim.fps * 0.062 * 100 / speed, ids = ['mouth', 'wide', 'press', 'tongue'].map(k => e.id + '|f|' + k);
+    const list = soundsOf(words), unit = anim.fps * 0.062 * 100 / speed, ids = ['mouth', 'wide', 'press', 'tongue', 'bite'].map(k => e.id + '|f|' + k);
     // Long lines are fitted into the time there is
     const total = list.reduce((s, q) => s + q.n, 0) * unit, k = Math.min(1, Math.max(1, end - f0 - 2) / total), last = Math.min(end, Math.ceil(f0 + total * k) + 2), loud = strength / 100;
     wipe(ids, f0, last);
-    const put = (f, s, a = 1) => ids.forEach((id, i) => { putKey(id, Math.round(f), +clamp(s[i] * (i === 0 ? a * loud : 1), -100, 110).toFixed(1), 'smooth').ease = 'smooth'; });
+    const put = (f, s, a = 1) => ids.forEach((id, i) => { putKey(id, Math.round(f), +clamp((s[i] || 0) * (i === 0 ? a * loud : 1), -100, 110).toFixed(1), 'smooth').ease = 'smooth'; });
     let f = f0 + 1;
     put(f0, [0, 0, 0, 0]);
     list.forEach((q) => {
@@ -1363,10 +1426,10 @@ window.StudioCharacter = function (api) {
     const R = (n) => { const s = Math.sin(n * 91.7 + 2.1) * 43758.5; return s - Math.floor(s); };
     ids.forEach(id => putKey(id, 0, 0, 'smooth'));
     while (f < anim.frames - 4) {
-      f += Math.round(anim.fps * (0.5 + 1.4 * R(i)));
+      f += Math.round(anim.fps * (0.35 + 2 * R(i) * R(i + 7)));
       if (f >= anim.frames - 3) break;
       putKey(ids[0], f, x, 'smooth'); putKey(ids[1], f, y, 'smooth');
-      x = i % 3 === 0 ? 0 : Math.round((R(i + 40) - 0.5) * 80); y = i % 3 === 0 ? 0 : Math.round((R(i + 80) - 0.5) * 40);
+      const far = R(i + 120) > 0.72 ? 1 : 0.28; x = Math.round((R(i + 40) - 0.5) * 80 * far); y = Math.round((R(i + 80) - 0.6) * 36 * far);
       putKey(ids[0], f + 2, x, 'smooth'); putKey(ids[1], f + 2, y, 'smooth');
       i++;
     }
@@ -1790,11 +1853,15 @@ window.StudioCharacter = function (api) {
       words.setAttribute('aria-label', 'Words to say');
       p.append(words, row(btn('Say it', () => { mark(); const [f0, end] = span(); talkKeys(e, words.value || 'hello there', f0, end); done('Talking added from frame ' + f0 + '. Press play to hear it.'); api.movie().draw(); }, MAIN), btn('Auto blink', () => { mark(); blinkKeys(e); done('Blinking added.'); }), btn('Eyes look around', () => { mark(); glanceKeys(e); done('Eye movement added.'); })));
       // One click sets the whole face; what a set does not name goes back to rest
-      const chips = (title, set) => { const r = row(...Object.keys(set).map(k => btn(k, () => { mark(); const v = {}; FACE.forEach(q => { if (q !== 'expr' && (title === 'Feelings' || ['mouth', 'wide', 'press', 'tongue'].includes(q))) v[id + q] = set[k][q] || 0; }); setMany(v); render(); drawTab(); }))); r.setAttribute('role', 'group'); r.setAttribute('aria-label', title); p.append(head(title), r); };
-      const T4 = (s) => ({ mouth: s[0], wide: s[1], press: s[2], tongue: s[3] });
+      const chips = (title, set) => { const r = row(...Object.keys(set).map(k => btn(k, () => { mark(); const v = {}; faceIds(e).forEach(q => { if (q !== 'expr' && (title === 'Feelings' || ['mouth', 'wide', 'press', 'tongue', 'bite', 'bare'].includes(q))) v[id + q] = set[k][q] || 0; }); setMany(v); render(); drawTab(); }))); r.setAttribute('role', 'group'); r.setAttribute('aria-label', title); p.append(head(title), r); };
+      const T4 = (s) => ({ mouth: s[0], wide: s[1], press: s[2], tongue: s[3], bite: s[4] || 0 });
       chips('Feelings', { Calm: {}, Happy: { smile: 80, brow: 20, mouth: 8, wide: 15 }, Laughing: { smile: 100, mouth: 62, brow: 30, blink: 55, wide: 25 }, Sad: { smile: -75, brow: -20, blink: 25, looky: -35 }, Angry: { brow: -100, sneer: 65, press: 35, smile: -30, wide: 20 }, Surprised: { mouth: 55, wide: -45, brow: 100 }, Scared: { mouth: 30, wide: 60, brow: 80, smile: -40 }, Disgusted: { sneer: 100, smile: -50, brow: -50, blink: 30, tongue: 30, mouth: 12 }, Smug: { smile: 45, press: 60, blink: 35, lookx: 45, brow: 25 }, Tired: { blink: 62, mouth: 10, smile: -15 }, Shouting: { mouth: 105, wide: 25, brow: -70, sneer: 50 }, Silly: { mouth: 45, tongue: 100, blink: 20, lookx: -60, looky: 40, smile: 60 } });
-      chips('Mouth shapes', { 'Ah': T4(SHAPES.A), 'Eh': T4(SHAPES.E), 'Ee': T4(SHAPES.I), 'Oh': T4(SHAPES.O), 'Oo': T4(SHAPES.U), 'M B P': T4(SHAPES.M), 'F V': T4(SHAPES.F), 'Th': T4(SHAPES.TH), 'L': T4(SHAPES.L), 'S Z': T4(SHAPES.S), 'Sh Ch': T4(SHAPES.SH), 'R': T4(SHAPES.R), 'W': T4(SHAPES.W), Kiss: { mouth: 4, wide: -100, press: 35 } });
-      p.append(grid(...[['Mouth open', 'mouth', 0], ['Round / wide', 'wide', -100], ['Lips together', 'press', 0], ['Tongue', 'tongue', 0], ['Smile', 'smile', -100], ['Snarl', 'sneer', 0], ['Puffed cheeks', 'puff', 0], ['Eyebrows', 'brow', -100], ['Blink', 'blink', 0], ['Eyes left / right', 'lookx', -100], ['Eyes up / down', 'looky', -100]].map(([t, k, a]) => track(t, id + k, a, 100, 1))));
+      chips('Mouth shapes', { 'Ah': T4(SHAPES.A), 'Eh': T4(SHAPES.E), 'Ee': T4(SHAPES.I), 'Oh': T4(SHAPES.O), 'Oo': T4(SHAPES.U), 'M B P': T4(SHAPES.M), 'F V': T4(SHAPES.F), 'Th': T4(SHAPES.TH), 'L': T4(SHAPES.L), 'S Z': T4(SHAPES.S), 'Sh Ch': T4(SHAPES.SH), 'R': T4(SHAPES.R), 'W': T4(SHAPES.W), Kiss: { mouth: 4, wide: -100, press: 35 }, 'Show teeth': { mouth: 3, bare: 100, wide: 40 }, 'Bite lip': { bite: 100, mouth: 6 } });
+      p.append(grid(...[['Mouth open', 'mouth', 0], ['Round / wide', 'wide', -100], ['Lips together', 'press', 0], ['Tongue', 'tongue', 0], ['Smile', 'smile', -100], ['Snarl', 'sneer', 0], ['Show the teeth', 'bare', 0], ['Lip on the teeth', 'bite', 0], ['Puffed cheeks', 'puff', 0], ['Eyebrows', 'brow', -100], ['Blink', 'blink', 0], ['Eyes left / right', 'lookx', -100], ['Eyes up / down', 'looky', -100]].map(([t, k, a]) => track(t, id + k, a, 100, 1))));
+      if (e.head) {
+        const seen = check('Show the muscles', !!e.muscles, (on) => { api.faceParts().showMuscles(e, on); state.obj3DDirty = true; render(); });
+        p.append(fold('Muscles', note(MU.COUNT + ' muscles and ' + MU.POINTS.length + ' soft points move this face. The sliders add to what the face is already doing.'), seen, ...MU.GROUPS.map(g => fold(g, grid(...MU.TRACKS.filter(t => MU.LIST[t.slice(2)] ? MU.LIST[t.slice(2)][8] === g : MU.LIST[t.slice(2, -1)][8] === g).map(t => track(MU.LABELS[t], id + t, -100, 100, 1)))))));
+      }
       p.append(row(kit, ...(e.head ? [] : [btn('Use a face picture', () => pick('image/*', addFace, true))])));
       return;
     }
@@ -1889,7 +1956,7 @@ window.StudioCharacter = function (api) {
   }
 
   const kit = {
-    el, btn, row, note, head, grid, slider, check, pick, FIELD, MAIN, say, mark, putKey, wipe, speak, setMany, get, play: () => { showFrame(0); setPlaying(true); }, stop: () => setPlaying(false), blinkKeys, glanceKeys, showFrame, refresh, redraw: () => { if (isOpen) drawTab(); },
+    el, btn, row, note, head, grid, slider, check, pick, FIELD, MAIN, say, mark, putKey, wipe, speak, setMany, get, play: () => { showFrame(0); setPlaying(true); }, stop: () => setPlaying(false), blinkKeys, glanceKeys, headKeys, drift, motion: (e, key, across, under) => { state.sel3D = e.id; addMotion(key, across, true, under); }, showFrame, refresh, redraw: () => { if (isOpen) drawTab(); },
     done: (m) => { if (anim.frame >= anim.frames) anim.frame = 0; syncSnap(); applyFrame(anim.frame); refresh(); api.refresh3DPanel(); render(); say(m); }, tab: (t) => { tab = t; refresh(); }
   };
   function tabMovie(p) { api.movie().tab(p, kit); }
@@ -2129,5 +2196,5 @@ window.StudioCharacter = function (api) {
     return f;
   }
 
-  return { kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
+  return { start: (n) => { if (!isOpen) open(true); tab = 'easy'; refresh(); return api.movie().start(n, kit); }, rebone, standing, holdPose, kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };

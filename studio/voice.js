@@ -53,6 +53,7 @@ window.StudioVoice = function (api) {
     DEF.set(e, { k, v });
     return v;
   }
+  const preset = (n) => PRESETS[n] || PRESETS.Man;
   const own = (e) => e.vox || (e.vox = vox(e));
   const silent = (e) => vox(e).src === 'silent';
   const isAI = (v) => v.src === 'kokoro' || v.src === 'piper' || v.src === 'file';
@@ -170,7 +171,7 @@ window.StudioVoice = function (api) {
 
   /* ---------------------------------------------------------------- PUTTING A LINE ON THE TIMELINE */
   function lips(K, e, r, f0, last, mood) {
-    const id = (k) => e.id + '|f|' + k, ch = photo(e) ? ['mouth'] : ['mouth', 'wide', 'press', 'tongue'], fps = anim.fps;
+    const id = (k) => e.id + '|f|' + k, ch = photo(e) ? ['mouth'] : ['mouth', 'wide', 'press', 'tongue', 'bite'], fps = anim.fps;
     K.wipe(ch.map(id), f0, last);
     if (!r.phones) { api.movie().follow(K, e, r.audio, X.RATE, f0, last); return; }
     const M = X.mouth(r.phones, fps, r.len), k = mood === 'Shouting' ? 1.2 : mood === 'Tired' ? 0.8 : 1;
@@ -178,11 +179,15 @@ window.StudioVoice = function (api) {
     const hop = Math.floor(X.RATE / fps), loud = M.map((q, f) => { let s = 0; for (let i = f * hop; i < Math.min(r.audio.length, (f + 1) * hop); i++) s += r.audio[i] * r.audio[i]; return Math.sqrt(s / hop); }), top = Math.max(0.05, ...loud);
     ch.forEach((name, c) => {
       const v = M.map((q, f) => clamp(c ? q[c] : q[0] * k * (0.78 + 0.32 * Math.min(1, loud[f] / top * 1.4)), -100, 110)), n = Math.min(v.length, last - f0);
-      K.putKey(id(name), f0, 0, 'smooth');
-      for (let f = 1; f < n; f++) if (f === n - 1 || Math.abs(v[f] - v[f - 1]) > 0.7 || Math.abs((v[f + 1] || 0) - v[f]) > 0.7) K.putKey(id(name), f0 + f, +v[f].toFixed(1), 'smooth');
+      // Lips and jaw have weight: they pass through shapes without stopping in them. Closed lips stay truly closed
+      const shut = (f) => M[f] && M[f][2] > 60, w = c < 2 ? v.map((q, f) => shut(f) ? q : (v[f - 1] === undefined ? q : v[f - 1]) * 0.22 + q * 0.56 + (v[f + 1] === undefined ? q : v[f + 1]) * 0.22) : v;
+      K.putKey(id(name), f0, 0, 'curve').ease = 'curve';
+      for (let f = 1; f < n; f++) if (f === n - 1 || Math.abs(w[f] - w[f - 1]) > 0.7 || Math.abs((w[f + 1] || 0) - w[f]) > 0.7) K.putKey(id(name), f0 + f, +w[f].toFixed(1), 'curve').ease = 'curve';
       K.putKey(id(name), last, 0, 'smooth');
     });
   }
+  // How loud a line is at each frame, 0 to 1, for the head and the eyebrows to follow
+  function loudness(e, line) { const l = Object.assign({ mood: 'Calm' }, line), v = vox(e), r = now(v, l) || rawNow(Object.assign({}, v, { src: 'synth', p: v.p || PRESETS.Man.p }), l); if (!r) return []; const hop = Math.floor(X.RATE / anim.fps), out = []; for (let i = 0; i < r.audio.length; i += hop) { let s = 0, n = 0; for (let j = i; j < Math.min(r.audio.length, i + hop); j += 4) { s += r.audio[j] * r.audio[j]; n++; } out.push(Math.sqrt(s / Math.max(1, n))); } const top = Math.max(1e-4, ...out); return out.map((q, i) => ((out[i - 1] || 0) + 2 * q + (out[i + 1] || 0)) / 4 / top); }
   function brows(K, e, f0, last, ask1) {
     const b = e.id + '|f|brow', bv = K.get(b);
     K.wipe([b], f0, last);
@@ -607,5 +612,8 @@ registerProcessor('vox-live', class extends AudioWorkletProcessor {
     checked.then(() => { if (!tab.seen) { tab.seen = true; if (got.size) K.redraw(); } });
   }
 
-  return { tab, lay, addRec, make, now, own, vox, silent, track, missing, prepare, dictionary, canTalk, isAI, hush, closeRoll: () => { if (roll) roll.close(); }, tell: (f) => { tell = f; }, PRESETS };
+  // A finished song from the list, sung from frame f0 in the voice this person already has
+  async function sing(K, e, name, f0) { const T = TUNES[name]; e.song = { notes: beats(T), words: T.words, bpm: T.bpm, hold: false, glide: 0.05 }; await dictionary(); const l = songLine(e.song); await make(vox(e), l); own(e); return lay(K, e, l, f0); }
+
+  return { preset, sing, beats: loudness, tab, lay, addRec, make, now, own, vox, silent, track, missing, prepare, dictionary, canTalk, isAI, hush, closeRoll: () => { if (roll) roll.close(); }, tell: (f) => { tell = f; }, PRESETS };
 };

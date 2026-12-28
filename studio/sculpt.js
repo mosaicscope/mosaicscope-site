@@ -264,7 +264,7 @@ window.StudioSculpt = function (api) {
   }
 
   /* ---------------------------------------------------------------- PANEL */
-  function setTool(t) { tool = tool === t ? null : t; chosen = null; hover = null; if (tool && target()) api.stopParts(); sync(); api.redraw(); }
+  function setTool(t) { tool = tool === t ? null : t; if (tool) api.pullOff(); chosen = null; hover = null; if (tool && target()) api.stopParts(); sync(); api.redraw(); }
   function sync() {
     const e = target();
     $('sculptSec').classList.toggle('hidden', !e);
@@ -283,5 +283,8 @@ window.StudioSculpt = function (api) {
   $('btnDetail').addEventListener('click', detail);
   $('btnSmoothAll').addEventListener('click', smoothAll);
   $('btnShapeReset').addEventListener('click', reset);
-  return { down, move, up, draw, check, syncPanel: sync, stop: () => { if (tool) setTool(tool); }, get on() { return !!tool; } };
+  // A hand-made shape as text, and back: thousandths are fine enough
+  function shapeOf(e) { const s = e.shape && versions.get(e.shape); if (!s || !s.head) return undefined; const a = new Int16Array(s.head.length); s.head.forEach((v, i) => { a[i] = clamp(Math.round(v * 8000), -32767, 32767); }); const b = new Uint8Array(a.buffer); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(t); }
+  function shapeFrom(t) { try { const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); const v = ++count; versions.set(v, { head: Float32Array.from(new Int16Array(b.buffer), q => q / 8000) }); return v; } catch (err) { return undefined; } }
+  return { shapeOf, shapeFrom, down, move, up, draw, check, syncPanel: sync, stop: () => { if (tool) setTool(tool); }, get on() { return !!tool; } };
 };

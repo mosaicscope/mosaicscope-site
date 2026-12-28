@@ -319,17 +319,19 @@ window.StudioScene3D = function (api) {
     if (ev.button === 0 && !ev.shiftKey && api.faceParts().editing() && api.faceParts().grab(partAt(p))) { partDrag = true; return; }
     const h = ev.button === 0 && !ev.shiftKey ? hitGizmo(p, ev.pointerType === 'touch') : null;
     if (h) begin(mode, h, p, false);
+    else if (ev.button === 0 && !ev.shiftKey && !api.sculpt().on && !api.faceParts().editing() && api.set().grab(p)) return;
     else nav = { x: p.x, y: p.y, p0: p, id: ev.pointerId, moved: false, pan: ev.shiftKey || ev.button === 2, click: ev.button === 0 };
   }, true);
   window.addEventListener('pointermove', (ev) => {
     if (active() && api.sculpt().on && api.sculpt().move(local(ev))) return;
     if (api.physics().pokeMove(rayAt(local(ev)).ray)) return;
     if (partDrag) { api.faceParts().dragTo(rayAt(local(ev)).ray); return; }
-    if (!op && !nav) {
+    if (!op && !nav && !api.set().holding) {
       if (active() && ev.pointerType === 'mouse' && viewportContainer.contains(ev.target)) { const h = hitGizmo(local(ev)); if (h !== hover) { hover = h; drawOverlay(); viewportContainer.style.cursor = h ? 'pointer' : 'default'; } }
       return;
     }
     const p = local(ev);
+    if (api.set().drag(p)) return;
     if (op) { op.p = p; apply(ev.ctrlKey || $('chkSnap3D').checked); return; }
     if (ev.pointerId !== nav.id) return;
     if (!nav.moved && Math.hypot(p.x - nav.p0.x, p.y - nav.p0.y) < 4) return;
@@ -339,6 +341,7 @@ window.StudioScene3D = function (api) {
   }, true);
   const lift = (ev) => {
     fingers.delete(ev.pointerId);
+    if (api.set().drop()) return;
     if (api.sculpt().up()) return;
     if (api.physics().pokeUp()) return;
     if (partDrag) { partDrag = false; api.commitSoon(); return; }
@@ -418,11 +421,12 @@ window.StudioScene3D = function (api) {
     api.addEntry3D(e);
     api.commitSoon();
   }
-  function lightRoot(kind) {
+  function lightRoot(kind, x) {
     const T = three(), root = new T.Group();
     const l = kind === 'spot' ? new T.SpotLight(0xffffff, 1, 0, 0.5, 0.5, 2) : new T.PointLight(0xffffff, 1, 0, 2);
     if (kind === 'spot') { l.target.position.set(0, -1, 0); root.add(l.target); }
-    l.castShadow = true;
+    // The lamps of a ready-made world glow without throwing the shadow of their own shade
+    l.castShadow = !(x && x.world);
     l.shadow.mapSize.set(1024, 1024);
     l.shadow.bias = -0.002;
     l.shadow.camera.near = 0.05;
@@ -431,7 +435,7 @@ window.StudioScene3D = function (api) {
     return root;
   }
   function lightEntry(kind, extra) {
-    return Object.assign({ id: 'o3' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: numbered(kind === 'spot' ? 'Spotlight' : 'Lamp'), kind: 'light', light: kind, root: lightRoot(kind), base: 1,
+    return Object.assign({ id: 'o3' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: numbered(kind === 'spot' ? 'Spotlight' : 'Lamp'), kind: 'light', light: kind, root: lightRoot(kind, extra), base: 1,
       rx: 0, ry: 0, rz: 0, s: 1, sx: 1, sy: 1, sz: 1, px: 0.45, py: 0.75, pz: 0.6, look: 'original', rough: 0.2, color: '#ffd9a0', power: 4, cone: 35, hide: false }, extra);
   }
   function addLight(kind) {
@@ -445,23 +449,23 @@ window.StudioScene3D = function (api) {
     const e = sel3D();
     if (!e) return;
     const T = three(), extra = { px: +(e.px + 0.15).toFixed(4) };
-    [...FIELDS.filter(k => k !== 'px'), 'look', 'rough', 'color', 'base', 'depth', 'text', 'power', 'cone', 'soft', 'fx', 'phys', 'shape'].forEach(k => { if (e[k] !== undefined) extra[k] = e[k] && typeof e[k] === 'object' ? { ...e[k] } : e[k]; });
+    [...FIELDS.filter(k => k !== 'px'), 'look', 'rough', 'color', 'base', 'depth', 'text', 'power', 'cone', 'soft', 'body', 'dress', 'set', 'vox', 'home', 'fx', 'phys', 'shape'].forEach(k => { if (e[k] !== undefined) extra[k] = e[k] && typeof e[k] === 'object' ? { ...e[k] } : e[k]; });
     let c;
     if (e.kind === 'light') c = lightEntry(e.light, extra);
     else {
       let skinned = false;
       const was = [];
       e.root.traverse(o => { if (o.isSkinnedMesh || o.isBone) skinned = true; });
-      if (skinned) { api.showToast('Objects with a skeleton cannot be copied. Import the file again instead.'); return; }
+      if (skinned && !e.head) { api.showToast('Objects with a skeleton cannot be copied. Import the file again instead.'); return; }
       // clone() would turn the stored materials in userData into text, so take them out first
-      e.root.traverse(o => { was.push([o, o.userData]); o.userData = {}; });
-      const root = e.root.clone(true);
+      if (!e.head) e.root.traverse(o => { was.push([o, o.userData]); o.userData = {}; });
+      const root = e.head || e.set ? null : e.root.clone(true);
       was.forEach(([o, u]) => { o.userData = u; });
       const src = [], out = [];
-      e.root.traverse(o => src.push(o));
-      root.traverse(o => out.push(o));
+      if (root) { e.root.traverse(o => src.push(o)); root.traverse(o => out.push(o)); }
       out.forEach((o, i) => { if (!o.isMesh) return; const m = src[i].userData.origMat || src[i].material; o.material = Array.isArray(m) ? m.map(q => q.clone()) : m.clone(); if (e.kind === 'text') o.geometry = o.geometry.clone(); });
-      if (e.head) { c = Object.assign(api.make3DEntry('', e.kind, new T.Group(), {}), extra, { head: { ...e.head } }); c.root.children[0].position.copy(e.headRig.group.position); }
+      if (e.head) { c = Object.assign(api.make3DEntry('', e.kind, new T.Group(), {}), extra, { head: { ...e.head } }); if (e.body) { c.fk0 = e.bones.map(b => ({ ...b.userData.fk })); c.hip = { ...e.hip }; } }
+      else if (e.set) { c = Object.assign(api.make3DEntry('', 'model', new T.Group(), {}), extra); c.root.clear(); }
       else c = Object.assign(api.make3DEntry('', e.kind, new T.Group(), {}), extra, { root });
       if (c.look !== 'original' || c.fx) api.applyLook(c);
     }
@@ -490,7 +494,7 @@ window.StudioScene3D = function (api) {
   }
 
   /* ---------------------------------------------------------------- UNDO */
-  const KEEP = [...FIELDS, 'name', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts', 'head', 'soft', 'fx', 'phys', 'shape', 'talks', 'voice', 'voicePitch', 'vox', 'song', 'cast'];
+  const KEEP = [...FIELDS, 'name', 'set', 'world', 'starter', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts', 'head', 'body', 'soft', 'fx', 'phys', 'shape', 'talks', 'voice', 'voicePitch', 'vox', 'song', 'cast'];
   function snapshot() {
     return { objs: state.objs3D.slice(), data: { list: state.objs3D.map(e => [e.id, ...KEEP.map(k => e[k])]), cam: { ...cam }, light: { ...state.light3 }, shadow: { ...state.shadow3 }, shots: shots() } };
   }
@@ -579,5 +583,5 @@ window.StudioScene3D = function (api) {
   $('btnCamCut').addEventListener('click', () => key(true));
   syncModes();
 
-  return { rayAt, toScreen, worldPerPixel, copies, drawOverlay, syncPanel, placeLight, snapshot, restore, get busy() { return !!(op || nav); }, cancel: () => { if (op) finish(false); nav = null; hover = null; tip(''); } };
+  return { pick, soon, lightEntry, duplicate, rayAt, toScreen, worldPerPixel, copies, drawOverlay, syncPanel, placeLight, snapshot, restore, get busy() { return !!(op || nav); }, cancel: () => { if (op) finish(false); nav = null; hover = null; tip(''); } };
 };
