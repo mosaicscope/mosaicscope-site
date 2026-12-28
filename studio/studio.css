@@ -156,6 +156,31 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .tip3d { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); z-index: 45; width: max-content; max-width: 90%; padding: 8px 14px; border-radius: 8px; background: var(--text); color: #111; pointer-events: none; }
 .viewport > .bar3d ~ .layer { z-index: 1; }
 
+/* Magazine */
+.mag { position: absolute; inset: 0; z-index: 35; display: flex; flex-direction: column; background: var(--bg); touch-action: auto; }
+.mag-area { flex: 1; min-height: 0; display: grid; place-content: center; overflow: hidden; }
+.mag-sheet { position: relative; box-shadow: 0 6px 30px #000a; }
+.mag-sheet canvas { display: block; }
+.mag-top { position: absolute; inset: 0; touch-action: none; cursor: default; }
+.mag-edit { position: absolute; z-index: 2; padding: 8px; border: 2px solid #1467d8; border-radius: 6px; background: #fff; color: #111; font: 15px/1.4 system-ui, sans-serif; resize: both; user-select: text; -webkit-user-select: text; }
+.mag-strip { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; overflow-x: auto; background: var(--panel); border-top: 1px solid var(--line); }
+.mag-strip > .btn { flex: none; }
+.mag-strip > :first-child { margin-left: auto; } .mag-strip > :last-child { margin-right: auto; }
+.mag-thumb { flex: none; display: grid; justify-items: center; gap: 2px; padding: 3px; border: 2px solid transparent; border-radius: 6px; background: none; font-size: 12px; color: var(--soft); }
+.mag-thumb canvas { display: block; width: auto; height: 64px; }
+.mag-thumb[aria-pressed="true"] { border-color: var(--text); color: var(--text); font-weight: 600; }
+.mag-thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mag-layout { display: block; padding: 0; border: 0; background: none; text-align: left; font-size: 13px; }
+.mag-layout canvas { display: block; width: 100%; margin-bottom: 4px; border-radius: 3px; }
+.mag-layout[aria-pressed="true"] canvas { box-shadow: 0 0 0 2px var(--panel), 0 0 0 5px var(--text); }
+.mag-layout[aria-pressed="true"] span { font-weight: 650; }
+.mag-pal { display: inline-flex; gap: 0; padding: 4px; }
+.mag-pal i { width: 15px; height: 22px; }
+.mag-sel { padding: 12px; margin: 0 -8px; border-radius: 8px; background: #262626; border: 1px solid var(--edge); }
+.mag-sel h3 { font-size: 15px; }
+textarea.field { resize: vertical; font: inherit; color: inherit; }
+.mag-on #btnSplitCompare, .mag-on #btnHoldCompare, .mag-on #btnResetAll, .mag-on .sample, .mag-on .meta { visibility: hidden; }
+
 /* Timeline */
 .dock { flex: none; background: var(--panel); border-top: 1px solid var(--line); }
 .dock .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; }
@@ -223,6 +248,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   .slider::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -10px; }
   .slider::-moz-range-thumb { width: 20px; height: 20px; }
   .zoom button { min-width: 40px; height: 40px; }
+  .mag-strip { padding: 4px 8px; } .mag-thumb canvas { height: 44px; } .mag-on .panel { height: 46dvh; }
   .sample { display: none; }
   .panel .dock { margin: 0 -14px; border: 0; }
   .pop > div { bottom: auto; top: calc(100% + 8px); }
