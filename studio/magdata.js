@@ -53,10 +53,10 @@ window.StudioMagazineData = function () {
 
   /* ---------------------------------------------------------------- LAYOUTS
      flow(y, gap, [items]) puts items under each other using their real height; up() stacks from the bottom. */
-  function make(measure, H) {
+  function make(measure, H, tune = (i) => i) {
     let n = 0;
     const id = () => 'm' + Date.now().toString(36) + (n++).toString(36) + Math.random().toString(36).slice(2, 5);
-    const t = (key, x, y, w, o) => Object.assign({ id: id(), type: 'text', key, x, y, w, size: 4, font: 'body', color: 'ink' }, o);
+    const t = (key, x, y, w, o) => tune(Object.assign({ id: id(), type: 'text', key, x, y, w, size: 4, font: 'body', color: 'ink' }, o));
     const p = (key, x, y, w, h, o) => Object.assign({ id: id(), type: 'photo', key, x, y, w, h }, o);
     const s = (kind, x, y, w, h, color, o) => Object.assign({ id: id(), type: 'shape', kind, x, y, w, h, color }, o);
     const flow = (y, gap, l) => { l.forEach(i => { i.y = y; y += measure(i) + gap; }); return l; };
@@ -102,5 +102,6 @@ window.StudioMagazineData = function () {
     return { headline: { contents: 'Inside', letter: 'Hello again', quote: 'Quote', back: 'See you\nnext time' }[kind] || f[0], deck: kind === 'back' ? 'The next issue is already on the kitchen table.' : f[1], kicker: { letter: 'From the editor', talk: 'The interview', steps: 'How to' }[kind] || 'Feature', byline: kind === 'letter' ? 'The editor' : kind === 'quote' ? 'The ' + t.person : by,
       body: kind === 'letter' ? letter(t) : kind === 'talk' ? talk(t) : story(t), quote: t.quote, caption: 'A quiet moment in ' + t.place + '.', steps, mark: '“' };
   }
-  return { FONTS, PAIRS, PALETTES, SIZES, TOPICS, COVERS, INSIDE, words, make };
+  const all = { FONTS, PAIRS, PALETTES, SIZES, TOPICS, COVERS, INSIDE, words, make };
+  return window.StudioMagazineBig ? window.StudioMagazineBig(all) : all;
 };

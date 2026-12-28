@@ -137,6 +137,9 @@ window.StudioMagazine = function (api) {
     else if (kind === 'round') c.roundRect(x, y, w, h, Math.min(w, h) * 0.12);
     else if (kind === 'arch') { const r = Math.min(w / 2, h); c.moveTo(x, y + h); c.lineTo(x, y + r); c.arc(x + w / 2, y + r, w / 2, Math.PI, 0); c.lineTo(x + w, y + h); c.closePath(); }
     else if (kind === 'burst') { for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2, r = i % 2 ? 0.43 : 0.5; c[i ? 'lineTo' : 'moveTo'](x + w / 2 + Math.cos(a) * w * r, y + h / 2 + Math.sin(a) * h * r); } c.closePath(); }
+    else if (kind === 'rays') { for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, b = a + Math.PI / 24, X = x + w / 2, Y = y + h / 2; c.moveTo(X, Y); c.lineTo(X + Math.cos(a) * w / 2, Y + Math.sin(a) * h / 2); c.lineTo(X + Math.cos(b) * w / 2, Y + Math.sin(b) * h / 2); c.closePath(); } }
+    else if (kind === 'ring') { const X = x + w / 2, Y = y + h / 2, b = Math.min(w, h) * 0.014; c.ellipse(X, Y, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2); c.moveTo(X + w / 2 - b, Y); c.ellipse(X, Y, Math.abs(w / 2 - b), Math.abs(h / 2 - b), 0, 0, Math.PI * 2, true); }
+    else if (kind === 'hill') { c.moveTo(x, y + h); c.lineTo(x, y + h * 0.22); c.quadraticCurveTo(x + w / 2, y - h * 0.22, x + w, y + h * 0.22); c.lineTo(x + w, y + h); c.closePath(); }
     else if (kind === 'star') { for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 0.21 : 0.5; c[i ? 'lineTo' : 'moveTo'](x + w / 2 + Math.cos(a) * w * r, y + h / 2 + Math.sin(a) * h * r); } c.closePath(); }
     else c.rect(x, y, w, h);
   }
@@ -208,8 +211,9 @@ window.StudioMagazine = function (api) {
   function tocRows(pg) { const l = []; mag().pages.forEach((q, i) => { if (q === pg || D.COVERS[q.layout] || ['back', 'blank'].includes(q.layout) || !q.words.headline) return; l.push([String(i + 1), q.words.headline.replace(/\n/g, ' '), q.words.deck || '']); }); return l; }
   function drawToc(c, it, pg, k) {
     if (!tocRows(pg).length) { drawWords(c, { ...it, h: undefined, font: 'body', size: 2.6, lead: 1.4, text: 'Pages you add are listed here.' }, pg, k); return; }
-    const rows = tocRows(pg), z = Math.min(it.size, it.h / Math.max(1, rows.length) / 2.9);
-    let y = it.y;
+    const rows = tocRows(pg), high = (q) => rows.reduce((s, [, t, d]) => s + q * 1.05 + layoutText({ font: 'head', w: it.w - 9, size: q, lead: 1.1, text: t }, pg).h + (d ? layoutText({ font: 'body', w: it.w - 9, size: q * 0.52, lead: 1.3, text: d }, pg).h : 0), 0);
+    let y = it.y, z = Math.min(it.size, it.h / Math.max(1, rows.length) / 2.9);
+    for (let i = 0; i < 20 && high(z) > it.h; i++) z *= 0.95;
     rows.forEach(([n, t, d]) => {
       const base = { font: 'head', color: 'accent', x: it.x, y, w: 9, size: z * 1.25, lead: 1, text: n }, a = { font: 'head', color: 'ink', x: it.x + 9, y: y + z * 0.1, w: it.w - 9, size: z, lead: 1.1, text: t }, ha = layoutText(a, pg), b = { font: 'body', color: 'ink', x: it.x + 9, y: y + ha.h + z * 0.35, w: it.w - 9, size: z * 0.52, lead: 1.3, text: d }, hb = d ? layoutText(b, pg).h : 0;
       drawWords(c, base, pg, k); drawWords(c, a, pg, k, ha); if (d) drawWords(c, b, pg, k);
@@ -238,12 +242,20 @@ window.StudioMagazine = function (api) {
   const nameOf = (k) => (D.COVERS[k] || D.INSIDE[k])[0];
   function build(pg, layout) {
     pg.layout = layout;
-    const own = pg.items.filter(i => i.own), L = D.make((it) => heightOf(it, pg), H());
+    const own = pg.items.filter(i => i.own), L = D.make((it) => heightOf(it, pg), H(), (it) => wholeWords(it, pg));
     Object.entries(D.words(mag().topic, layout, pg.n || 0)).forEach(([k, v]) => { if (pg.words[k] === undefined) pg.words[k] = v; });
     pg.items = [...(D.COVERS[layout] || D.INSIDE[layout])[1](L).map(i => { Object.keys(i).forEach(k => { if (i[k] === undefined) delete i[k]; }); return i; }), ...own];
     // Short page shapes: slide anything below the edge back on
     pg.items.forEach(i => { if (i.type === 'text') { const h = heightOf(i, pg); if (i.y + h > H() - 1.5) i.y = Math.max(1, H() - 1.5 - h); } else if (i.h < 4 && i.type === 'photo') i.h = 4; });
     return pg;
+  }
+  // Big words get smaller until the longest one fits on a line, so wide letters never split a word
+  function wholeWords(it, pg) {
+    if (it.font !== 'head' || it.fit) return it;
+    setFont(pen, it, 100);
+    const widest = Math.max(1, ...wordsOf(it, pg).split('\n').slice(0, it.sub ? 1 : undefined).join(' ').split(/\s+/).map(q => pen.measureText(q).width));
+    it.size = Math.min(it.size, it.w * 0.98 / widest * 100);
+    return it;
   }
   const newPage = (layout, n) => build({ id: uid(), layout, n, words: {}, pics: {}, items: [] }, layout);
   function start(topic, layouts, keepLook) {
@@ -253,7 +265,7 @@ window.StudioMagazine = function (api) {
     layouts.forEach((l, i) => { mag().pages.push(newPage(l, Math.max(0, i - 2))); if (l === 'classic') arrange(mag().pages[i]); });
     sel = null;
   }
-  const ISSUE = (t) => [D.TOPICS[t].cover, 'contents', 'letter', 'opener', 'side', 'grid', 'talk', 'columns', 'quote', 'steps', 'full', 'back'];
+  const ISSUE = (t) => D.TOPICS[t].pages ? [D.TOPICS[t].cover, ...D.TOPICS[t].pages] : [D.TOPICS[t].cover, 'contents', 'letter', 'opener', 'side', 'grid', 'talk', 'columns', 'quote', 'steps', 'full', 'back'];
   const done = () => { paint(); panel(); strip(); api.commitSoon(); };
   // Rebuilding every page keeps words, pictures and anything added by hand
   const rebuildAll = () => mag().pages.forEach(p => build(p, p.layout));
@@ -456,8 +468,9 @@ window.StudioMagazine = function (api) {
   function go(i) { if (i < 0 || i >= mag().pages.length) return; closeEditor(); mag().cur = i; sel = null; paint(); panel(); strip(); }
 
   /* ---------------------------------------------------------------- PANEL */
-  const LABEL = { masthead: 'Magazine name', issue: 'Issue and date', price: 'Price', strap: 'Slogan', headline: 'Headline', deck: 'Summary', kicker: 'Small heading', l0: 'Cover line 1', l1: 'Cover line 2', l2: 'Cover line 3', l3: 'Cover line 4', body: 'Story', quote: 'Quote', byline: 'Credit', caption: 'Caption', steps: 'Steps', folio: 'Page number', mark: 'Quote mark' };
-  const KIND = { rect: 'Box', round: 'Rounded box', circle: 'Circle', burst: 'Sticker', star: 'Star', fade: 'Dark fade', barcode: 'Barcode' };
+  const LABEL = { masthead: 'Magazine name', issue: 'Issue and date', price: 'Price', strap: 'Slogan', headline: 'Headline', deck: 'Summary', kicker: 'Small heading', l0: 'Cover line 1', l1: 'Cover line 2', l2: 'Cover line 3', l3: 'Cover line 4', body: 'Story', quote: 'Quote', byline: 'Credit', caption: 'Caption', steps: 'Steps', folio: 'Page number', mark: 'Mark', mark2: 'Mark', declare: 'Big statement', now: 'Now', then: 'Soon', pledge: 'Pledge' };
+  ['time', 'vow', 'goal', 'voice', 'who', 'mark'].forEach((k, n) => { for (let i = 0; i < 5; i++) LABEL[k + i] = ['Date', 'Promise', 'Demand', 'Voice', 'Name', 'Number'][n] + ' ' + (i + 1); });
+  const KIND = { rect: 'Box', round: 'Rounded box', circle: 'Circle', burst: 'Sticker', star: 'Star', fade: 'Dark fade', rays: 'Sun rays', ring: 'Ring', hill: 'Hill', arch: 'Arch', barcode: 'Barcode' };
   const label = (it) => it.type === 'photo' ? 'Picture' + (/^p[1-9]$/.test(it.key) ? ' ' + (+it.key[1] + 1) : '') : it.type === 'toc' ? 'Contents list' : it.type === 'shape' ? KIND[it.kind] : LABEL[it.key] || 'Text';
   function removeItem(it) { page().items = page().items.filter(i => i !== it); sel = null; done(); }
   function addItem(o) { const it = Object.assign({ id: uid(), own: true, key: 'x' + uid(), x: 25, y: H() * 0.35, w: 50 }, o); page().items.push(it); sel = it.id; done(); return it; }
@@ -552,7 +565,7 @@ window.StudioMagazine = function (api) {
 
   /* One-time controls */
   const chip = (box, text, fn, data) => { const b = btn(text, fn); if (data) b.dataset[data[0]] = data[1]; $(box).append(b); return b; };
-  Object.keys(D.TOPICS).forEach(t => chip('magTopics', t, async () => { await loadFonts(); start(t, ISSUE(t).slice(0, Math.max(1, mag().pages.length))); go(0); done(); api.showToast(t + ' idea ready'); }, ['magTopic', t]));
+  Object.keys(D.TOPICS).forEach(t => chip(D.TOPICS[t].big ? 'magBig' : 'magTopics', t, async () => { await loadFonts(); start(t, ISSUE(t).slice(0, Math.max(1, mag().pages.length))); go(0); done(); api.showToast(t + ' idea ready'); }, ['magTopic', t]));
   $('magIssue').addEventListener('click', async () => { await loadFonts(); start(mag().topic, ISSUE(mag().topic), true); go(0); done(); api.showToast('A 12 page magazine is ready. Change any words you like.'); });
   $('magSurprise').addEventListener('click', async () => {
     await loadFonts();
