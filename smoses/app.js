@@ -19,6 +19,7 @@ import { setup } from "./setup.js";
 import { Camera, readPicture } from "./camera.js";
 import { Listener, Speaker, parseCommand, sentences, setNicknames, learnGuess } from "./voice.js";
 import { Tap, record, foldIn, identify } from "./speaker.js";
+import { connect as connectOrqify, status as orqifyStatus, room as orqifyRoom, findTitle as orqifyFind } from "./orqify.js";
 
 AbortSignal.timeout ??= (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };       // older devices
 
@@ -32,6 +33,11 @@ const AWAKE = 9000;                    // after a command you can follow up with
 const recall = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or off: carry on without it */ } };
 const prefs = { ...emptyPrefs(), sites: [], names: [], saved: [], opened: [], rate: 1.1, pitch: 1, heard: {}, voices: [], volume: 1, voice: "", cohost: "", ai: [], noAi: false, freeOnly: false, mic: false, setUp: false, how: "big", every: 0, clock: 0, quietFrom: "22:00", quietTo: "07:00", expressive: true, cast: false, face: "diver", quality: "auto", restAfter: 10, kiosk: false, h24: false, place: null, font: "standard", size: 1, light: true, keys: true, brain: "", google: "", power: 1, full: false, scan: true, pics: true, blocked: 0, ...recall("smoses-prefs", {}) };
+// Orqify's pairing token stays on this device only -- it isn't in the synced account prefs, since
+// it's a key to a PC on this network and syncing it elsewhere would hand that PC's control to every
+// device on the account, not just this one.
+const orqify = recall("smoses-orqify", { url: "", token: "", name: "" });
+const saveOrqify = () => store("smoses-orqify", orqify);
 const savePrefs = () => { prefs.opened = prefs.opened.slice(-400); prefs.hidden = prefs.hidden.slice(-400); store("smoses-prefs", prefs); account?.touch(); };
 let account = null;
 
@@ -534,6 +540,35 @@ function skip(by) {
   return to >= player.list.length ? halt("That's the last story.") : again(to);
 }
 const resume = () => (player.list.length ? again(player.at) : play(visible(), 0));
+
+/** Voice/button control of Orqify, the sister app on the home PC. Fails politely when it isn't connected yet. */
+async function doOrqify(action, arg) {
+  if (!orqify.url) return say("Orqify isn't connected. Open Settings, Account, and connect it first.");
+  try {
+    if (action === "status") {
+      const s = await orqifyStatus(orqify);
+      return say(s.playing ? `${s.room.playing ? "Playing" : "Paused on"} ${s.playing.title} on Orqify.` : "Nothing's on Orqify right now.");
+    }
+    if (action === "play" && arg) {
+      const s = await orqifyStatus(orqify);
+      const item = orqifyFind(s.library, arg);
+      if (!item) return say(`I can't find "${arg}" on Orqify.`);
+      await orqifyRoom(orqify, "load", item.id);
+      await orqifyRoom(orqify, "play", item.id);
+      return say(`Playing ${item.title} on Orqify.`);
+    }
+    if (action === "play") { await orqifyRoom(orqify, "play"); return say("Playing on Orqify."); }
+    if (action === "pause") { await orqifyRoom(orqify, "pause"); return say("Paused Orqify."); }
+    if (action === "next") {
+      const s = await orqifyStatus(orqify);
+      const at = s.library.findIndex((i) => i.id === s.room.itemId);
+      const item = s.library[at + 1];
+      if (!item) return say("That's the last thing in the Orqify library.");
+      await orqifyRoom(orqify, "load", item.id); await orqifyRoom(orqify, "play", item.id);
+      return say(`Playing ${item.title} on Orqify.`);
+    }
+  } catch (e) { return say(`Orqify: ${e.message}`); }
+}
 function controls() {
   const mid = player.list.length > 1 && player.at < player.list.length - 1;
   $("read").setAttribute("aria-label", player.on ? "Pause" : mid ? "Continue reading" : "Read the news");
@@ -643,6 +678,7 @@ function obey(c, said) {
     case "resume": case "repeat": return resume();
     case "next": return skip(1);
     case "previous": return skip(-1);
+    case "orqify": return doOrqify(c.action, c.arg);
     case "research": return lookUp(c.arg, { books: c.books, aloud: true });
     case "facts": { const s = pick(c.n); return s ? showFacts(s, true) : say("Pick a story first."); }
     case "brief": return play(briefing(stories), 0, { full: false });
@@ -730,8 +766,13 @@ function setWatch(text) {
 function drawPeople() {
   $("voices-list").replaceChildren(...prefs.voices.map((v) => el("li", {}, el("span", { textContent: v.name }), key("Remove", () => { prefs.voices = prefs.voices.filter((x) => x !== v); delete prefs.heard[`@${v.name}`]; savePrefs(); drawPeople(); }))));
 }
+function drawOrqify() {
+  $("orqify-note").textContent = orqify.url ? `Connected to ${orqify.url.replace(/^https:\/\//, "")}.` : "Not connected.";
+  $("orqify-disconnect").hidden = !orqify.url;
+  $("orqify-connect").hidden = !!orqify.url;
+}
 function openSettings(tab) {
-  drawPeople();
+  drawPeople(); drawOrqify();
   $("set-topics").replaceChildren(...TOPICS.map((t) => el("div", { className: "taste" }, el("span", { textContent: t.name }),
     choices(t.name, [["Mute", -3], ["Normal", 0], ["Follow", 2]], prefs.topics[t.id] || 0, (v) => { prefs.topics[t.id] = v; savePrefs(); redraw(); }))));
   drawWatch();
@@ -1017,6 +1058,19 @@ $("voice-add").onsubmit = async (e) => {
     savePrefs(); drawPeople(); $("voice-name").value = ""; $("voice-note").textContent = `Got it. Smoses will have a guess when ${name} talks.`;
   } catch { $("voice-note").textContent = "Couldn't use the microphone."; }
 };
+$("orqify-add").onsubmit = async (e) => {
+  e.preventDefault();
+  const url = $("orqify-url").value.trim(), pinv = $("orqify-pin").value.trim();
+  if (!url || !pinv) return;
+  $("orqify-note").textContent = "Connecting\u2026";
+  try {
+    const paired = await connectOrqify(orqify, url, pinv);
+    Object.assign(orqify, paired); saveOrqify();
+    $("orqify-url").value = ""; $("orqify-pin").value = ""; drawOrqify();
+    $("orqify-note").textContent = "Connected. Try \u201cSmoses, what's playing on Orqify\u201d.";
+  } catch (e) { $("orqify-note").textContent = e.message; }
+};
+$("orqify-disconnect").onclick = () => { Object.assign(orqify, { url: "", token: "", name: "" }); saveOrqify(); drawOrqify(); };
 $("reset").onclick = () => { Object.assign(prefs, { learned: {}, words: {}, hidden: [] }); savePrefs(); redraw(); tell("Forgotten. Starting fresh."); $("settings").close(); };
 if (speaker.supported) speechSynthesis.addEventListener?.("voiceschanged", () => $("settings").open && drawVoices());
 addEventListener("pagehide", () => speaker.stop());

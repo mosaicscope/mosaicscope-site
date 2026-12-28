@@ -64,6 +64,10 @@ export function parseCommand(said, awake = false, learned = {}) {
   if (flip && !/\bmic(rophone)?\b/.test(flip[2])) return out("site", { arg: flip[2].replace(/^the /, ""), on: flip[1] === "on" });
   const taste = t.match(/^(follow|unfollow|mute|unmute) (.+)$/);
   if (taste && topicIn(taste[2])) return out("taste", { arg: topicIn(taste[2]), value: { follow: 2, mute: -3 }[taste[1]] || 0 });
+  if (is(/^(what'?s|what is) (playing|on) (on )?orqify\b/) || is(/^orqify( status| playing)?$/)) return out("orqify", { action: "status" });
+  if (is(/^(play|resume|start)\b.*\borqify\b/)) return out("orqify", { action: "play", arg: t.replace(/\b(play|resume|start|on|orqify|the)\b/g, " ").trim() });
+  if (is(/^(pause|stop)\b.*\borqify\b/)) return out("orqify", { action: "pause" });
+  if (is(/^(next|skip)\b.*\borqify\b/)) return out("orqify", { action: "next" });
   if (is(/^(stop listening|mic(rophone)? off|turn off the mic(rophone)?)\b/)) return out("sleep");
   if (is(/^(stop|quiet|shut up|shush|enough|cancel|be quiet)\b/)) return out("stop");
   if (is(/^(pause|hold on|wait)\b/)) return out("pause");
@@ -133,6 +137,8 @@ function editDistance(a, b) {
 // Each action's own words, as real phrasings (not single keywords), so order and phrasing don't matter,
 // only meaning. Around 30 actions, each with several of the ways someone would actually ask for it.
 const EXAMPLES = [
+  { cmd: {"cmd": "orqify", "action": "status"}, describe: "tell you what's playing on Orqify", phrases: ["whats playing on orqify", "orqify status", "whats on orqify right now", "check orqify"] },
+  { cmd: {"cmd": "orqify", "action": "pause"}, describe: "pause Orqify", phrases: ["pause orqify", "stop it on orqify", "pause the film on orqify"] },
   { cmd: {"cmd": "brief"}, describe: "give you a quick briefing", phrases: ["brief me", "catch me up", "give me the briefing", "whats the roundup", "quick summary please", "sum it up for me", "whats happening overall", "give me a quick rundown", "catch me up fast", "give me the headlines roundup"] },
   { cmd: {"cmd": "read", "from": 1, "count": 0, "headlines": false}, describe: "read you the news", phrases: ["read the news", "read me the news", "play the news", "start reading", "read the headlines out", "go ahead and read", "lets hear the news", "read it to me", "play me the stories", "listen to the news"] },
   { cmd: {"cmd": "facts", "n": 0}, describe: "give you just the facts on this story", phrases: ["just the facts", "whats really going on", "cut the fluff", "what actually happened", "give me the truth", "no spin just facts", "skip the opinion give facts", "whats the real story"] },
