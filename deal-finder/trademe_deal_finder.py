@@ -1100,9 +1100,9 @@ def do_test():
         return {"ok": False, "headline": "Trade Me answered, but in a format the tool does not understand",
                 "fix": "Open the technical details and send them to Claude.", "details": d}
     if d["item_count"] == 0:
-        return {"ok": True, "headline": "Connected. The page loaded, but no listings were found.",
-                "fix": "Try another search. If every search finds nothing, Trade Me may have changed its "
-                       "page layout: open the technical details and send them to Claude.",
+        return {"ok": False, "headline": "The page loaded, but it holds no listings to read",
+                "fix": "Trade Me fills in its listings inside your browser and asks automated tools not to "
+                       "read its search pages, so live scanning does not work. Use Option A: paste listings.",
                 "details": d}
     if d["parsed"] is None:
         return {"ok": False, "headline": "Connected, but the tool cannot read the listing prices",
