@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e0b0a">
+<title>Mosaic Office · Write, Sheets and Slides</title>
+<meta name="description" content="Documents, spreadsheets and presentations in your browser, with encrypted cloud sync.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="office.css">
+</head>
+<body>
+<header id="top">
+  <button id="home" class="mark" title="All files">Mosaic <b>Office</b></button>
+  <input id="title" aria-label="File name" hidden>
+  <span id="status" role="status"></span>
+  <span class="grow"></span>
+  <button id="cloud" title="Cloud sync">☁ Cloud</button>
+</header>
+<div id="ribbon" role="toolbar" aria-label="Formatting" hidden></div>
+<main id="view"></main>
+<dialog id="dialog"></dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>
