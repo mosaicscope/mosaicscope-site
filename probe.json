@@ -1,7 +1,7 @@
 {
- "at": 1798459020808,
+ "at": 1798468307095,
  "target": "https://mosaicscope.pages.dev",
- "sha": "ee06fc0d9978a284bd58612ab87139adac2baa82",
+ "sha": "0e3e9483297f9e106e5850f963dd3b364f496cbd",
  "results": [
   {
    "page": "/",
@@ -25,16 +25,16 @@
    "failed": [],
    "requests": 136,
    "bytes": 3808,
-   "ownBytes": 332,
+   "ownBytes": 333,
    "thirdParty": 113,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 325,
-    "loadMs": 1371,
-    "lcpMs": 656,
+    "domContentLoadedMs": 461,
+    "loadMs": 1298,
+    "lcpMs": 828,
     "cls": 0.155,
-    "tbtMs": 254,
-    "longTasks": 3,
+    "tbtMs": 247,
+    "longTasks": 2,
     "heapMB": 17.4,
     "domNodes": 1565,
     "renderBlocking": 8,
@@ -143,15 +143,15 @@
    "failed": [],
    "requests": 141,
    "bytes": 3845,
-   "ownBytes": 332,
+   "ownBytes": 333,
    "thirdParty": 118,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 226,
-    "loadMs": 986,
-    "lcpMs": 236,
+    "domContentLoadedMs": 700,
+    "loadMs": 1411,
+    "lcpMs": 712,
     "cls": 0.097,
-    "tbtMs": 333,
+    "tbtMs": 294,
     "longTasks": 3,
     "heapMB": 23.4,
     "domNodes": 1887,
@@ -270,9 +270,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 164,
-    "loadMs": 164,
-    "lcpMs": 164,
+    "domContentLoadedMs": 166,
+    "loadMs": 166,
+    "lcpMs": 168,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -317,9 +317,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 116,
-    "loadMs": 116,
-    "lcpMs": 84,
+    "domContentLoadedMs": 179,
+    "loadMs": 179,
+    "lcpMs": 136,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -358,9 +358,9 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 220,
-    "loadMs": 330,
-    "lcpMs": 236,
+    "domContentLoadedMs": 235,
+    "loadMs": 320,
+    "lcpMs": 244,
     "cls": 0.007,
     "tbtMs": 0,
     "longTasks": 0,
@@ -399,9 +399,9 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 186,
-    "loadMs": 283,
-    "lcpMs": 212,
+    "domContentLoadedMs": 261,
+    "loadMs": 354,
+    "lcpMs": 272,
     "cls": 0.147,
     "tbtMs": 0,
     "longTasks": 0,
@@ -481,84 +481,84 @@
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 390,
-   "ms": 2613,
+   "ms": 2571,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 390,
-   "ms": 1940,
+   "ms": 1931,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 390,
-   "ms": 2157,
+   "ms": 2115,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 390,
-   "ms": 1914,
+   "ms": 1852,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 390,
-   "ms": 2419,
+   "ms": 2372,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 390,
-   "ms": 1073,
+   "ms": 1104,
    "status": "pass"
   },
   {
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 1280,
-   "ms": 2704,
+   "ms": 2709,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 1280,
-   "ms": 2052,
+   "ms": 2027,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 1280,
-   "ms": 2281,
+   "ms": 2261,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 1280,
-   "ms": 2091,
+   "ms": 2043,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 1280,
-   "ms": 2626,
+   "ms": 2536,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 1280,
-   "ms": 1067,
+   "ms": 1064,
    "status": "pass"
   }
  ]
