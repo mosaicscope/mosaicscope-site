@@ -22,10 +22,10 @@ window.StudioDirector = function (api) {
     const place = Object.keys(PLACES).find(k => PLACES[k].test(s)) || 'Living room';
     const light = /\bnight|midnight|\bdark/.test(s) ? 'Night' : /sunset|evening|dusk/.test(s) ? 'Sunset' : /scary|horror|blood|haunt|creepy/.test(s) ? 'Scary' : /dream|magic|fairy/.test(s) ? 'Dreamy' : /toxic|radio|slime|\blab\b/.test(s) ? 'Toxic' : 'Day';
     const people = [], count = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, 2: 2, 3: 3, 4: 4 };
-    const re = /\b(?:(a|an|one|two|three|four|2|3|4)\s+)?(?:(?!and\b|or\b|with\b)\w+\s+)?(women|woman|girls?|lady|ladies|queens?|witch(?:es)?|men|man|boys?|guys?|kings?|knights?|children|child|kids?|baby|grandm\w+|grandp\w+|grandd?ad|grann?y|gran|monsters?|ogres?|zombies?|aliens?|wrestlers?|soldiers?|people|friends)\b/g;
+    const re = /\b(?:(a|an|one|two|three|four|2|3|4)\s+)?(?:(?!and\b|or\b|with\b)\w+\s+)?(women|woman|girls?|lady|ladies|queens?|witch(?:es)?|men|man|boys?|guys?|kings?|knights?|children|child|kids?|baby|grandm\w+|grandp\w+|grandd?ad|grann?y|gran|punks?|elves|elf|fairies|fairy|cartoons?|monsters?|ogres?|zombies?|aliens?|wrestlers?|soldiers?|people|friends)\b/g;
     for (let m; (m = re.exec(s)) && people.length < 4;) {
-      const w = m[2], plural = /^(women|girls|ladies|men|boys|guys|kings|knights|children|kids|monsters|ogres|zombies|aliens|wrestlers|soldiers|people|friends|queens|witches)$/.test(w);
-      const kind = /^(child|children|kids?|baby|boys?|girls?)$/.test(w) ? 'Child' : /grand|\bold\b/.test(m[0]) ? 'Elder' : /monster|ogre|zombie/.test(w) ? 'Monster' : /alien/.test(w) ? 'Alien' : /wrestler|soldier|knight/.test(w) ? 'Strong' : /^(women|woman|lady|ladies|queens?|witch(es)?)$/.test(w) ? 'Woman' : /^(men|man|guys?|kings?)$/.test(w) ? 'Man' : null;
+      const w = m[2], plural = /^(women|girls|ladies|men|boys|guys|kings|knights|children|kids|monsters|ogres|zombies|aliens|punks|elves|fairies|cartoons|wrestlers|soldiers|people|friends|queens|witches)$/.test(w);
+      const kind = /^(child|children|kids?|baby|boys?|girls?)$/.test(w) ? 'Child' : /grand|\bold\b/.test(m[0]) ? 'Elder' : /monster|ogre|zombie/.test(w) ? 'Monster' : /alien/.test(w) ? 'Alien' : /punk/.test(w) ? 'Punk' : /^(elf|elves|fairy|fairies)$/.test(w) ? 'Elf' : /cartoon/.test(w) ? 'Cartoon' : /wrestler|soldier|knight/.test(w) ? 'Strong' : /^(women|woman|lady|ladies|queens?|witch(es)?)$/.test(w) ? 'Woman' : /^(men|man|guys?|kings?)$/.test(w) ? 'Man' : null;
       for (let i = 0, n = count[m[1]] || (plural ? 2 : 1); i < n && people.length < 4; i++) people.push(kind || (people.length % 2 ? 'Man' : 'Woman'));
     }
     if (!people.length) people.push('Woman', 'Man');

@@ -35,13 +35,69 @@ window.StudioEngine = function (api) {
   }
 
   /* ---------------------------------------------------------------- ANY AI */
-  const PROMPT = (idea) => `Write one short film scene as JSON only, no other text.\nIdea: ${idea || 'surprise me'}\nFields: title; place (one of ${Object.keys(api.places).join(', ')}); light (${Object.keys(api.lights).join(', ')}); mood (Happy, Angry, Sad, Surprised, Smug, Calm); cam (Steady or Handheld); shape (Wide, Tall or Square); music (Chill, Happy, Spooky, None); people (1 to 4 of {kind: ${Object.keys(api.kinds).join(', ')}; act: chat, idle, walk, run, dance, punch, jump, wave, cheer, sneak}); lines (spoken lines, taking turns).`;
+  // Everything an AI needs to know about what this studio can put in a scene
+  const ACTS = 'chat|idle|walk|run|dance|punch|jump|wave|cheer|sneak', MOODS = 'Happy|Angry|Sad|Surprised|Smug|Calm';
+  const list = (o) => (Array.isArray(o) ? o : Object.keys(o)).join(', ');
+  const PROMPT = (idea) => `You are directing a short 3D film in a studio with a fixed library. Reply with ONE JSON object and nothing else.
+
+IDEA: ${idea || 'surprise me'}
+
+CHARACTERS (1 to 4 people)
+kind: ${list(api.kinds)}
+face: a number 1 to 30, a different looking person of that kind
+body: ${list(window.StudioBody.TYPES)} (or leave empty)
+act: ${list(L(ACTS))}
+Children are never hurt and cars always stop before them.
+
+WORLD
+place: ${list(api.places)}
+light: ${list(api.lights)}
+mood: ${list(L(MOODS))}
+cam: Steady, Handheld
+shape: Wide, Tall, Square
+music: Chill, Happy, Spooky, None
+
+PROPS (0 to 8, written as "Finish Shape")
+finish: ${list(window.StudioCatalog.FINISH.map(f => f[0]))}
+shape: ${list(window.StudioCatalog.KINDS)}
+
+CARS (0 or 1)
+style: ${list(window.cars.STYLES)}
+action: park, drive, crash
+ground (for drive): ${list(window.cars.GROUND)}
+wheels (for drive): ${list(window.cars.DRIVES)}
+speed: km/h, 10 to 160 (for crash)
+headlights: true or false
+
+SHAPE OF THE ANSWER
+{"title":"","place":"","light":"","mood":"","cam":"","shape":"","music":"","people":[{"kind":"","face":1,"body":"","act":""}],"lines":["spoken line, taking turns"],"props":["Oak Chair"],"cars":[{"style":"","action":"","ground":"","wheels":"","speed":60,"headlights":false}]}`;
+  // "Oak Chair" or just "chair" becomes a prop the library has
+  function propName(text) {
+    const C = window.StudioCatalog, t = String(text).toLowerCase(), k = C.KINDS.findIndex(x => t.includes(x.toLowerCase())); if (k < 0) return null;
+    const f = C.FINISH.findIndex(x => t.includes(x[0].toLowerCase()));
+    return C.nameOf(k * 100 + Math.max(0, f) * 10 + Math.floor(Math.random() * 10));
+  }
+  function carSpec(c) {
+    const styles = window.cars.STYLES, at = styles.findIndex(x => x.toLowerCase() === String(c.style).toLowerCase());
+    return { model: Math.max(0, at) * 20 + Math.floor(Math.random() * 20), action: ['park', 'drive', 'crash'].includes(c.action) ? c.action : 'park', ground: window.cars.GROUND[c.ground] ? c.ground : 'Dirt', wheels: window.cars.DRIVES[c.wheels] ? c.wheels : 'Rear wheels', speed: Math.max(10, Math.min(160, +c.speed || 60)), lights: !!c.headlights };
+  }
+  // The quick way: the keywords in your own words, no AI needed
+  function fromWords(text) {
+    const s = api.read(text), t = text.toLowerCase().replace(/[“"][^“”"]*[”"]/g, ' '), C = window.StudioCatalog;
+    s.props = C.KINDS.filter(k => new RegExp('\\b' + k.toLowerCase() + 's?\\b').test(t)).slice(0, 8).map(propName);
+    const style = window.cars.STYLES.find(x => t.includes(x.toLowerCase())) || (/\btruck\b/.test(t) ? 'Pickup' : /\bjeep\b|4x4|4wd/.test(t) ? 'SUV' : /\bcars?\b|driv|crash|drift/.test(t) ? 'Sedan' : '');
+    const ground = Object.keys(window.cars.GROUND).find(g => t.includes(g.toLowerCase()));
+    s.cars = style ? [carSpec({ style, action: /crash|smash|wreck/.test(t) ? 'crash' : /driv|race|drift|speed|off.?road/.test(t) || ground ? 'drive' : 'park', ground, wheels: /4wd|4x4|all.?wheel|four.?wheel/.test(t) ? 'All four (4WD)' : /front.?wheel|fwd/.test(t) ? 'Front wheels' : 'Rear wheels', headlights: /night|dark|headlight/.test(t) })] : [];
+    return s;
+  }
   // Whatever comes back is checked field by field; anything unknown gets a safe value
   function clean(text) {
     const m = /\{[\s\S]*\}/.exec(text); if (!m) throw new Error('There is no scene in that answer.');
     const o = JSON.parse(m[0]), one = (v, list, d) => (list.includes(v) ? v : d), str = (v, n) => String(v || '').slice(0, n);
-    const people = (Array.isArray(o.people) ? o.people : []).slice(0, 4).map((p, i) => ({ kind: one(p && p.kind, Object.keys(api.kinds), i % 2 ? 'Man' : 'Woman'), act: one(p && p.act, L('chat|idle|walk|run|dance|punch|jump|wave|cheer|sneak'), 'chat'), body: '', face: i * 9 }));
-    return { title: str(o.title, 40), place: one(o.place, Object.keys(api.places), 'Living room'), light: one(o.light, Object.keys(api.lights), 'Day'), mood: one(o.mood, L('Happy|Angry|Sad|Surprised|Smug|Calm'), 'Calm'), cam: one(o.cam, ['Steady', 'Handheld'], 'Steady'), shape: one(o.shape, ['Wide', 'Tall', 'Square'], 'Keep my photo'), music: one(o.music, L('Chill|Happy|Spooky|None'), 'Chill'), people: people.length ? people : [{ kind: 'Woman', act: 'chat', body: '', face: 0 }], lines: (Array.isArray(o.lines) ? o.lines : []).slice(0, 8).map(x => str(x, 140)).filter(Boolean), hits: '' };
+    const people = (Array.isArray(o.people) ? o.people : []).slice(0, 4).map((p, i) => ({ kind: one(p && p.kind, Object.keys(api.kinds), i % 2 ? 'Man' : 'Woman'), act: one(p && p.act, L(ACTS), 'chat'), body: one(p && p.body, Object.keys(window.StudioBody.TYPES), ''), face: Math.max(0, Math.min(29, (parseInt(p && p.face, 10) || i * 9 + 1) - 1)) }));
+    const C = window.StudioCatalog, props = (Array.isArray(o.props) ? o.props : []).map(String).map(n => propName(n)).filter(Boolean).slice(0, 8);
+    const cars = (Array.isArray(o.cars) ? o.cars : []).slice(0, 1).map(c => carSpec(c || {}));
+    return { title: str(o.title, 40), place: one(o.place, Object.keys(api.places), 'Living room'), light: one(o.light, Object.keys(api.lights), 'Day'), mood: one(o.mood, L(MOODS), 'Calm'), props, cars, cam: one(o.cam, ['Steady', 'Handheld'], 'Steady'), shape: one(o.shape, ['Wide', 'Tall', 'Square'], 'Keep my photo'), music: one(o.music, L('Chill|Happy|Spooky|None'), 'Chill'), people: people.length ? people : [{ kind: 'Woman', act: 'chat', body: '', face: 0 }], lines: (Array.isArray(o.lines) ? o.lines : []).slice(0, 8).map(x => str(x, 140)).filter(Boolean), hits: '' };
   }
 
   /* ---------------------------------------------------------------- ONE CLICK */
@@ -50,7 +106,12 @@ window.StudioEngine = function (api) {
     if (busy || !api.ready()) return; busy = true;
     try {
       await api.make(plan);
-      for (let i = 0; i < (opt.props || 0); i++) api.addProp(window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), i);
+      const things = (plan.props || []).concat([...Array(opt.props || 0)].map(() => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT))));
+      things.forEach((name, i) => api.addProp(name, i));
+      const c = (plan.cars || [])[0];
+      if (c && c.action === 'drive') window.cars.drive({ ...c, throttle: 70, steer: 0, brake: false });
+      else if (c && c.action === 'crash') window.cars.crash({ model: c.model, speed: c.speed, into: 'all' });
+      else if (c) { const e = window.cars.add(c.model); if (c.lights) window.cars.light(e, { head: true }); }
       if (opt.render) { api.toast('Rendering in 4K. This can take a few minutes.'); api.toast(await api.render4k()); }
     } finally { busy = false; }
   }
@@ -73,7 +134,17 @@ window.StudioEngine = function (api) {
     el('p', 'hint', 'Or your own AI server. It receives {"prompt": …} and answers with the scene. Your idea is sent to that address.'), url, button('Ask my server', ask, 'btn block'),
     button('Download ' + COUNT + ' training pairs', () => api.download(new Blob([dataset()], { type: 'application/jsonl' }), 'mosaicscope-scenes.jsonl'), 'btn block'));
   box.body.append(grid, button('Make my movie and render 4K', () => go(true), 'btn primary block'), button('Make it, let me look first', () => go(false), 'btn block'), el('p', 'hint', COUNT + ' written scenes in ' + GENRES.length + ' film styles. No two share a title or a line.'), ai, status);
+  const words = el('textarea', 'field'), paste = el('textarea', 'field'), said = el('p', 'hint'); said.setAttribute('role', 'status');
+  words.rows = 3; words.placeholder = 'Two punks and an alien, a 4WD pickup drifting in sand at night, a barrel and a tent'; words.setAttribute('aria-label', 'Your words');
+  paste.rows = 3; paste.placeholder = 'Paste the AI answer here'; paste.setAttribute('aria-label', 'Answer from your AI');
+  const quick = el('div', 'stack'), typeBox = document.querySelector('#directorDialog textarea').closest('dialog');
+  const build = (plan) => { typeBox.close(); movie(plan, {}); };
+  quick.append(el('h4', '', 'Fast: your words, built now'), words, button('Build it now', () => { if (words.value.trim().length < 3) { said.textContent = 'Type a few words first.'; return; } build(fromWords(words.value)); }, 'btn primary block'),
+    el('h4', '', 'Smart: let another AI direct it'), button('1. Copy the prompt with the whole cast and library', () => { const p = PROMPT(words.value); navigator.clipboard.writeText(p).then(() => { said.textContent = 'Copied. Paste it into any AI, then paste its answer below.'; }, () => { paste.value = p; said.textContent = 'Copy the text from the box below.'; }); }, 'btn block'), paste,
+    button('2. Bring it to life', () => { try { build(clean(paste.value)); } catch (e) { said.textContent = e.message; } }, 'btn block'), said);
+  const old = el('details', 'sec'), oldSum = el('summary'), oldBody = el('div', 'sec-body stack'); oldSum.append(el('h3', '', 'Check the plan first, or browse written scenes')); old.append(oldSum, oldBody);
+  const holder = typeBox.querySelector('textarea').parentElement; [...holder.children].forEach(c => oldBody.append(c)); holder.append(quick, old);
   const open = () => { if (!box.d.open) box.d.showModal(); };
   document.getElementById('panel3D').prepend(button('One-click movie', open, 'btn primary block'));
-  return { open, scene, random, clean, dataset, movie, COUNT, GENRES, CASTS };
+  return { open, scene, random, clean, dataset, fromWords, prompt: PROMPT, movie, COUNT, GENRES, CASTS };
 };
