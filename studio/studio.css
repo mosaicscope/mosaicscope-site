@@ -150,6 +150,12 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 50; max-width: 90%; padding: 9px 16px; border-radius: 8px; background: var(--text); color: #111; pointer-events: none; transition: opacity .2s; }
 .toast.off { opacity: 0; }
 
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.obj-top { padding: 4px 0 14px; }
+.bar3d { position: absolute; left: 12px; top: 12px; z-index: 30; display: flex; gap: 4px; padding: 4px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+.tip3d { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); z-index: 45; width: max-content; max-width: 90%; padding: 8px 14px; border-radius: 8px; background: var(--text); color: #111; pointer-events: none; }
+.viewport > .bar3d ~ .layer { z-index: 1; }
+
 /* Timeline */
 .dock { flex: none; background: var(--panel); border-top: 1px solid var(--line); }
 .dock .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; }
@@ -191,7 +197,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .keys dd { color: var(--soft); }
 
 @media (max-width: 1100px) { .panel { width: 300px; } .meta { visibility: hidden; } }
-@media (max-width: 900px) { .wide-only { display: none; } .narrow-only { display: block; } .sample { bottom: auto; top: 12px; } }
+@media (max-width: 900px) { .wide-only { display: none; } .narrow-only { display: block; } .sample { bottom: auto; top: 64px; } }
 
 /* Phones: photo on top, the open tool under it, tools along the bottom */
 @media (max-width: 767px) {

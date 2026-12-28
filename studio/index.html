@@ -341,11 +341,32 @@
       <!-- 3D -->
       <div id="panel3D" class="tool-body hidden">
         <button type="button" id="btnImport3D" class="btn primary block">Add a 3D model</button>
+        <div class="stack" role="group" aria-label="Add a shape or light">
+          <div class="chips"><button type="button" class="btn small" data-shape="Cube">Cube</button><button type="button" class="btn small" data-shape="Ball">Ball</button><button type="button" class="btn small" data-shape="Cylinder">Cylinder</button><button type="button" class="btn small" data-shape="Cone">Cone</button><button type="button" class="btn small" data-shape="Ring">Ring</button><button type="button" class="btn small" data-shape="Pill">Pill</button><button type="button" class="btn small" data-shape="Pyramid">Pyramid</button><button type="button" class="btn small" data-shape="Gem">Gem</button><button type="button" class="btn small" data-shape="Panel">Panel</button></div>
+          <div class="chips"><button type="button" class="btn small" data-light="point">Lamp</button><button type="button" class="btn small" data-light="spot">Spotlight</button></div>
+        </div>
         <button type="button" id="btnExtrudeText" class="btn block">Make the selected text 3D</button>
         <input type="file" id="fileInput3D" accept=".glb,.gltf,.obj,.fbx" class="hidden" aria-label="3D model file" />
         <p id="status3D" class="hint" role="status">GLB, GLTF, OBJ and FBX files work.</p>
         <div id="obj3DList" class="list" role="group" aria-label="3D objects"></div>
         <div id="obj3DPanel" class="hidden">
+        <div class="stack obj-top">
+          <label class="fld">Name <input type="text" id="obj3DName" class="field" maxlength="40" /></label>
+          <div class="row"><button type="button" id="btnDuplicate3D" class="btn small">Duplicate</button><button type="button" id="btnFrame3D" class="btn small">Fill the view</button></div>
+          <div id="obj3DLight" class="hidden stack">
+            <label class="fld inline">Light colour <input type="color" id="light3DColor" value="#ffd9a0" /></label>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-power">Brightness</label><span class="val"><span id="val-power">4</span></span></div>
+            <input type="range" id="param-power" class="slider" min="0" max="30" step="0.1" value="4" />
+          </div>
+            <div id="coneRow">
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-cone">Beam width</label><span class="val"><span id="val-cone">35</span>°</span></div>
+            <input type="range" id="param-cone" class="slider" min="3" max="80" step="1" value="35" />
+          </div>
+            </div>
+          </div>
+        </div>
         <details class="sec" open>
           <summary><h3>Position</h3></summary>
           <div class="sec-body">
@@ -361,21 +382,39 @@
             <div class="ctl-top"><label for="param-rotZ">Lean</label><span class="val"><span id="val-rotZ">0</span>°</span></div>
             <input type="range" id="param-rotZ" class="slider" min="-180" max="180" step="1" value="0" />
           </div>
-          <div class="ctl">
+          <div class="ctl size-only">
             <div class="ctl-top"><label for="param-s3">Size</label><span class="val"><span id="val-s3">1</span></span></div>
             <input type="range" id="param-s3" class="slider" min="0.1" max="3" step="0.01" value="1" />
           </div>
           <div class="ctl">
             <div class="ctl-top"><label for="param-px3">Left / right</label><span class="val"><span id="val-px3">0</span></span></div>
-            <input type="range" id="param-px3" class="slider" min="-1" max="1" step="0.01" value="0" />
+            <input type="range" id="param-px3" class="slider" min="-2" max="2" step="0.01" value="0" />
           </div>
           <div class="ctl">
             <div class="ctl-top"><label for="param-py3">Up / down</label><span class="val"><span id="val-py3">0</span></span></div>
-            <input type="range" id="param-py3" class="slider" min="-1" max="1" step="0.01" value="0" />
+            <input type="range" id="param-py3" class="slider" min="-2" max="2" step="0.01" value="0" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-pz3">Back / forward</label><span class="val"><span id="val-pz3">0</span></span></div>
+            <input type="range" id="param-pz3" class="slider" min="-3" max="3" step="0.01" value="0" />
+          </div>
+          <div class="size-only stack">
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-sx3">Width</label><span class="val"><span id="val-sx3">1</span></span></div>
+            <input type="range" id="param-sx3" class="slider" min="0.05" max="4" step="0.01" value="1" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-sy3">Height</label><span class="val"><span id="val-sy3">1</span></span></div>
+            <input type="range" id="param-sy3" class="slider" min="0.05" max="4" step="0.01" value="1" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-sz3">Depth</label><span class="val"><span id="val-sz3">1</span></span></div>
+            <input type="range" id="param-sz3" class="slider" min="0.05" max="4" step="0.01" value="1" />
+          </div>
           </div>
           </div>
         </details>
-        <details class="sec">
+        <details class="sec" id="obj3DMat">
           <summary><h3>Material</h3></summary>
           <div class="sec-body">
             <div class="pair"><label class="fld">Surface <select id="sel3DMat" class="field"><option value="original">Original</option><option value="matte">Matte</option><option value="glossy">Glossy</option><option value="metal">Metal</option><option value="glass">Glass</option></select></label>
@@ -395,8 +434,69 @@
           </div>
         </details>
         </div>
+        <details class="sec" open>
+          <summary><h3>Camera</h3></summary>
+          <div class="sec-body">
+            <div class="chips" role="group" aria-label="Camera views"><button type="button" class="btn small" data-view3d="front">Front</button><button type="button" class="btn small" data-view3d="back">Back</button><button type="button" class="btn small" data-view3d="left">Left</button><button type="button" class="btn small" data-view3d="right">Right</button><button type="button" class="btn small" data-view3d="top">Top</button><button type="button" class="btn small" data-view3d="angle">Angle</button></div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-camLens">Lens</label><span class="val"><span id="val-camLens">38</span> mm</span></div>
+            <input type="range" id="param-camLens" class="slider" min="14" max="200" step="1" value="38" />
+          </div>
+            <div class="chips" role="group" aria-label="Lens presets"><button type="button" class="btn small" data-lens="18">18 wide</button><button type="button" class="btn small" data-lens="35">35</button><button type="button" class="btn small" data-lens="50">50</button><button type="button" class="btn small" data-lens="85">85 portrait</button><button type="button" class="btn small" data-lens="135">135</button></div>
+            <label class="check"><input type="checkbox" id="chkKeepSize" checked /> Keep the subject the same size</label>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-camClose">Closer</label><span class="val"><span id="val-camClose">0</span></span></div>
+            <input type="range" id="param-camClose" class="slider" min="-4" max="4" step="0.01" value="0" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-camAz">Turn around</label><span class="val"><span id="val-camAz">0</span>°</span></div>
+            <input type="range" id="param-camAz" class="slider" min="-180" max="180" step="0.5" value="0" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-camTilt">Camera height</label><span class="val"><span id="val-camTilt">0</span>°</span></div>
+            <input type="range" id="param-camTilt" class="slider" min="-89" max="89" step="0.5" value="0" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-camRoll">Roll</label><span class="val"><span id="val-camRoll">0</span>°</span></div>
+            <input type="range" id="param-camRoll" class="slider" min="-90" max="90" step="0.5" value="0" />
+          </div>
+            <label class="check"><input type="checkbox" id="chkFlat" /> Flat, no perspective</label>
+            <div class="row"><button type="button" id="btnSaveShot" class="btn small">Save this view</button><button type="button" id="btnResetCam" class="btn small">Reset camera</button></div>
+            <ul id="shotList" class="list"></ul>
+            <p class="hint">For a clip: move to a frame in the timeline, set up the view, then choose how to get there.</p>
+            <div class="row"><button type="button" id="btnCamGlide" class="btn small">Glide here</button><button type="button" id="btnCamCut" class="btn small">Cut here</button></div>
+            <p class="hint">Your photo is a flat backdrop, so only the 3D objects move with the camera.</p>
+          </div>
+        </details>
         <details class="sec">
-          <summary><h3>Realistic light</h3></summary>
+          <summary><h3>Main light and shadow</h3></summary>
+          <div class="sec-body">
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-sunAz">Direction</label><span class="val"><span id="val-sunAz">27</span>°</span></div>
+            <input type="range" id="param-sunAz" class="slider" min="-180" max="180" step="1" value="27" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-sunEl">Height</label><span class="val"><span id="val-sunEl">34</span>°</span></div>
+            <input type="range" id="param-sunEl" class="slider" min="5" max="89" step="1" value="34" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-sunInt">Brightness</label><span class="val"><span id="val-sunInt">1.3</span></span></div>
+            <input type="range" id="param-sunInt" class="slider" min="0" max="6" step="0.05" value="1.3" />
+          </div>
+            <label class="fld">Shadow on the photo <select id="selShadow3D" class="field"><option value="off">Off</option><option value="floor">On the floor</option><option value="wall">On a wall</option></select></label>
+          </div>
+        </details>
+        <details class="sec">
+          <summary><h3>Guides and snapping</h3></summary>
+          <div class="sec-body">
+            <label class="check"><input type="checkbox" id="chkGrid3D" checked /> Floor grid</label>
+            <label class="check"><input type="checkbox" id="chkThirds" /> Rule of thirds</label>
+            <label class="check"><input type="checkbox" id="chkSnap3D" /> Snap to steps</label>
+            <label class="check"><input type="checkbox" id="chkLocal3D" /> Handles follow the object's own directions</label>
+          </div>
+        </details>
+        <details class="sec">
+          <summary><h3>Realistic light (ray tracing)</h3></summary>
           <div class="sec-body">
             <label class="check"><input type="checkbox" id="chkPT" /> Turn on realistic light</label>
             <p id="ptStatus" class="hint">Off. 3D objects use the fast preview.</p>
@@ -496,6 +596,8 @@
 
         <div id="dragOverlay" class="drop hidden"><strong>Drop your file here</strong><span>Photos, 3D models and colour looks</span></div>
 
+        <div id="bar3D" class="bar3d hidden" role="group" aria-label="Handles"><button type="button" class="btn small" data-mode3d="move">Move</button><button type="button" class="btn small" data-mode3d="turn">Turn</button><button type="button" class="btn small" data-mode3d="size">Size</button></div>
+        <p id="tip3D" class="tip3d hidden" role="status"></p>
         <div id="ms-zoomcl" class="zoom" role="group" aria-label="Zoom">
           <button type="button" data-z="out" aria-label="Zoom out" title="Zoom out (-)">−</button>
           <button type="button" data-z="full" id="zoomReadout" aria-label="Show at full size" title="Show at full size">100%</button>
@@ -545,6 +647,16 @@
       <dt>Arrow keys on the photo</dt><dd>Move the selected text or area</dd>
       <dt>?</dt><dd>Open this help</dd>
     </dl>
+    <h3>In the 3D tool</h3>
+    <dl class="keys">
+      <dt>Drag empty space</dt><dd>Turn the camera</dd>
+      <dt>Shift or right-drag</dt><dd>Slide the camera</dd>
+      <dt>Wheel</dt><dd>Move closer or further. With Ctrl, zoom the photo</dd>
+      <dt>G, R, S</dt><dd>Move, turn, size. Then X, Y or Z, or type a number</dd>
+      <dt>F</dt><dd>Fill the view with the object</dd>
+      <dt>Shift+D, H, Delete</dt><dd>Duplicate, hide, delete</dd>
+      <dt>Number pad 1, 3, 7, 0</dt><dd>Front, side, top, reset</dd>
+    </dl>
     <p class="hint">Double-click a slider's name to reset it, or use the reset button beside it.</p>
     <div class="row end"><button type="button" id="btnCloseHelp" class="btn primary">Close</button></div>
   </dialog>
@@ -553,6 +665,7 @@
   <!-- APPLICATION LOGIC: WEBGL2 ENGINE, FILTERS, LOOKS & EXPORT -->
   <!-- ===================================================================== -->
   <script src="character.js"></script>
+  <script src="scene3d.js"></script>
   <script>
     (() => {
       'use strict';
@@ -653,7 +766,8 @@
         objs3D: [], sel3D: null, obj3DDirty: true,
         // Animation: keys[trackId] = [{f, v, ease}]. See character.js for the track names.
         anim: { fps: 24, frames: 72, frame: 0, playing: false, autokey: true, onion: false, exporting: false, keys: {} },
-        cam3: { az: 0, tilt: 0, zoom: 1, x: 0, y: 0, roll: 0 },
+        cam3: { az: 0, tilt: 0, zoom: 1, x: 0, y: 0, z: 0, roll: 0, lens: 12 / Math.tan(17.5 * Math.PI / 180), flat: false },
+        shots3D: [], shotOn: -1,
         light3: { az: 26.6, el: 33.9, int: 1.3 },
         shadow3: { on: 'off', strength: 60, pos: -0.5, tilt: 0 },
         preAIImage: null,
@@ -2675,7 +2789,7 @@
         drawPhoto(glCanvas.width, glCanvas.height);
 
         drawViewportOverlays();
-        if (!state.anim.exporting) CS.drawOverlay();
+        if (!state.anim.exporting) { CS.drawOverlay(); S3.drawOverlay(); }
         if (!state.anim.playing && !state.anim.exporting && document.getElementById('toneCurveSection').open) scheduleHistogramUpdate();
       }
 
@@ -3597,6 +3711,8 @@
       let obj3DTex = null;
       const CAM_Z = 3;         // camera distance; the view is 35 degrees tall
       const CAM_HALF_H = Math.tan(17.5 * Math.PI / 180) * CAM_Z; // visible half-height at z = 0
+      const FLAT = 15;         // "no perspective" is a very long lens from very far away, so ray tracing can use it too
+      const camDistance = () => CAM_Z / Math.max(0.02, state.cam3.zoom) * (state.cam3.flat ? FLAT : 1);
       const set3DStatus = (msg) => { const el = document.getElementById('status3D'); if (el) el.textContent = msg; };
       const sel3D = () => state.objs3D.find(e => e.id === state.sel3D) || null;
 
@@ -3681,15 +3797,21 @@
         const D = Math.PI / 180;
         state.objs3D.forEach(e => {
           e.root.rotation.set(e.rx * D, e.ry * D, e.rz * D);
-          e.root.scale.setScalar(e.base * e.s);
-          e.root.position.set(e.px * CAM_HALF_H * aspect, e.py * CAM_HALF_H, 0);
+          if (e.kind === 'light') S3.placeLight(e);
+          else e.root.scale.set(e.sx, e.sy, e.sz).multiplyScalar(e.base * e.s);
+          e.root.position.set(e.px * CAM_HALF_H * aspect, e.py * CAM_HALF_H, e.pz * CAM_HALF_H);
+          e.root.visible = !e.hide;
           e.root.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.decal; });
         });
-        const c = state.cam3, r = CAM_Z / Math.max(0.1, c.zoom), a = c.az * D, t = Math.max(-89, Math.min(89, c.tilt)) * D;
-        R.camera.position.set(c.x + Math.sin(a) * Math.cos(t) * r, c.y + Math.sin(t) * r, Math.cos(a) * Math.cos(t) * r);
+        const c = state.cam3, r = camDistance(), a = c.az * D, t = Math.max(-89, Math.min(89, c.tilt)) * D;
+        R.camera.position.set(c.x + Math.sin(a) * Math.cos(t) * r, c.y + Math.sin(t) * r, c.z + Math.cos(a) * Math.cos(t) * r);
         R.camera.up.set(0, 1, 0);
-        R.camera.lookAt(c.x, c.y, 0);
+        R.camera.lookAt(c.x, c.y, c.z);
         R.camera.rotateZ(c.roll * D);
+        R.camera.fov = 2 * Math.atan(12 / (c.lens * (c.flat ? FLAT : 1))) / D;
+        R.camera.near = Math.max(0.01, r / 400);
+        R.camera.far = r + 100;
+        R.camera.updateProjectionMatrix();
         R.camera.updateMatrixWorld(true);
         const l = state.light3, la = l.az * D, le = l.el * D;
         R.key.position.set(Math.sin(la) * Math.cos(le), Math.sin(le), Math.cos(la) * Math.cos(le)).multiplyScalar(5.385);
@@ -3782,7 +3904,7 @@
         return Object.assign({
           id: 'o3' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
           name, kind, root: holder, base: 1 / maxDim,
-          rx: 0, ry: 0, rz: 0, s: 1, px: 0, py: 0, look: 'original', rough: 0.2
+          rx: 0, ry: 0, rz: 0, s: 1, sx: 1, sy: 1, sz: 1, px: 0, py: 0, pz: 0, hide: false, look: 'original', rough: 0.2
         }, extra);
       }
 
@@ -3894,17 +4016,26 @@
           b.className = 'pick';
           b.setAttribute('aria-pressed', e.id === state.sel3D);
           b.textContent = (e.kind === 'text' ? 'Text: ' : '') + e.name;
-          b.addEventListener('click', () => { state.sel3D = e.id; refresh3DPanel(); });
-          list.appendChild(b);
+          const row = document.createElement('div'), show = document.createElement('input');
+          row.className = 'item' + (e.id === state.sel3D ? ' on' : '');
+          show.type = 'checkbox';
+          show.checked = !e.hide;
+          show.title = 'Show or hide';
+          show.setAttribute('aria-label', 'Show ' + e.name);
+          show.addEventListener('change', () => { e.hide = !show.checked; state.obj3DDirty = true; render(); });
+          b.addEventListener('click', () => { state.sel3D = e.id; refresh3DPanel(); render(); });
+          row.append(show, b);
+          list.appendChild(row);
         });
         const e = sel3D();
         document.getElementById('obj3DPanel').classList.toggle('hidden', !e);
         document.getElementById('btnDelete3D').classList.toggle('hidden', !e);
         CS.refresh();
-        if (!e) return;
+        S3.syncPanel();
+        if (!e || e.kind === 'light') return;
         const set = (id, v) => { document.getElementById(id).value = v; document.getElementById(id.replace('param-', 'val-')).textContent = v; };
         set('param-rotX', e.rx); set('param-rotY', e.ry); set('param-rotZ', e.rz);
-        set('param-s3', e.s); set('param-px3', e.px); set('param-py3', e.py);
+        S3.syncPanel();
         document.getElementById('obj3DTextOnly').classList.toggle('hidden', e.kind !== 'text');
         document.getElementById('param-depth').value = e.depth || 0.2;
         document.getElementById('val-depth').textContent = e.depth || 0.2;
@@ -3927,6 +4058,7 @@
       bind3D('param-s3', 'val-s3', (e, v) => { e.s = v; });
       bind3D('param-px3', 'val-px3', (e, v) => { e.px = v; });
       bind3D('param-py3', 'val-py3', (e, v) => { e.py = v; });
+      ['pz', 'sx', 'sy', 'sz'].forEach(k => bind3D('param-' + k + '3', 'val-' + k + '3', (e, v) => { e[k] = v; }));
       bind3D('param-depth', 'val-depth', (e, v) => {
         e.depth = v;
         if (e.kind === 'text' && window.ThreeKit && window.ThreeKit.font) rebuild3DText(e);
@@ -4270,6 +4402,8 @@
         const T = window.ThreeKit.THREE;
         let panel = null;
         R.scene.remove(R.catcher);
+        const hidden = state.objs3D.filter(e => e.hide);
+        hidden.forEach(e => R.scene.remove(e.root));
         if (ptOpt.soft > 0) {
           panel = new T.RectAreaLight(0xffffff, R.key.intensity * R.key.position.lengthSq() / (ptOpt.soft * ptOpt.soft), ptOpt.soft, ptOpt.soft);
           panel.position.copy(R.key.position);
@@ -4278,7 +4412,7 @@
           R.scene.add(panel);
         }
         try { pt.setScene(R.scene, R.ptCam); }
-        finally { R.scene.add(R.catcher); if (panel) { R.scene.remove(panel); R.scene.add(R.key); } }
+        finally { hidden.forEach(e => R.scene.add(e.root)); R.scene.add(R.catcher); if (panel) { R.scene.remove(panel); R.scene.add(R.key); } }
       }
 
       // Starts a new progressive run. ptRun settles when it finishes or is replaced.
@@ -4304,12 +4438,13 @@
         const pw = Math.max(1, Math.round(state.imgWidth * sc)), ph = Math.max(1, Math.round(state.imgHeight * sc));
         R.renderer.setSize(pw, ph, false);
         R.ptCam.aspect = pw / ph;
+        R.ptCam.fov = R.camera.fov; R.ptCam.near = R.camera.near; R.ptCam.far = R.camera.far;
         R.ptCam.updateProjectionMatrix();
         R.ptCam.position.copy(R.camera.position);
         R.ptCam.quaternion.copy(R.camera.quaternion);
         R.ptCam.updateMatrixWorld(true);
         R.ptCam.bokehSize = ptOpt.blur * 3;       // millimetres; the object is about 1 metre wide
-        R.ptCam.focusDistance = Math.max(0.05, CAM_Z / Math.max(0.1, state.cam3.zoom) - ptOpt.focus);
+        R.ptCam.focusDistance = Math.max(0.05, camDistance() - ptOpt.focus);
         pt.bounces = ptOpt.bounces;
         pt.transmissiveBounces = 10;
         pt.filterGlossyFactor = 0.5; // calms bright speckles from rough reflections
@@ -4641,6 +4776,14 @@
         setBone: (b) => { const e = rigEntry(); if (e) { rigBoneIdx = Math.max(0, e.bones.indexOf(b)); refreshRig(); } },
         resetRig,
         tracing: { get on() { return ptOn; }, get run() { return ptRun; } }
+      });
+
+      const S3 = window.StudioScene3D({
+        state, render, sel3D, viewportContainer, glCanvas, uvToScreen, CAM_Z, CAM_HALF_H, LENS: state.cam3.lens, camDistance,
+        ensureRenderer3D, place3D, threeReady, make3DEntry, addEntry3D, applyLook, rebuild3DText, refresh3DPanel, remove3D,
+        tool: () => activeTool, painting: () => paintOn, typing: () => typing(), commitSoon: () => commitSoon(),
+        showToast: (m) => showToast(m), floorHeight: () => CS.floorHeight(), keyCamera: (v, cut) => CS.keyCamera(v, cut),
+        pickText: (ev) => { const r = glCanvas.getBoundingClientRect(), t = hitText((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height); if (t) { state.selectedTextId = t.id; updateTextPanel(); render(); } return !!t; }
       });
 
       /* -------------------------------------------------------------------
@@ -5929,6 +6072,7 @@
           updateTextPanel();
           viewportContainer.style.cursor = name === 'glow' ? 'crosshair' : 'default';
           const mask = name === 'masks' && state.masks.some(m => m.id === lastMask) ? lastMask : null;
+          S3.cancel();
           CS.toolChanged(name);
           if (name === 'filters') redrawPreviews();
           commitHistory();
@@ -5956,15 +6100,15 @@
       let undoList = [], redoList = [], current = null, historyTimer = null;
       const sameBytes = (a, b) => { if (!a || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
       function takeSnapshot() {
-        const buffers = {};
+        const buffers = {}, scene = S3.snapshot();
         state.masks.forEach(m => { if (m.buffer) { const old = current && current.buffers[m.id]; buffers[m.id] = sameBytes(old, m.buffer) ? old : m.buffer.slice(); } });
         const glow = current && current.glow.rev === glowRev ? current.glow
           : { rev: glowRev, has: state.glow.hasPaint, data: state.glow.hasPaint ? glowCanvas2D.getContext('2d').getImageData(0, 0, glowCanvas2D.width, glowCanvas2D.height) : null };
         const text = JSON.stringify({
           global: state.global, cat: state.activeFilterCategory, variant: state.activeFilterVariant, amount: state.filterIntensity, p2: state.filterParam2, lut: state.activeLutId,
-          masks: state.masks.map(m => ({ ...m, buffer: undefined })), texts: state.texts.map(t => ({ ...t, selChar: -1 })), glowAmount: state.glow.amount, keys: state.anim.keys
+          masks: state.masks.map(m => ({ ...m, buffer: undefined })), texts: state.texts.map(t => ({ ...t, selChar: -1 })), glowAmount: state.glow.amount, scene: scene.data, keys: state.anim.keys
         });
-        return { text, buffers, glow };
+        return { text, buffers, glow, objs: scene.objs, frame: state.anim.frame, keyText: JSON.stringify(state.anim.keys) };
       }
       const sameSnapshot = (a, b) => a.text === b.text && a.glow === b.glow && Object.keys(a.buffers).every(k => a.buffers[k] === b.buffers[k]);
       function commitHistory() {
@@ -5973,7 +6117,9 @@
         const now = takeSnapshot();
         if (sameSnapshot(now, current)) return;
         // The Animate tool keeps its own list, so its changes only move the starting point here
-        if (activeTool !== 'animate') { undoList.push(current); if (undoList.length > KEEP) undoList.shift(); redoList = []; }
+        // Moving through a clip changes values too, but that is not an edit
+        const onlyTime = now.frame !== current.frame && now.keyText === current.keyText && now.keyText !== '{}';
+        if (activeTool !== 'animate' && !onlyTime) { undoList.push(current); if (undoList.length > KEEP) undoList.shift(); redoList = []; }
         current = now;
         syncHistoryButtons();
       }
@@ -5981,7 +6127,7 @@
       let pressing = false;
       window.addEventListener('pointerdown', () => { pressing = true; }, true);
       ['pointerup', 'pointercancel', 'blur'].forEach(ev => window.addEventListener(ev, () => { pressing = false; }, true));
-      const commitSoon = () => { clearTimeout(historyTimer); historyTimer = setTimeout(() => { if (pressing) commitSoon(); else commitHistory(); }, 250); };
+      const commitSoon = () => { clearTimeout(historyTimer); historyTimer = setTimeout(() => { if (pressing || S3.busy) commitSoon(); else commitHistory(); }, 250); };
       ['pointerup', 'keyup', 'change', 'click'].forEach(ev => window.addEventListener(ev, commitSoon));
       function resetHistory() { undoList = []; redoList = []; current = null; current = takeSnapshot(); syncHistoryButtons(); }
       function syncHistoryButtons() {
@@ -6009,6 +6155,7 @@
           glowRev = snap.glow.rev;
           uploadGlowToGPU();
         }
+        S3.restore(snap.objs, d.scene);
         state.anim.keys = d.keys;
         document.getElementById('param-glowAmount').value = state.glow.amount;
         document.getElementById('val-glowAmount').textContent = Math.round(state.glow.amount);
@@ -6024,6 +6171,7 @@
         renderMaskList();
         syncSlidersToActiveTarget();
         render();
+        refresh3DPanel();
         CS.refresh();
         current = snap;
         syncHistoryButtons();

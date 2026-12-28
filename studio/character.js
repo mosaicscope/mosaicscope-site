@@ -31,12 +31,12 @@ window.StudioCharacter = function (api) {
   }
 
   /* ---------------------------------------------------------------- TRACKS */
-  const OBJ = ['rx', 'ry', 'rz', 's', 'px', 'py', 'rough'];
+  const OBJ = ['rx', 'ry', 'rz', 's', 'px', 'py', 'pz', 'sx', 'sy', 'sz', 'rough'], LAMP = ['power', 'cone'];
   const TEXT = ['x', 'y', 'size', 'arc', 'warpAmt', 'reveal', 'opacity'];
-  const CAM = ['az', 'tilt', 'zoom', 'x', 'y', 'roll'];
+  const CAM = ['az', 'tilt', 'zoom', 'x', 'y', 'z', 'roll', 'lens'];
   const FACE = ['mouth', 'blink', 'smile', 'brow', 'expr'];
   const NAMES = {
-    rx: 'Tilt', ry: 'Turn', rz: 'Roll', s: 'Size', px: 'Left / right', py: 'Up / down', rough: 'Roughness',
+    rx: 'Tilt', ry: 'Turn', rz: 'Roll', s: 'Size', px: 'Left / right', py: 'Up / down', pz: 'Back / forward', sx: 'Width', sy: 'Height', sz: 'Depth', power: 'Brightness', cone: 'Beam width', lens: 'Lens', rough: 'Roughness',
     az: 'Orbit', tilt: 'Height', zoom: 'Zoom', roll: 'Roll', int: 'Brightness', el: 'Height', x: 'X', y: 'Y', z: 'Z',
     size: 'Size', arc: 'Arc', warpAmt: 'Warp', reveal: 'Letters shown', opacity: 'Opacity', strength: 'Shadow strength', pos: 'Shadow position',
     mouth: 'Mouth open', blink: 'Blink', smile: 'Smile', brow: 'Eyebrows', expr: 'Expression', filterIntensity: 'Filter'
@@ -70,6 +70,7 @@ window.StudioCharacter = function (api) {
     state.texts.forEach(t => TEXT.forEach(k => out.push('t:' + t.id + '|' + k)));
     state.objs3D.forEach(e => {
       OBJ.forEach(k => out.push(e.id + '|' + k));
+      if (e.kind === 'light') LAMP.forEach(k => out.push(e.id + '|' + k));
       if (e.face) FACE.forEach(k => out.push(e.id + '|f|' + k));
       if (e.kind !== 'model') return;
       ensure(e);
@@ -1384,7 +1385,7 @@ window.StudioCharacter = function (api) {
     const e = sel3D(), t = api.selectedText();
     mark();
     if (e) {
-      OBJ.slice(0, 6).forEach(k => putKey(e.id + '|' + k, anim.frame, get(e.id + '|' + k)));
+      (e.kind === 'light' ? [...OBJ.slice(0, 7), ...LAMP] : OBJ.slice(0, 10)).forEach(k => putKey(e.id + '|' + k, anim.frame, get(e.id + '|' + k)));
       if (e.face) FACE.forEach(k => putKey(e.id + '|f|' + k, anim.frame, get(e.id + '|f|' + k), k === 'expr' ? 'hold' : 'smooth'));
       if (e.bones && e.bones.length) {
         e.bones.forEach((b, i) => { const f = b.userData.fk, id = e.id + '|b' + i + '|'; if (Math.hypot(f.x, f.y, f.z) > 0.01 || anim.keys[id + 'x']) ['x', 'y', 'z'].forEach(a => putKey(id + a, anim.frame, f[a])); });
@@ -1752,7 +1753,7 @@ window.StudioCharacter = function (api) {
     p.append(head('Shadow on the photo'), row(kind('Off', 'off'), kind('On the floor', 'floor'), kind('On a wall', 'wall')));
     if (state.shadow3.on !== 'off') p.append(grid(track('Strength', 'shadow|strength', 0, 100, 1), track(state.shadow3.on === 'floor' ? 'Floor height' : 'Wall distance', 'shadow|pos', -2, 0.5, 0.01), slider(state.shadow3.on === 'floor' ? 'Floor slope' : 'Wall angle', -60, 60, 1, () => state.shadow3.tilt, v => { state.shadow3.tilt = v; state.obj3DDirty = true; })));
     p.append(head('Light'), grid(track('Direction', 'light|az', -180, 180, 1), track('Height', 'light|el', 5, 89, 1), track('Brightness', 'light|int', 0, 6, 0.05)));
-    p.append(fold('Camera', grid(track('Orbit', 'cam|az', -180, 180, 1), track('Height', 'cam|tilt', -80, 80, 1), track('Zoom', 'cam|zoom', 0.3, 5, 0.01), track('Roll', 'cam|roll', -45, 45, 0.5), track('Pan', 'cam|x', -1.5, 1.5, 0.01), track('Lift', 'cam|y', -1.5, 1.5, 0.01)), note('The camera moves the 3D objects. Your photo is a flat backdrop, so it stays still.'), row(btn('Reset camera', () => { mark(); setMany({ 'cam|az': 0, 'cam|tilt': 0, 'cam|zoom': 1, 'cam|x': 0, 'cam|y': 0, 'cam|roll': 0 }); render(); }))));
+    p.append(fold('Camera', grid(track('Orbit', 'cam|az', -180, 180, 1), track('Height', 'cam|tilt', -80, 80, 1), track('Zoom', 'cam|zoom', 0.1, 10, 0.01), track('Lens mm', 'cam|lens', 14, 200, 1), track('Roll', 'cam|roll', -45, 45, 0.5), track('Pan', 'cam|x', -1.5, 1.5, 0.01), track('Lift', 'cam|y', -1.5, 1.5, 0.01)), note('The camera moves the 3D objects. Your photo is a flat backdrop, so it stays still.'), row(btn('Reset camera', () => { mark(); setMany({ 'cam|az': 0, 'cam|tilt': 0, 'cam|zoom': 1, 'cam|x': 0, 'cam|y': 0, 'cam|z': 0, 'cam|roll': 0, 'cam|lens': 12 / Math.tan(17.5 * RAD) }); render(); }))));
     const t = api.selectedText();
     if (t) { const id = 't:' + t.id + '|'; p.append(head('Selected text'), grid(track('Letters shown %', id + 'reveal', 0, 100, 1), track('Opacity %', id + 'opacity', 0, 100, 1), track('Left / right', id + 'x', -0.5, 1.5, 0.01), track('Up / down', id + 'y', -0.5, 1.5, 0.01))); }
   }
@@ -1977,5 +1978,19 @@ window.StudioCharacter = function (api) {
     if (ev.key === 'Delete' && selKeys.length && !state.selectedTextId) { ev.preventDefault(); deleteKeys(); }
   });
 
-  return { open, toolChanged, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
+  // Keys the camera at the current frame. A cut holds the earlier view until then; a glide eases into this one.
+  function keyCamera(v, cut) {
+    if (!isOpen) open(true);
+    mark();
+    const f = anim.frame;
+    CAM.forEach(k => {
+      const id = 'cam|' + k, keys = anim.keys[id] || [], prev = keys.filter(q => q.f < f).pop();
+      if (prev) prev.ease = cut ? 'hold' : 'smooth';
+      putKey(id, f, v[k]).ease = 'smooth';
+    });
+    syncSnap(); render(); refresh();
+    return f;
+  }
+
+  return { open, floorHeight, keyCamera, toolChanged, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };
