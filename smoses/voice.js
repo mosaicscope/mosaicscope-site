@@ -97,7 +97,48 @@ export function parseCommand(said, awake = false) {
   if (is(/^(show|go to)\b.*\b(everything|all|top|home)\b/)) return out("filter", { arg: "top", read: false });
   if (is(/^(read|play)\b.*\b(number|story|the (first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\b/) && number(t) && !is(/\btop\b/)) return out("read", { from: number(t) });
   if (read || is(/\b(headlines|the news)\b/) || is(/^(start|go)\b/)) return out("read", { from: 1, count: is(/\btop\b/) ? number(t) : 0, headlines: is(/\bheadlines\b/) });
-  return hit ? out("unknown", { arg: t }) : null;       // just someone talking
+  return hit ? out("unknown", { arg: t, guess: closest(t) }) : null;       // just someone talking
+}
+
+// When nothing above matched exactly, find the command it's talking about anyway. Each entry's "words" are
+// the words real people use for it; the overlap with what was said picks the closest one, never an exact rule.
+const EXAMPLES = [
+  { words: "brief me catch up quick briefing roundup summary everything happening", cmd: { cmd: "brief" }, describe: "give you a quick briefing" },
+  { words: "read news headlines play story stories start go aloud listen", cmd: { cmd: "read", from: 1, count: 0, headlines: false }, describe: "read you the news" },
+  { words: "facts truth really happened happening cut fluff bull crap why plain", cmd: { cmd: "facts", n: 0 }, describe: "give you just the facts on this story" },
+  { words: "more detail deeper else else else tell about this explain", cmd: { cmd: "more", n: 0 }, describe: "tell you more about this" },
+  { words: "save bookmark keep remember this story later", cmd: { cmd: "save", n: 0 }, describe: "save this story" },
+  { words: "camera webcam scan picture look point show", cmd: { cmd: "camera" }, describe: "open the camera" },
+  { words: "next skip another different change story", cmd: { cmd: "next" }, describe: "skip to the next story" },
+  { words: "pause hold wait second moment", cmd: { cmd: "pause" }, describe: "pause" },
+  { words: "stop quiet shush enough silence talking", cmd: { cmd: "stop" }, describe: "stop talking" },
+  { words: "resume continue carry keep going unpause again", cmd: { cmd: "resume" }, describe: "keep going" },
+  { words: "new anything latest fresh happening stories updates", cmd: { cmd: "filter", arg: "new", read: false }, describe: "show what's new" },
+  { words: "settings preferences options setup configure customise customize", cmd: { cmd: "settings", arg: "sites" }, describe: "open settings" },
+  { words: "full whole entire story article read page thing text", cmd: { cmd: "full", n: 0 }, describe: "read the whole story" },
+  { words: "faster speed quicker quick fast hurry", cmd: { cmd: "faster" }, describe: "read faster" },
+  { words: "slower slow down calm relax", cmd: { cmd: "slower" }, describe: "read slower" },
+  { words: "refresh check update reload again new", cmd: { cmd: "refresh" }, describe: "check for new stories" },
+  { words: "weather temperature forecast outside hot cold rain", cmd: { cmd: "weather" }, describe: "tell you the weather" },
+  { words: "time clock what hour now", cmd: { cmd: "time" }, describe: "tell you the time" },
+  { words: "voice change different sound sounds like speaker", cmd: { cmd: "voice", arg: "" }, describe: "change my voice" },
+  { words: "saved bookmarks kept stories mine my list", cmd: { cmd: "filter", arg: "saved", read: false }, describe: "show your saved stories" },
+  { words: "sleep clock screen goodnight rest quiet relax bedtime", cmd: { cmd: "rest" }, describe: "go to the sleep screen" },
+  { words: "like this more similar interesting good", cmd: { cmd: "like" }, describe: "show more stories like this" },
+  { words: "not interested hide boring dont like bad skip", cmd: { cmd: "dislike" }, describe: "hide stories like this" },
+  { words: "help commands what can say options", cmd: { cmd: "help" }, describe: "tell you what you can say" },
+];
+export function closest(t) {
+  const said = new Set(t.split(/\s+/).filter((w) => w.length > 2));
+  if (!said.size) return null;
+  let best = null, top = 0;
+  for (const ex of EXAMPLES) {
+    const have = new Set(ex.words.split(" "));
+    const hit = [...said].filter((w) => have.has(w)).length;
+    const score = hit ? (2 * hit) / (said.size + have.size) : 0;
+    if (score > top) { top = score; best = ex; }
+  }
+  return top >= 0.16 && best ? { ...best.cmd, describe: best.describe } : null;
 }
 
 export class Listener {
