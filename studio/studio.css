@@ -330,3 +330,10 @@ textarea.field { resize: vertical; font: inherit; color: inherit; }
 .bigbox-grid.thumbs .card { align-items: center; text-align: center; }
 .word-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .word-row textarea { flex: 1 1 260px; }
+
+.hitbar { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 20; width: max-content; max-width: calc(100% - 16px); display: grid; gap: 6px; padding: 10px; border-radius: 12px; background: rgba(15, 17, 22, 0.92); color: #fff; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); }
+.hitbar.hidden { display: none; }
+.hitbar-note { margin: 0; text-align: center; font-size: 14px; }
+.hitbar-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.hitbar .btn { min-height: 40px; }
+.hitbar [aria-pressed="true"] { outline: 2px solid #ffd27a; }
