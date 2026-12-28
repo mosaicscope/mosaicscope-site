@@ -938,6 +938,10 @@
   <script src="director.js"></script>
   <script src="photo3d.js"></script>
   <script src="facelab.js"></script>
+  <script src="scenes.js"></script>
+  <script src="engine.js"></script>
+  <script src="cars.js"></script>
+  <script src="media.js"></script>
   <script src="worldshare.js"></script>
   <script src="setkit.js"></script>
   <script src="magbig.js"></script>
@@ -5213,6 +5217,10 @@
       window.director = window.StudioDirector({ state, ready: () => threeReady(), start: (I) => CS.start(I), FP: () => FP, render, changed: () => commitSoon(), toast: (m) => showToast(m), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, valueAt: (a, f) => CS.valueAt(a, f) });
       window.photo3d = window.StudioPhoto3D({ download: (b, n) => downloadBlob(b, n), ready: () => threeReady(), maxTexture: () => Math.min(6000, ensureRenderer3D().renderer.capabilities.maxTextureSize), add: (mesh, name, fit) => { CS.play(false); mesh.geometry.computeBoundingBox(); const size = mesh.geometry.boundingBox.getSize(new window.ThreeKit.THREE.Vector3()); addEntry3D(make3DEntry(name, 'model', mesh, { s: fit || 2.6 * Math.max(size.x, size.y, size.z) / (size.x || 1) })); state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); } });
       window.facelab = window.StudioFaceLab({ state, sel: () => sel3D(), toast: (m) => showToast(m), rebuild: () => { state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); } });
+      window.engine = window.StudioEngine({ ready: () => threeReady(), make: (p) => window.director.make(p), places: window.director.PLACES, lights: window.director.LIGHTS, kinds: window.director.KINDS, toast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n), render4k: () => CS.saveMovie(3840),
+        addProp: (name, i) => { const e = SE.add(name); if (e) { const u = CAM_HALF_H * (state.imgWidth / state.imgHeight || 1.5), side = i % 2 ? 1 : -1; e.px = side * (0.55 + Math.random() * 0.4); e.pz = -(0.4 + Math.random() * 1.6) / CAM_HALF_H; state.obj3DDirty = true; render(); } } });
+      window.cars = window.StudioCars({ state, ready: () => threeReady(), toast: (m) => showToast(m), make: make3DEntry, add: addEntry3D, scene: () => ensureRenderer3D().scene, unit: () => ({ x: CAM_HALF_H * (state.imgWidth / state.imgHeight || 1.5), y: CAM_HALF_H, z: CAM_HALF_H }), render: () => { state.obj3DDirty = true; render(); }, changed: () => { refresh3DPanel(); commitSoon(); }, play: (on) => CS.play(on), show: (f) => CS.showFrame(f), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, shake: (j) => window.director.handheld(j) });
+      window.media = window.StudioMedia({});
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 
       FA = window.StudioFaces({

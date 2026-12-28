@@ -157,6 +157,7 @@ window.StudioCharacter = function (api) {
     if (api.physics().active()) state.obj3DDirty = true;
     setMany(valuesAt(f));
     if (window.weapons) window.weapons.seek(f, anim.playing || anim.exporting);
+    if (window.cars) window.cars.seek(f);
     if (!anim.playing && !anim.exporting) syncSnap();
   }
 
@@ -2197,5 +2198,5 @@ window.StudioCharacter = function (api) {
     return f;
   }
 
-  return { saveMovie: async () => { await exportMP4(); return lastSaid; }, start: (n) => { if (!isOpen) open(true); tab = 'easy'; refresh(); return api.movie().start(n, kit); }, rebone, standing, holdPose, kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
+  return { saveMovie: async (size) => { if (size) outSize = size; await exportMP4(); return lastSaid; }, start: (n) => { if (!isOpen) open(true); tab = 'easy'; refresh(); return api.movie().start(n, kit); }, rebone, standing, holdPose, kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };

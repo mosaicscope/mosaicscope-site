@@ -6,7 +6,7 @@ window.StudioDirector = function (api) {
   const { el, button, dialog } = window.StudioPresets, state = api.state;
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   // Which of the 360 faces: each kind of person has its own thirty
-  const KINDS = { Woman: 0, Man: 30, Child: 60, Elder: 90, Strong: 120, Monster: 270, Alien: 300 };
+  const KINDS = { Woman: 0, Man: 30, Child: 60, Elder: 90, Strong: 120, Monster: 270, Alien: 300, Gentle: 150, Elegant: 180, Punk: 210, Elf: 240, Cartoon: 330 };
   const PLACES = { 'Living room': /living ?room|lounge|\bhome\b|house|sofa|\bflat\b/, Kitchen: /kitchen|cook|dinner|breakfast/, Bedroom: /bedroom|\bbed\b|sleep|wake/, Classroom: /class|school|teacher|lesson/, Office: /office|\bwork\b|\bboss\b|meeting/, Park: /\bpark\b|picnic|garden/, Forest: /forest|woods|jungle|camp/, 'City street': /street|\bcity\b|\btown\b|alley|\bshop/, Beach: /beach|\bsea\b|ocean|\bsand\b|island/, 'Snowy village': /snow|winter|christmas|\bice\b/, 'Theatre stage': /theat|\bstage\b|comedy|audition/, 'Music video': /music|concert|\bclub\b|disco|\bband\b|\bsing/, Castle: /castle|\bking\b|queen|knight|dragon|medieval|dungeon/, 'Space station': /\bspace\b|station|\bship\b|rocket/, 'Moon base': /\bmoon\b|\bmars\b|planet/, Farm: /\bfarm|\bbarn\b|\bcow\b|tractor/, 'Birthday party': /birthday|\bparty\b|\bcake\b/, 'Film studio': /\bfilm\b|movie set|camera crew/, 'Plain studio': /\bplain\b|\bblank\b/ };
   const LIGHTS = { Day: ['studio', 1.8, '#ffffff'], Sunset: ['sky', 2, '#ffb070'], Night: ['studio', 0.55, '#7d9cff'], Scary: ['studio', 1.1, '#ff3b30'], Dreamy: ['sky', 1.6, '#e3b0ff'], Toxic: ['studio', 1.2, '#7dff6a'] };
   const ACTS = [['dance', /\bdanc|disco/], ['run', /\brun|chase|flee|escape/], ['walk', /\bwalk|stroll|arriv/], ['punch', /punch|fight|battle|\bbox/], ['jump', /\bjump|leap/], ['wave', /\bwave|hello|greet|goodbye/], ['cheer', /cheer|\bwins?\b|celebrat|\bscore/], ['clap', /\bclap|applau/], ['zombie', /zombie|undead/], ['sneak', /sneak|creep|\bhid(e|ing)\b|stealth/]];
@@ -183,12 +183,19 @@ Wrong Door|Plain studio|XM|Scary|Surprised|run|I ordered a haunted house, not a 
     const input = document.getElementById('fileInputImage'); input.files = list.files; input.dispatchEvent(new Event('change', { bubbles: true }));
     for (let i = 0; i < 40 && !(state.imgWidth === w && state.imgHeight === h); i++) await wait(100);
   }
-  // A hand-held camera is never still: small slow drifts on top of whatever the camera was already doing
-  function handheld() {
-    const a = state.anim;
-    ['cam|x', 'cam|y', 'cam|roll'].forEach((id, k) => {
-      const track = a.keys[id] || [], amp = k === 2 ? 0.9 : 0.018, next = [];
-      for (let f = 0; f < a.frames; f += 5) next.push({ f, v: (track.length ? api.valueAt(track, f) : state.cam3[id.slice(4)] || 0) + amp * (Math.sin(f * 0.21 + k * 2) + 0.6 * Math.sin(f * 0.53 + k * 5)) * 0.7, ease: 'smooth' });
+  // A hand-held camera: the body breathes, steps and drifts, the hands tremble, and it trails a little behind a move
+  function handheld(jolt) {
+    const a = state.anim, people = state.objs3D.filter(e => e.head && !e.hide).length;
+    const wave = (t, k) => Math.sin(t * 1.3 + k) * 0.55 + Math.sin(t * 2.9 + k * 2.3) * 0.3 + Math.sin(t * 7.7 + k * 4.1) * 0.15;
+    [['x', 0.016], ['y', 0.013], ['roll', 0.8], ['az', 0.55], ['tilt', 0.35]].forEach(([p, amp], k) => {
+      const id = 'cam|' + p, track = a.keys[id] || [], next = []; let lag = null;
+      for (let f = 0; f < a.frames; f += 2) {
+        const t = f / a.fps, base = track.length ? api.valueAt(track, f) : state.cam3[p] || 0;
+        lag = lag === null ? base : lag + (base - lag) * 0.45;
+        const breath = p === 'y' ? Math.sin(t * 1.6) * 0.006 : 0, step = p === 'y' && people > 2 ? Math.abs(Math.sin(t * 5.6)) * 0.008 : 0;
+        const hit = jolt && f >= jolt.f ? Math.exp(-(f - jolt.f) / 6) * Math.sin((f - jolt.f) * 2.4 + k) * jolt.power : 0;
+        next.push({ f, v: lag + amp * (wave(t * 2, k * 1.9) + hit * 6) + breath + step, ease: 'smooth' });
+      }
       a.keys[id] = next;
     });
   }
@@ -248,5 +255,5 @@ Wrong Door|Plain studio|XM|Scary|Surprised|run|I ordered a haunted house, not a 
   shelf.body.append(grid);
   const open = () => { if (!box.d.open) box.d.showModal(); };
   document.getElementById('panel3D').prepend(button('Type it, and I make the scene', open, 'btn primary block'));
-  return { open, read, make, count: BOOK.length, book: fromBook };
+  return { handheld, open, read, make, count: BOOK.length, book: fromBook, KINDS, PLACES, LIGHTS };
 };
