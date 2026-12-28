@@ -4,8 +4,15 @@
 
 const HOUR = 3600e3;
 export const MAX_AGE = 72 * HOUR;
+/** Investigations take months and stay worth reading, so they're kept for two weeks. Everything else goes after three days. */
+export const keepFor = (source) => (source?.keep ? source.keep * 24 * HOUR : source?.desk === "watch" ? 14 * 24 * HOUR : MAX_AGE);
+/** Still worth showing: not too old, and not an alert that has run out. */
+export const current = (item, source, now = Date.now()) => now - item.time < keepFor(source) && !(item.until && item.until < now);
 
 export const TOPICS = [
+  ["alert", "Emergency", /\b(earthquakes?|tsunami|evacuat\w+|state of emergency|wildfires?|hurricane|typhoon|cyclone|volcan\w+|erupt(s|ed|ion)|floods?|flooding|tornado(es)?|blizzard|landslides?|avalanche|stampede|crush|explosions?|(plane|train|air) crash|outbreaks?|epidemic|missiles?|air ?strikes?|terror(ist)? attack|mass shooting|gunman|death toll|power (cut|outage)s?|blackouts?)\b/i],
+  ["world", "World", /(?!)/],                 // set by the website, not by words
+  ["watch", "Whistleblowers", /\b(whistle-?blow\w*|leaked? (documents?|files?|memos?|emails?|records?|recordings?|cables?)|(internal|secret|confidential) (documents?|files?|memos?|emails?)|cover-?ups?|declassified|unsealed)\b/i],
   ["ai", "AI", /\b(a\.?i\.?|artificial intelligence|openai|chatgpt|anthropic|claude|gemini|deepmind|llms?|copilot|chatbots?|machine learning|neural|deepseek|mistral|midjourney|sora|grok|xai|agentic|superintelligence|deepfakes?)\b/i],
   ["security", "Security", /\b(hack(s|ed|er|ers|ing)?|breach(es|ed)?|malware|ransomware|phishing|vulnerabilit(y|ies)|zero-days?|exploit(s|ed)?|cyber\S*|spyware|botnet|cve-\d+|passwords?|encryption|backdoors?|data leak|scam(s|mers?)?)\b/i],
   ["policy", "Law & policy", /\b(lawsuit|sue[sd]?|suing|court|judge|antitrust|regulat\w+|ban(s|ned)?|senate|congress|parliament|eu|ftc|fcc|ofcom|doj|law|legislation|privacy|surveillance|fine[sd]|tariffs?|copyright|trial|government|minister)\b/i],
@@ -91,24 +98,28 @@ export function cluster(items) {
   return groups.map((g) => g.map((d) => d.item));
 }
 
-export const emptyPrefs = () => ({ topics: {}, learned: {}, off: [], muted: [], hidden: [], rank: {}, junk: false });
+export const emptyPrefs = () => ({ topics: {}, learned: {}, off: [], muted: [], hidden: [], rank: {}, junk: false, freeOnly: false });
 
 export function buildStories(items, sources, prefs = emptyPrefs(), now = Date.now()) {
   const src = new Map(sources.map((s) => [s.id, s])), off = new Set(prefs.off), hidden = new Set(prefs.hidden);
   const muted = prefs.muted.map((m) => m.toLowerCase()).filter(Boolean);
-  const usable = items.filter((i) => src.has(i.source) && !off.has(i.source) && now - i.time < MAX_AGE && (prefs.junk || !isJunk(i))
+  const usable = items.filter((i) => src.has(i.source) && !off.has(i.source) && current(i, src.get(i.source), now) && (prefs.junk || !isJunk(i))
     && !muted.some((m) => (i.title + " " + i.text).toLowerCase().includes(m)));
+  // which newsroom a feed belongs to: BBC News and BBC World are one, and so is a site you added that's already built in
+  const names = new Map(sources.map((s) => [s.name, s.site || s.id]).reverse()), newsroom = (id) => src.get(id).site || names.get(src.get(id).name);
   const trust = (id) => src.get(id).weight * (prefs.rank[id] || 1);      // you can put a website first or last
   const stories = [];
   for (const group of cluster(usable)) {
-    const weight = (i) => trust(i.source);
+    const weight = (i) => trust(i.source), walled = (i) => !!src.get(i.source).wall;
+    if (prefs.freeOnly && group.every(walled)) continue;          // nobody has it for free
     // Hacker News links to other people's reporting, so an outlet's own version leads when there is one
-    const lead = [...group].sort((a, b) => (a.source === "hn") - (b.source === "hn") || weight(b) - weight(a) || b.time - a.time)[0];
+    const lead = [...group].sort((a, b) => (a.source === "hn") - (b.source === "hn") || walled(a) - walled(b) || weight(b) - weight(a) || b.time - a.time)[0];
     if (group.some((i) => hidden.has(canonical(i.url)))) continue;
     // two feeds from one website are still one website
-    const outlets = [...new Map([...group].reverse().concat(lead).map((i) => [src.get(i.source).name, i.source])).values()].sort((a, b) => (b === lead.source) - (a === lead.source));
+    const outlets = [...new Map([...group].reverse().concat(lead).map((i) => [newsroom(i.source), i.source])).values()].sort((a, b) => (b === lead.source) - (a === lead.source));
     const text = lead.text.length > 60 ? lead.text : group.map((i) => i.text).sort((a, b) => b.length - a.length)[0] || "";
-    const topics = topicsOf({ title: group.map((i) => i.title).join(" · "), text });
+    const desks = new Set(group.map((i) => src.get(i.source).desk).filter((d) => d && d !== "tech"));
+    const topics = [...new Set([...topicsOf({ title: group.map((i) => i.title).join(" · "), text }), ...desks])].filter((t) => t !== "alert" || desks.has("alert") || desks.has("world"));
     const newest = Math.max(...group.map((i) => i.time)), hn = group.find((i) => i.source === "hn");
     const age = Math.max(0, now - newest) / HOUR;
     const press = outlets.filter((o) => o !== "hn");
@@ -118,15 +129,37 @@ export function buildStories(items, sources, prefs = emptyPrefs(), now = Date.no
     if (!press.length) score *= 0.7;              // people are talking about it, but nobody has reported it
     if (EVERGREEN.test(lead.title)) score *= 0.3;
     const like = topics.reduce((s, t, i) => s + ((prefs.topics[t] || 0) * 0.45 + (prefs.learned[t] || 0) * 0.08) / (i + 1), 0);
-    score *= Math.exp(Math.max(-1.6, Math.min(1.2, like))) * Math.max(...outlets.map((o) => prefs.rank[o] || 1)) **0.8 * Math.pow(0.5, age / 14);
+    score *= Math.exp(Math.max(-1.6, Math.min(1.2, like))) * Math.max(...outlets.map((o) => prefs.rank[o] || 1)) **0.8 * Math.pow(0.5, age / (desks.has("watch") ? 60 : 14));
     stories.push({
       id: canonical(lead.url), title: lead.title, url: lead.url, text, source: lead.source,
       image: lead.image || group.find((i) => i.image)?.image || "", time: newest, seen: lead.seen || false, outlets, topics, score,
       points: hn?.points || 0, comments: hn?.comments || 0, discuss: hn?.discuss || "",
+      whole: lead.whole || false, page: lead.page || "", urgent: group.some((i) => i.urgent) && age < 24,
       links: [...new Map(group.map((i) => [i.source, { source: i.source, title: i.title, url: i.url }])).values()],
     });
   }
   return stories.sort((a, b) => b.score - a.score);
+}
+
+/** The front page: urgent alerts, then the ranking, but no desk gets more than its turn, so world news can't bury tech or the investigations. */
+export function frontPage(stories) {
+  const lanes = { world: [], watch: [], tech: [] }, used = { world: 0, watch: 0, tech: 0 }, out = stories.filter((s) => s.urgent);
+  // official notices that aren't urgent worldwide stay under Emergency unless a newsroom has picked them up
+  const quiet = stories.filter((s) => !s.urgent && s.topics.includes("alert") && !s.topics.includes("world"));
+  for (const s of stories) if (!s.urgent && !quiet.includes(s)) lanes[s.topics.includes("watch") ? "watch" : s.topics.includes("world") ? "world" : "tech"].push(s);
+  while (out.length < stories.length - quiet.length) {
+    let best = null, top = -1;
+    for (const d in lanes) if (lanes[d].length) { const v = lanes[d][0].score * 0.72 ** (used[d] - Math.min(...Object.keys(lanes).filter((x) => lanes[x].length).map((x) => used[x]))); if (v > top) { best = d; top = v; } }
+    out.push(lanes[best].shift()); used[best]++;
+  }
+  return [...out, ...quiet];
+}
+
+/** A short bulletin: the biggest stories, then the best of each desk. */
+export function briefing(stories) {
+  const front = frontPage(stories), out = front.slice(0, 3);
+  for (const [d, n] of [["world", 2], ["tech", 3], ["watch", 2]]) out.push(...front.filter((s) => !out.includes(s) && (d === "tech" ? !s.topics.includes("world") && !s.topics.includes("watch") : s.topics.includes(d))).slice(0, n));
+  return out;
 }
 
 /** What changed between refreshes. A story counts as seen if any of its links was there before. */

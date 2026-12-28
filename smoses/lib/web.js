@@ -55,6 +55,11 @@ const NOISE = /(^|[-_])(newsletter|related|recommend\w*|share|sharing|social|com
 const TRACKER = /doubleclick|googlesyndication|google-analytics|googletagmanager|googletagservices|connect\.facebook|scorecardresearch|taboola|outbrain|amazon-adsystem|criteo|chartbeat|hotjar|segment\.(com|io)|permutive|quantserve|adsrvr|pubmatic|rubiconproject|prebid|adnxs|moatads|parsely|newrelic|optimizely|tinypass|piano\.io|onetrust|cookielaw|pixel|beacon|analytics|adsystem|\/ads?[/.]/i;
 const LINE = /^(advertisement|sponsored|sign up|subscribe|read (more|next)|related( stories| articles)?\b|share (this|on)|follow us|image (credit|source|caption)|by (clicking|submitting|signing)|we use cookies|this (article|post|story) (may )?contains? affiliate|if you buy|when you (buy|purchase)|you can unsubscribe|get the latest|more from|bring your questions|(on|join us on) \w+ \d+\w*, join|comments?$|loading|skip )/i;
 
+// "turn off your ad blocker" and other nagging. Smoses never runs a site's scripts, so these are only stray text here
+const NAG = /ad-?\s?block(er|ing)?\b.{0,60}\b(off|disable|detected|whitelist|allow|pause)|\b(disable|turn off|pause|whitelist|allow) .{0,30}(ad-?\s?block(er|ing)?s?|ads)\b|^(enable|please enable) (javascript|cookies)/i;
+// a site saying the rest is for subscribers
+const WALL = /^(already (a|an) (subscriber|member)|(subscribe|sign in|log in|register|create (a|an) (free )?account) .{0,40}(continue|keep|read|unlock|finish)|to (continue|keep) reading|(this|the rest of this) (article|story|post|content) is (for|only|exclusive|available to|reserved)|you('ve| have) (reached|read) your .{0,30}(limit|free))/i;
+
 const RAW = new Set(["script", "style", "noscript", "template", "svg", "iframe", "textarea", "object", "video", "audio"]);
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 const SKIP = new Set(["nav", "footer", "aside", "form", "button", "select", "dialog", "figure", "header", "menu"]);
@@ -118,7 +123,7 @@ function walk(html, strict) {
 
 function article(w) {
   const good = w.blocks.map((b) => ({ ...b, text: plain(b.text.replace(/</g, "&lt;")) }))
-    .filter((b) => b.text.length > 1 && b.linked < b.text.length * 0.6 && !LINE.test(b.text));
+    .filter((b) => b.text.length > 1 && b.linked < b.text.length * 0.6 && !LINE.test(b.text) && !WALL.test(b.text) && !(b.text.length < 300 && NAG.test(b.text)));
   const paras = good.filter((b) => (b.tag === "p" || b.tag === "blockquote") && b.text.length > 40);
   let total = 0;
   for (const b of paras) { total += b.text.length; for (let n = b.node.parent; n; n = n.parent) n.mass += b.text.length; }
@@ -140,7 +145,7 @@ export function scanPage(html, url) {
   let w = walk(html, true), body = article(w);
   if (size(body) < 500) { const loose = article(walk(html, false)); if (size(loose) > size(body) * 1.5) body = loose; }
   // sites say so themselves when only part of a story is free; that part is all Smoses shows
-  const partial = w.ld.some((j) => /"isAccessibleForFree"\s*:\s*"?false/i.test(j));
+  const partial = w.ld.some((j) => /"isAccessibleForFree"\s*:\s*"?false/i.test(j)) || w.blocks.some((b) => b.text.length < 400 && WALL.test(plain(b.text.replace(/</g, "&lt;"))));
   const host = url.hostname.replace(/^www\./, ""), abs = (h) => { try { return webUrl(new URL(h, url).href); } catch { return ""; } };
   const seen = new Set(), headlines = [];
   for (const l of w.links) {

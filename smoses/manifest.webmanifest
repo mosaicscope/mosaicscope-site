@@ -1,7 +1,8 @@
 {
   "name": "Smoses News",
   "short_name": "Smoses",
-  "description": "Live tech news without the ads, read to you.",
+  "description": "Live news without the ads, read to you.",
+  "share_target": { "action": "./", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } },
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

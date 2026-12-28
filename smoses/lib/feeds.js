@@ -17,7 +17,7 @@ export function plain(s) {
   let t = String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
   if (!/<[a-z]/i.test(t)) t = decode(t);          // escaped HTML inside the feed
   t = t.replace(/<(script|style|figure)\b[\s\S]*?<\/\1\s*>/gi, " ").replace(/<\/?[a-z!][^>]*>/gi, " ");
-  return decode(t).replace(/\s+/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
+  return decode(t).replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, "").replace(/\s+/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
 }
 
 /** The first sentence or two, so every story is quick to read and quick to say out loud. */

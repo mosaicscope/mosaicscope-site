@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Smoses News</title>
-<meta name="description" content="Live tech news from the websites you choose, with the ads taken out, read to you by the voice you like.">
+<meta name="description" content="Live tech, world and whistleblower news from the websites you choose, with the ads taken out, read to you by an AI voice.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#b9c0c7">
 <link rel="manifest" href="manifest.webmanifest">
@@ -28,6 +28,7 @@
       <button class="key" data-open="voices" type="button">Voices</button>
       <button class="key" data-open="ads" type="button">Ads &amp; pages</button>
       <button class="key" data-open="mic" type="button">Mic</button>
+      <button class="key" data-open="account" type="button">Account</button>
     </nav>
     <button class="key mast__one" data-open="sites" type="button">Settings</button>
   </div>
@@ -37,11 +38,15 @@
 
 <div class="floor">
   <main>
+    <div class="offer" id="offer" hidden><p><b>Get a natural AI voice.</b> Free and open source. It downloads once (63 MB) and runs on your device.</p><button class="key key--live" id="offer-yes" type="button">Get the voice</button><button class="key" id="offer-no" type="button">No thanks</button></div>
     <div class="tools">
+      <button class="key key--live" id="brief" type="button">Brief me</button>
+      <button class="key" id="cam" type="button">Camera</button>
       <form id="scan"><label for="scan-url">Scan a page</label><input id="scan-url" type="text" inputmode="url" placeholder="Paste a web address" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="key" type="submit">Scan</button></form>
-      <form id="search" role="search"><label for="q">Search</label><input id="q" type="search" placeholder="Last three days" autocomplete="off"></form>
+      <form id="search" role="search"><label for="q">Look up</label><input id="q" type="search" placeholder="Anything: a story, topic or book" autocomplete="off"><button class="key" type="submit">Research</button><button class="key" id="find-book" type="submit">Books</button></form>
     </div>
     <button class="key key--live fresh" id="fresh" type="button" hidden></button>
+    <p class="safety" id="safety" hidden>Official alerts, checked every two minutes while Smoses is open. It can miss things or run late, so keep your phone’s government alerts switched on, and in danger call your emergency number.</p>
     <ol id="stories" tabindex="-1"></ol>
     <p class="empty" id="empty" hidden></p>
     <button class="key" id="more" type="button" hidden>Show more stories</button>
@@ -73,6 +78,7 @@
     <button type="button" role="tab" id="tab-voices" aria-controls="p-voices">Voices</button>
     <button type="button" role="tab" id="tab-ads" aria-controls="p-ads">Ads &amp; pages</button>
     <button type="button" role="tab" id="tab-mic" aria-controls="p-mic">Mic</button>
+    <button type="button" role="tab" id="tab-account" aria-controls="p-account">Account</button>
   </div>
 
   <div class="panel" id="p-sites" role="tabpanel" aria-labelledby="tab-sites">
@@ -95,26 +101,63 @@
     <label class="field"><span>Pitch <b id="pitch-label"></b></span><input type="range" id="set-pitch" min="0.6" max="1.4" step="0.1"></label>
     <label class="switch"><input type="checkbox" id="set-auto"><span>Read big new stories out as they arrive</span></label>
     <p>Pick a main voice. Add a co-host and the two take turns, story by story.</p>
+    <h3>AI voices</h3>
+    <p>Open source and free. Each one downloads once, then runs on your device, so what you listen to is never sent anywhere.</p>
+    <ul class="voices" id="ai-voices"></ul>
+    <button class="key" id="forget-ai" type="button" hidden>Delete downloaded voices</button>
+    <h3>Voices already on your device</h3>
     <ul class="voices" id="voices"></ul>
   </div>
 
   <div class="panel" id="p-ads" role="tabpanel" aria-labelledby="tab-ads" hidden>
     <p>Smoses opens stories in its own reader, with the ads, trackers and pop-ups taken out. So far it has blocked <b id="blocked-total">0</b>. If you tap through to the original website, that site shows its own ads.</p>
+    <p>Free websites always lead. When a story turns out to be locked for subscribers, Smoses looks for the same story free on your other websites and reads you that one.</p>
     <label class="switch"><input type="checkbox" id="set-scan"><span>Scan the full page when I open a story</span></label>
+    <label class="switch"><input type="checkbox" id="set-free"><span>Hide stories only found on websites that charge</span></label>
     <label class="switch"><input type="checkbox" id="set-junk"><span>Hide shopping deals and sponsored posts</span></label>
     <label class="switch"><input type="checkbox" id="set-pics"><span>Show pictures</span></label>
+    <h3>Read any page on the web</h3>
+    <p>On a computer, drag this to your bookmarks bar, then press it on any page to have Smoses read what you see: <a id="bookmarklet" href="#">Read with Smoses</a></p>
+    <p>It works on websites you subscribe to as well, because it reads the page you have open while logged in. The text goes straight from that tab to this one.</p>
+    <p>On an Android phone, install Smoses from your browser’s menu. It then appears when you share a page.</p>
   </div>
 
   <div class="panel" id="p-mic" role="tabpanel" aria-labelledby="tab-mic" hidden>
     <button class="key key--live" id="mic-big" type="button">Turn the mic on</button>
     <p>Say “Smoses”, then:</p>
     <ul class="cmds">
-      <li>Read the news</li><li>Read the full story</li><li>Read the top five</li><li>Read AI news</li><li>What’s new</li><li>Next</li><li>Go back</li><li>Pause</li><li>Continue</li><li>Stop</li>
-      <li>Tell me more</li><li>Open number three</li><li>Save this</li><li>More like this</li><li>Not interested</li><li>Search for Apple</li><li>Faster</li><li>Stop listening</li>
+      <li>Brief me</li><li>Just the facts</li><li>Read the news</li><li>Read emergency alerts</li><li>Read world news</li><li>Read whistleblowers</li><li>Read the full story</li><li>Read the top five</li><li>Read AI news</li><li>What’s new</li><li>Next</li><li>Go back</li><li>Pause</li><li>Continue</li><li>Stop</li>
+      <li>Tell me more</li><li>Open number three</li><li>Save this</li><li>More like this</li><li>Not interested</li><li>Search for Apple</li><li>Research solar storms</li><li>Find the book Frankenstein</li><li>Faster</li><li>Louder</li><li>Change voice</li><li>Use Norman</li><li>Open the camera</li><li>Take a picture</li><li>Scan bbc.com</li><li>Add wired.com</li><li>Turn off Sky News</li><li>Follow security</li><li>Full stories</li><li>Voice settings</li><li>Scroll down</li><li>Close</li><li>What time is it</li><li>Stop listening</li>
     </ul>
     <label class="stack"><span>Also answer to</span><input id="set-names" type="text" placeholder="computer, newsroom" autocomplete="off"></label>
     <p>“Smoses” isn’t a dictionary word, so your browser may hear something else. The bar at the bottom shows what it heard; add that here and it will answer to it.</p>
     <p>The mic stays on while Smoses is open and on screen. Your browser turns the speech into text, and most browsers send the audio to their maker to do it (Chrome uses Google). Smoses never receives or stores it. Your choices and saved stories stay on this device.</p>
+  </div>
+
+  <div class="panel" id="p-account" role="tabpanel" aria-labelledby="tab-account" hidden>
+    <p>Sign in and your websites, topics and saved stories follow you to every device. Smoses works fine without an account.</p>
+    <form class="acct" id="acct-in">
+      <label class="stack"><span>Username</span><input id="acct-user" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="30"></label>
+      <label class="stack"><span>Password</span><input id="acct-pass" type="password" autocomplete="current-password" maxlength="200"></label>
+      <div class="bulk"><button class="key key--live" type="submit">Sign in</button><button class="key" id="acct-new" type="submit">Create account</button></div>
+    </form>
+    <div class="acct" id="acct-on" hidden>
+      <p>Signed in as <b id="acct-who"></b>. Changes save by themselves.</p>
+      <div class="bulk"><button class="key" id="acct-out" type="button">Sign out</button><button class="key" id="acct-gone" type="button">Delete account</button></div>
+    </div>
+    <p class="note" id="acct-note" role="status"></p>
+    <p>Your choices are scrambled with your password before they leave this device. That keeps them private, but it also means a forgotten password can’t be reset, so keep it in a password manager.</p>
+  </div>
+</dialog>
+
+<dialog id="camera" aria-labelledby="camera-h">
+  <div class="dialog__top"><h2 id="camera-h">Read with the camera</h2><button class="key" id="cam-close" type="button">Close</button></div>
+  <video id="cam-video" muted playsinline></video>
+  <div class="cam__keys">
+    <p id="cam-note" role="status"></p>
+    <button class="key key--live" id="cam-snap" type="button">Read this</button>
+    <button class="key" id="cam-flip" type="button">Switch camera</button>
+    <label class="key cam__file">Choose a photo<input type="file" id="cam-file" accept="image/*"></label>
   </div>
 </dialog>
 

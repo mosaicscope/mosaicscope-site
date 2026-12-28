@@ -3,9 +3,16 @@ import assert from "node:assert/strict";
 import { collect, SOURCES } from "../functions/api/news.js";
 import { onRequestGet as pageApi } from "../functions/api/page.js";
 import { brief, parseFeed, plain } from "../lib/feeds.js";
+import { parseDisasters, parseQuakes, parseWeather } from "../lib/alerts.js";
 import { publicUrl, scanPage, scanSite } from "../lib/web.js";
-import { buildStories, cluster, emptyPrefs, learn } from "../engine.js";
-import { parseCommand, sentences, setNicknames } from "../voice.js";
+import { briefing, buildStories, cluster, emptyPrefs, frontPage, learn } from "../engine.js";
+import { combine, keysFor, seal, unseal } from "../account.js";
+import { onRequestPost as accountApi } from "../functions/api/account.js";
+import { research } from "../functions/api/research.js";
+import { readWiki } from "../wiki.js";
+import { justFacts } from "../digest.js";
+import { tidy } from "../camera.js";
+import { parseCommand, sentences, setNicknames, speakable } from "../voice.js";
 
 const now = Date.parse("2026-12-28T12:00:00Z"), bbc = SOURCES[0];
 const item = (source, title, hoursAgo = 1, extra = {}) => ({ source, title, url: `https://${source}.test/${encodeURIComponent(title)}`, time: now - hoursAgo * 3600e3, text: "", image: "", ...extra });
@@ -125,3 +132,92 @@ test("adding a website finds its feed", async (t) => {
   const s = await scanSite(new URL("https://site.com/"));
   assert.deepEqual([s.name, s.kind, s.url, s.items.length], ["My Blog", "feed", "https://site.com/feed.xml", 1]);
 });
+test("a free website leads over one that charges, and stories nobody has free can be hidden", () => {
+  const items = [item("nyt", "Senate passes landmark chip export bill"), item("sky", "Senate passes chip export bill in landmark vote"), item("wired", "Inside the quantum lab nobody talks about")];
+  const all = buildStories(items, SOURCES, emptyPrefs(), now), free = buildStories(items, SOURCES, { ...emptyPrefs(), freeOnly: true }, now);
+  assert.equal(all.find((s) => s.outlets.length === 2).source, "sky");
+  assert.deepEqual([all.length, free.length], [2, 1]);
+});
+test("two feeds from one newsroom count once, and desks share the front page", () => {
+  const items = [...["Quake", "Vote", "Summit", "Strike", "Border"].map((w, i) => item("aljazeera", `${w} number ${i} shakes ${w}land capital`)), item("propublica", "Insiders reveal hospital billing scheme", 60), item("bbc", "OpenAI releases chatbot"), item("bbcworld", "OpenAI releases chatbot")];
+  const s = buildStories(items, SOURCES.map((x) => ({ ...x, site: x.site || x.id })), emptyPrefs(), now), front = frontPage(s).slice(0, 4).flatMap((x) => x.topics);
+  assert.equal(s.find((x) => /OpenAI/.test(x.title)).outlets.length, 1);
+  assert.ok(front.includes("watch") && front.includes("world"));
+  assert.equal(frontPage(s).length, s.length); assert.equal(new Set(briefing(s)).size, briefing(s).length);
+});
+test("official alerts: routine ones left out, expired ones dropped, big ones first", () => {
+  const quake = (mag, extra = {}) => ({ properties: { type: "earthquake", mag, place: "10 km S of Town", time: now - 1e6, url: `https://earthquake.usgs.gov/${mag}`, ...extra } });
+  const q = parseQuakes({ features: [quake(4.8), quake(6.1), quake(7.4), quake(5, { tsunami: 1 })] }, now);
+  assert.deepEqual(q.map((x) => [x.title.slice(10, 13), x.urgent]), [["6.1", false], ["7.4", true], ["5.0", false]]);
+  const d = (level, id) => `<item><title>${level} earthquake (Magnitude 6.5M, Depth:10km) in Peru 28/12/2026 02:10 UTC, 4 million in 100km.</title><link>http://www.gdacs.org/r?id=${id}</link><pubDate>Mon, 28 Dec 2026 02:39:51 GMT</pubDate><gdacs:alertlevel>${level}</gdacs:alertlevel></item>`;
+  const g = parseDisasters(`<rss>${d("Green", 1)}${d("Red", 2)}</rss>`, now);
+  assert.deepEqual(g.map((x) => [x.title, x.urgent]), [["Red alert: earthquake (magnitude 6.5) in Peru", true]]);
+  const w = (ends, area) => ({ properties: { "@id": `https://api.weather.gov/alerts/${area}`, event: "Blizzard Warning", senderName: "NWS X", areaDesc: area, sent: "2026-12-28T10:00:00Z", ends, status: "Actual", description: "* WHAT...Heavy snow.", instruction: "Stay home." } });
+  const nws = parseWeather({ features: [w("2026-12-28T20:00:00Z", "A"), w("2026-12-28T20:00:00Z", "B"), w("2026-12-28T09:00:00Z", "C")] }, now);
+  assert.equal(nws.length, 1); assert.equal(nws[0].title, "Blizzard Warning: A, B"); assert.match(nws[0].text, /Heavy snow\. What to do: Stay home/);
+  const all = [...q, ...g, ...nws, item("bbc", "OpenAI releases chatbot")];
+  assert.ok(frontPage(buildStories(all, SOURCES, emptyPrefs(), now))[0].urgent);
+  assert.ok(!buildStories(all, SOURCES, emptyPrefs(), now + 9 * 3600e3).some((s) => /Blizzard/.test(s.title)));
+});
+test("nagging about ad blockers is dropped and a subscriber wall is noticed", () => {
+  const p = "This paragraph carries enough plain writing to count as part of the article itself. ".repeat(3);
+  const page = scanPage(`<article><p>${p}</p><p>One ${p}</p><p>Please turn off your ad blocker to support us.</p><p>Subscribe to continue reading this story.</p></article>`, new URL("https://a.test/news/story-one"));
+  assert.equal(page.partial, true); assert.ok(!page.body.some((b) => /ad blocker|continue reading/.test(b.text)));
+  assert.equal(scanPage(`<article><p>${p}</p><p>Two ${p}</p><p>Regulators said ad blockers remain legal.</p></article>`, new URL("https://a.test/news/story-two")).body.length, 3);
+});
+test("money is read the way a newsreader says it", () => {
+  assert.equal(speakable("It raised $1.2bn and £900m."), "It raised 1.2 billion dollars and 900 million pounds.");
+  assert.equal(speakable("A $5 coffee"), "A 5 dollars coffee");
+});
+test("understands the new sections by voice", () => {
+  assert.equal(parseCommand("Smoses brief me").cmd, "brief");
+  for (const [said, arg] of [["read emergency alerts", "alert"], ["read world news", "world"], ["read whistleblowers", "watch"], ["read current events", "world"]]) assert.equal(parseCommand(`Smoses ${said}`).arg, arg, said);
+});
+test("the app can be run by voice", () => {
+  const want = { "open the camera": ["camera"], "scan this with my camera": ["camera"], "take a picture": ["snap"], "close the camera": ["close"], "scan bbc.com.": ["address", "bbc.com"], "add techcrunch dot com": ["addsite", "techcrunch.com"],
+    "turn off sky news": ["site", "sky news"], "turn BBC on": ["site", "bbc"], "turn off the mic": ["sleep"], "change voice": ["voice", ""], "use Norman": ["voice", "norman"], "switch to Alba's voice": ["voice", "alba"], "switch to security": ["filter", "security"],
+    "voice settings": ["settings", "voices"], "scroll down": ["scroll", "down"], "follow security": ["taste", "security"], "full stories": ["depth", true], "louder": ["volume", 0.2], "quiet": ["stop"], "what time is it": ["time"], "read the full story": ["full"], "next": ["next"], "show everything": ["filter", "top"], "search for apple": ["search", "apple"], "open number three": ["open"] };
+  for (const [said, [cmd, arg]] of Object.entries(want)) { const c = parseCommand(`Smoses, ${said}`); assert.equal(c.cmd, cmd, said); if (arg !== undefined) assert.equal(c.arg, arg, said); }
+});
+test("camera text becomes paragraphs, without the smudges", () => {
+  assert.deepEqual(tidy("TOWN NEWS\n\nThe coun-\ncil met on\nMonday.\n\n~~ | _ » ~\n"), ["TOWN NEWS", "The council met on Monday."]);
+});
+test("just the facts: keeps what outlets agree on, says who, drops opinion, and doesn't merge different figures", () => {
+  const body = (...t) => t.map((text) => ({ kind: "text", text }));
+  const d = justFacts("Ferry sinks off Norland coast", [
+    { source: "bbc", body: body("At least 12 people died when a ferry sank off the Norland coast on Sunday, police said.", "I think this is a shocking moment that nobody in Norland will ever forget.", "The ferry sank because water entered the engine room during the storm, investigators said.") },
+    { source: "npr", body: body("Police said at least 12 people died after the ferry sank off Norland's coast on Sunday.", "Investigators found 40 life jackets were missing from the ferry before it left harbour.") },
+    { source: "dw", body: body("Police said at least 19 people died after the ferry sank off the Norland coast on Sunday.") }]);
+  const all = [...d.facts, ...d.why], deaths = all.find((f) => /12 people/.test(f.text));
+  assert.deepEqual(deaths.sources.sort(), ["bbc", "npr"]);
+  assert.ok(!all.some((f) => /I think/.test(f.text))); assert.match(d.why[0].text, /because water/);
+  assert.equal(parseCommand("Smoses, just the facts").cmd, "facts");
+});
+test("accounts: only the right password opens one, the server never sees settings, guessing is slowed", async () => {
+  const box = new Map(), db = { get: async (k) => box.get(k) ?? null, put: async (k, v) => void box.set(k, v), delete: async (k) => void box.delete(k) };
+  const call = async (body, site = "same-origin", env = { SMOSES: db }) => { const r = await accountApi({ request: { headers: new Headers({ "Sec-Fetch-Site": site }), json: async () => body }, env }); return [r.status, await r.json()]; };
+  const me = await keysFor("chris.t", "a long password"), other = await keysFor("chris.t", "a long passwore"), sealed = await seal(me.lock, { sites: ["secret.test"] });
+  assert.equal((await call({}, "cross-site"))[0], 403); assert.equal((await call({}, "same-origin", {}))[0], 503);
+  const [ok, made] = await call({ action: "create", user: "Chris.T", key: me.key, box: sealed }); assert.equal(ok, 200);
+  assert.equal((await call({ action: "create", user: "chris.t", key: other.key, box: sealed }))[0], 409);
+  const [, got] = await call({ action: "open", user: "chris.t", key: me.key }); assert.deepEqual(await unseal(me.lock, got.box), { sites: ["secret.test"] });
+  assert.ok(![...box.values()].some((v) => v.includes("secret") || v.includes(me.key)));
+  assert.equal((await call({ action: "save", user: "chris.t", key: me.key, box: sealed, base: 1 }))[0], 409);
+  assert.equal((await call({ action: "save", user: "chris.t", key: me.key, box: sealed, base: made.at }))[0], 200);
+  for (let i = 0; i < 10; i++) assert.equal((await call({ action: "open", user: "chris.t", key: other.key }))[0], 401);
+  assert.equal((await call({ action: "open", user: "chris.t", key: other.key }))[0], 429);
+  assert.deepEqual(combine({ sites: [{ id: "a" }], saved: [], full: true }, { sites: [{ id: "b" }], saved: [], full: false }), { sites: [{ id: "a" }, { id: "b" }], saved: [], full: false });
+});
+test("research: free books first, one copy of each, and a silent catalogue is named", async (t) => {
+  t.mock.method(globalThis, "fetch", async (u) => { u = String(u);
+    if (u.includes("openlibrary")) return Response.json({ docs: [{ key: "/works/1", title: "Dracula Annotated", author_name: ["B Klinger"], ebook_access: "no_ebook" }, { key: "/works/2", title: "Frankenstein", author_name: ["Mary Shelley"], ebook_access: "public", ia: ["frank00"] }] });
+    if (u.includes("gutendex")) return Response.json({ results: [{ id: 84, title: "Frankenstein", authors: [{ name: "Shelley, Mary Wollstonecraft" }] }] });
+    return new Response("no", { status: 500 }); });
+  const r = await research("frankenstein");
+  assert.deepEqual(r.books.map((b) => [b.title, b.access]), [["Frankenstein", "free"], ["Dracula Annotated", ""]]);
+  assert.ok(r.silent.includes("OpenAlex") && !r.silent.includes("Open Library"));
+  const wiki = readWiki({ query: { pages: { 9: { index: 2, title: "B", fullurl: "https://en.wikipedia.org/wiki/B", extract: "b ".repeat(50) }, 4: { index: 1, title: "A", fullurl: "https://en.wikipedia.org/wiki/A", extract: "a ".repeat(50) }, 5: { index: 3, title: "C", fullurl: "javascript:x", extract: "c ".repeat(50) } } } });
+  assert.deepEqual(wiki.map((w) => w.title), ["A", "B"]);
+  assert.deepEqual([parseCommand("Smoses find the book Frankenstein").books, parseCommand("Smoses research solar storms").arg], [true, "solar storms"]);
+});
+test("sentences don't break after initials and months", () => { assert.deepEqual(sentences("On Dec. 12 the U.S. Senate met Dr. Lee. It voted."), ["On Dec. 12 the U.S. Senate met Dr. Lee.", "It voted."]); });

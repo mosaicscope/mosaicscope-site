@@ -1,4 +1,4 @@
-// Ears and mouth for Smoses, using the speech features built into the browser (no keys, no downloads).
+// Ears and mouth for Smoses. Listening uses the browser's own speech features; speaking uses those or the AI voices in ai-voice.js.
 // Listener: keeps the microphone open and restarts itself. It only acts on a sentence with the wake word "Smoses" in it, or on
 // one said within a few seconds of the last command, so it ignores the room and its own voice.
 // Speaker: reads text out one sentence at a time, because browsers cut off long passages.
@@ -7,6 +7,7 @@ const NUM = { one: 1, first: 1, two: 2, second: 2, three: 3, third: 3, four: 4, 
 const number = (t) => { const m = t.match(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\b/); return m ? NUM[m[1]] || Number(m[1]) : 0; };
 
 const TOPIC_WORDS = [
+  ["alert", /\b(emergenc(y|ies)|alerts?|disasters?|earthquakes?|warnings?)\b/],  ["watch", /\b(whistle ?-?blow\w*|leaks?|investigations?|corruption)\b/], ["world", /\b(world|current (events|affairs)|international|global)\b/],
   ["ai", /\b(a\.? ?i\.?|artificial intelligence)\b/], ["security", /\b(security|hack(s|ing|ers)?|cyber)\b/], ["policy", /\b(law|legal|policy|politics|regulation)\b/],
   ["business", /\b(business|money|markets?|startups?)\b/], ["gadgets", /\b(gadgets?|phones?|devices)\b/], ["chips", /\b(chips?|computing|hardware)\b/],
   ["software", /\b(software|web|coding|programming)\b/], ["social", /\bsocial( media)?\b/], ["space", /\b(space|science|robots?)\b/],
@@ -31,6 +32,26 @@ export function parseCommand(said, awake = false) {
   const t = (hit ? text.slice(hit.index + hit[0].length) : text).toLowerCase().replace(/[.,!?]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(please|can you|could you|would you) /, "").replace(/ please$/, "");
   const is = (re) => re.test(t), out = (cmd, extra = {}) => ({ cmd, ...extra });
   if (!t) return hit ? out("wake") : null;
+  // web addresses, before their dots are lost: "scan bbc.com", "add techcrunch dot com"
+  const spoken = (hit ? text.slice(hit.index + hit[0].length) : text).toLowerCase().trim().replace(/[.!?]+$/, "").match(/^(?:please )?(add|scan|read|open|go to)(?: the| my)?(?: website| site| page)?\s+((?:[a-z0-9-]+(?:\s?dot\s?|\.))+[a-z]{2,}(?:\/\S*)?)$/);
+  if (spoken) return out(spoken[1] === "add" ? "addsite" : "address", { arg: spoken[2].replace(/\s?dot\s?/g, ".") });
+  if (is(/^(close|turn off|stop)( the| my)? (web ?)?cam(era)?\b/)) return out("close");
+  if (is(/^((open|turn on|use|start|show)( me)? )?(the |my )?(web ?)?cam(era)?$/) || is(/^(scan|read)( this| that| it)? (with|using|on|from) (the |my )?(web ?)?cam(era)?\b/)) return out("camera");
+  if (is(/^(snap|capture|take (a |the )?(picture|photo|shot))\b/)) return out("snap");
+  if (is(/^(next|another|different|change( the| your)?) voice$/)) return out("voice", { arg: "" });
+  const use = t.match(/^(?:use|(?:change|switch|set)(?: the| your)?(?: voice)?(?: to)?) (?:the )?(.+?)(?:'s)?( voice)?$/);
+  if (use && !/^(on|off|websites?|everything|top|all)\b/.test(use[1]) && !/ (on|off)$/.test(use[1]) && !topicIn(use[1])) return out("voice", { arg: use[1].replace(/ voice$/, "") });
+  if (is(/^(open |show |go to )?(the |my )?(\w+ )?settings$/)) return out("settings", { arg: /voice/.test(t) ? "voices" : /topic/.test(t) ? "topics" : /\bads?\b|page/.test(t) ? "ads" : /mic/.test(t) ? "mic" : "sites" });
+  if (is(/^close\b/)) return out("close");
+  if (is(/^(scroll|page) (up|down)\b/) || is(/^(go to |back to )(the )?(top|bottom)( of the page)?$/)) return out("scroll", { arg: t.match(/up|down|top|bottom/)[0] });
+  if (is(/^(read |use )?(full stories|summaries|short versions?)$/)) return out("depth", { arg: /full/.test(t) });
+  if (is(/^(louder|turn (it|that) up|volume up)\b/)) return out("volume", { arg: 0.2 });
+  if (is(/^(quieter|softer|turn (it|that) down|volume down)\b/)) return out("volume", { arg: -0.2 });
+  if (is(/^what('?s| is) the time|^what time\b/)) return out("time");
+  const flip = t.match(/^(?:turn|switch) (on|off) (.+)$/) || t.match(/^(?:turn|switch) (.+) (on|off)$/)?.map((x, i, m) => m[[0, 2, 1][i]]);
+  if (flip && !/\bmic(rophone)?\b/.test(flip[2])) return out("site", { arg: flip[2].replace(/^the /, ""), on: flip[1] === "on" });
+  const taste = t.match(/^(follow|unfollow|mute|unmute) (.+)$/);
+  if (taste && topicIn(taste[2])) return out("taste", { arg: topicIn(taste[2]), value: { follow: 2, mute: -3 }[taste[1]] || 0 });
   if (is(/^(stop listening|go to sleep|mic(rophone)? off|turn off the mic(rophone)?)\b/)) return out("sleep");
   if (is(/^(stop|quiet|shut up|shush|enough|cancel|be quiet)\b/)) return out("stop");
   if (is(/^(pause|hold on|wait)\b/)) return out("pause");
@@ -42,6 +63,7 @@ export function parseCommand(said, awake = false) {
   if (is(/^(slower|slow down)\b/)) return out("slower");
   if (is(/^(more like this|i like this|like this)\b/)) return out("like");
   if (is(/^(less like this|not interested|hide (this|it)|don'?t like this|boring)\b/)) return out("dislike");
+  if (is(/^(give me |tell me |read me |read )?(just |only )?the facts\b/) || is(/^(what'?s|what is|what do we|what we) (known?|really happen\w*|actually happen\w*|the truth)\b/) || is(/^(why|why did (this|that|it) happen|cut the (crap|bull\w*|fluff))$/)) return out("facts", { n: number(t) });
   if (is(/^(read|scan|open|show|give)( me)?( the| this| that)?( whole| full| entire)( story| article| page| thing| text)?\b/) || is(/^(scan|read) (this|that|it|the page|this page|the article|the story)$/)) return out("full", { n: number(t) });
   if (is(/^(tell me more|more( detail| about (this|that|it))?|go deeper|who else)\b/)) return out("more", { n: number(t) });
   if (is(/^(show|open|read|play)( me)?( my)? saved\b/) || t === "saved") return out("filter", { arg: "saved", read: is(/^(read|play)/) });
@@ -49,6 +71,11 @@ export function parseCommand(said, awake = false) {
   if (is(/^open\b/) && !topicIn(t)) return out("open", { n: number(t) });
   if (is(/^(refresh|update|check again|reload)\b/)) return out("refresh");
   if (is(/^(help|what can (you|i) (do|say)|commands)\b/)) return out("help");
+  if (is(/^(brief me|(give me |play )?(my |the |a )?(briefing|round ?up)|catch me up)\b/)) return out("brief");
+  const book = t.match(/^(?:find|search for|get|look for|look up)(?: me)?(?: the| a)? books? (?:called |about |on |by )?(.+)$/);
+  if (book) return out("research", { arg: book[1], books: true });
+  const dig = t.match(/^(?:research|look into|dig into|investigate|find out(?: about)?|learn about|look up) (.+)$/);
+  if (dig) return out("research", { arg: dig[1] });
   const find = t.match(/^(?:search|look|find|show me stories|any news|what'?s happening|what about|news)(?: for| about| on| with)*\s+(.+)$/);
   if (find && !/^(new|the latest)$/.test(find[1])) return out("search", { arg: find[1].replace(/^(anything|stories|news) (about|on) /, ""), read: !is(/^(search|show)/) });
   if (is(/\b(what'?s new|anything new|new stories|latest)\b/)) return out("filter", { arg: "new", read: !is(/^show/) });
@@ -56,7 +83,7 @@ export function parseCommand(said, awake = false) {
   if (topic && (read || is(/^(show|open|go to|switch to|filter)\b/) || t.split(" ").length <= 3)) return out("filter", { arg: topic, read });
   if (is(/^(show|go to)\b.*\b(everything|all|top|home)\b/)) return out("filter", { arg: "top", read: false });
   if (is(/^(read|play)\b.*\b(number|story|the (first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))\b/) && number(t) && !is(/\btop\b/)) return out("read", { from: number(t) });
-  if (read || is(/\b(headlines|the news|brief me|briefing|catch me up)\b/) || is(/^(start|go)\b/)) return out("read", { from: 1, count: is(/\btop\b/) ? number(t) : 0, headlines: is(/\bheadlines\b/) });
+  if (read || is(/\b(headlines|the news)\b/) || is(/^(start|go)\b/)) return out("read", { from: 1, count: is(/\btop\b/) ? number(t) : 0, headlines: is(/\bheadlines\b/) });
   return hit ? out("unknown", { arg: t }) : null;       // just someone talking
 }
 
@@ -110,7 +137,7 @@ export class Listener {
 
 export function sentences(text, max = 220) {
   const out = [];
-  for (const s of String(text || "").split(/(?<=[.!?…])\s+/)) {
+  for (const s of String(text || "").split(/(?<=[.!?…][”"’)]?)(?<!\b(?:Mr|Mrs|Ms|Dr|St|Prof|Gen|Sen|Rep|Gov|Lt|Col|No|vs|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|U\.S|U\.K|U\.N|[A-Z])\.)\s+/)) {
     let rest = s.trim();
     while (rest.length > max) {
       let cut = Math.max(rest.lastIndexOf(", ", max), rest.lastIndexOf("; ", max));
@@ -123,14 +150,28 @@ export function sentences(text, max = 220) {
   return out;
 }
 
+/** Written money and symbols to the words a newsreader would say: "$1.2bn" is "1.2 billion dollars". */
+export function speakable(text) {
+  const SIZE = { k: "thousand", m: "million", mn: "million", bn: "billion", b: "billion", tn: "trillion", t: "trillion" }, COIN = { $: "dollars", "£": "pounds", "€": "euros" };
+  return text.replace(/(?:US|A|C)?([$£€])(\d[\d,]*(?:\.\d+)?)(?:\s?(k|mn?|bn?|tn?|thousand|million|billion|trillion)\b)?/gi, (_, c, n, size) => `${n.replace(/,$/, "")}${size ? ` ${SIZE[size.toLowerCase()] || size}` : ""} ${COIN[c]}${/,$/.test(n) ? "," : ""}`)
+    .replace(/\s*[|•·]\s*/g, ", ").replace(/&/g, " and ").replace(/\s+/g, " ");
+}
+
 export class Speaker {
-  constructor({ onBlocked, onPart }) { this.onPart = onPart; this.synth = globalThis.speechSynthesis; this.onBlocked = onBlocked; this.rate = 1; this.pitch = 1; this.voice = ""; this.run = 0; this.speaking = false; }
-  get supported() { return !!this.synth && typeof SpeechSynthesisUtterance !== "undefined"; }
+  constructor({ onBlocked, onPart, ai = null }) { this.onPart = onPart; this.ai = ai; this.synth = globalThis.speechSynthesis; this.onBlocked = onBlocked; this.rate = 1; this.pitch = 1; this.volume = 1; this.voice = ""; this.run = 0; this.speaking = false; }
+  get device() { return !!this.synth && typeof SpeechSynthesisUtterance !== "undefined"; }
+  get supported() { return this.device || !!this.ai?.supported; }
   /** English voices on this device, the most natural-sounding first. */
   voices() {
-    if (!this.supported) return [];
+    if (!this.device) return [];
     const good = (v) => (/natural|neural|premium|enhanced|siri/i.test(v.name) ? 3 : /google|online/i.test(v.name) ? 2 : /compact|espeak/i.test(v.name) ? 0 : 1);
     return this.synth.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b) => good(b) - good(a) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+  }
+  /** Browsers only let a page make sound after a tap, so the app calls this on the first one. */
+  unlock() {
+    const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!this.audio && Ctx) this.audio = new Ctx();
+    if (this.audio?.state === "suspended") this.audio.resume().catch(() => {});
   }
   /** Resolves true when everything was said, false when it was cut short. */
   say(text, voice = this.voice) {
@@ -141,27 +182,63 @@ export class Speaker {
     return new Promise((done) => {
       const finish = (ok) => { if (run === this.run) this.speaking = false; done(ok); };
       this.finish = finish;
-      const step = (i) => {
-        if (run !== this.run) return finish(false);
-        if (i >= parts.length) return finish(true);
-        const u = (this.now = new SpeechSynthesisUtterance(parts[i]));   // kept on "this" so it isn't collected mid-sentence
-        const v = this.voices().find((x) => x.voiceURI === voice);
-        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-GB";
-        u.rate = this.rate; u.pitch = this.pitch;
-        u.onend = () => step(i + 1);
-        u.onerror = (e) => {
-          if (run === this.run && e.error === "not-allowed") this.onBlocked();
-          finish(false);
-        };
-        this.onPart?.(parts[i]);
-        this.synth.speak(u);
+      if (this.ai && /^ai:/.test(voice)) this.sayAi(parts, voice, run, finish); else this.sayDevice(parts, voice, run, finish);
+    });
+  }
+  sayDevice(parts, voice, run, finish) {
+    if (!this.device) return finish(false);
+    const step = (i) => {
+      if (run !== this.run) return finish(false);
+      if (i >= parts.length) return finish(true);
+      const u = (this.now = new SpeechSynthesisUtterance(speakable(parts[i])));   // kept on "this" so it isn't collected mid-sentence
+      const v = this.voices().find((x) => x.voiceURI === voice);
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-GB";
+      u.rate = this.rate; u.pitch = this.pitch; u.volume = this.volume;
+      u.onend = () => step(i + 1);
+      u.onerror = (e) => {
+        if (run === this.run && e.error === "not-allowed") this.onBlocked();
+        finish(false);
       };
-      step(0);
+      this.onPart?.(parts[i]);
+      this.synth.speak(u);
+    };
+    step(0);
+  }
+  /** Makes each sentence a little ahead of the one playing. If the AI voice isn't ready or breaks, the device's voice carries on. */
+  async sayAi(parts, voice, run, finish) {
+    const ready = await Promise.race([this.ai.load(voice), new Promise((r) => setTimeout(r, 15000, false))]);
+    if (run !== this.run) return finish(false);
+    if (!ready) return this.sayDevice(parts, "", run, finish);
+    this.unlock();
+    if (this.audio.state !== "running") await Promise.race([this.audio.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
+    if (run !== this.run) return finish(false);
+    if (this.audio.state !== "running") { this.onBlocked(); return finish(false); }
+    const pitch = 1 + (this.pitch - 1) * 0.35, clips = [];       // pitch is a playback shift, with the speed corrected for it
+    const ask = (i) => { if (i < parts.length && !clips[i]) { clips[i] = this.ai.make(voice, speakable(parts[i]), this.rate / pitch); clips[i].catch(() => {}); } };
+    for (let i = 0; i < parts.length; i++) {
+      ask(i); ask(i + 1); ask(i + 2);
+      let clip; try { clip = await clips[i]; } catch { return run === this.run ? this.sayDevice(parts.slice(i), "", run, finish) : finish(false); }
+      if (run !== this.run) return finish(false);
+      this.onPart?.(parts[i]);
+      await this.playClip(clip, pitch);
+      if (run !== this.run) return finish(false);
+    }
+    finish(true);
+  }
+  playClip({ pcm, rate }, pitch) {
+    return new Promise((done) => {
+      const buffer = this.audio.createBuffer(1, Math.max(1, pcm.length), rate), node = (this.node = this.audio.createBufferSource());
+      buffer.copyToChannel(pcm, 0);
+      node.buffer = buffer; node.playbackRate.value = pitch; this.gain ??= new GainNode(this.audio); this.gain.gain.value = this.volume; this.gain.disconnect(); this.gain.connect(this.audio.destination); node.connect(this.gain);
+      node.onended = done; node.start();
     });
   }
   stop() {
     this.run++; this.speaking = false;
-    if (this.supported) this.synth.cancel();
+    if (this.device) this.synth.cancel();
+    this.ai?.clear();
+    try { this.node?.stop(); } catch { /* not started */ }
+    this.node = null;
     const f = this.finish; this.finish = null; f?.(false);
   }
 }
