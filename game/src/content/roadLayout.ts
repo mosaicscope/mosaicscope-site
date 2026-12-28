@@ -2,7 +2,7 @@ import type {MappedRoad} from './destinationTerrain';
 export interface RoadLane {sign:number;offset:number}
 const count=(s:string|undefined)=>{const n=Number(s);return Number.isInteger(n)&&n>0?Math.min(8,n):0;};
 export function roadOneWay(r:MappedRoad):number{return r.tags?.oneway==='-1'?-1:['yes','1','true'].includes(r.tags?.oneway??'')?1:0;}
-/** Preserve explicit widths; missing lane widths use a 3.4 m estimate. No extra lanes inferred from appearance. */
+/** Lane counts from the survey tags alone. No extra lanes inferred from appearance. */
 export function mappedLaneCounts(r:MappedRoad):{forward:number;backward:number}{const t=r.tags??{},one=roadOneWay(r),total=count(t.lanes),f=count(t['lanes:forward']),b=count(t['lanes:backward']);if(one)return{forward:one>0?(total||f||1):0,backward:one<0?(total||b||1):0};const n=total||f+b||2;return{forward:Math.max(1,f||Math.ceil((n-b)/2)),backward:Math.max(1,b||Math.floor((n-f)/2))};}
 /**
  * Chase-friendly widening. Roads keep their surveyed centrelines, junctions and routes; only the carriageway grows,

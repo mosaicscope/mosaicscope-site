@@ -14,7 +14,7 @@ import {arcadeDriving,powerEnvelope,damagePull,drivingTopSpeed} from './ArcadeDr
 import {structuralDynamics,brakeThermals} from './VehicleStructure';
 import {worldIndex} from '../world/WorldIndex';
 import {hitFacade} from "./CivicDamage";
-import {mappedDrivingLimit,advanceDistantTraffic,spawnMappedVehicles,driveMappedVehicle,snapMappedVehicle} from './MappedTraffic';
+import {mappedDrivingLimit,advanceDistantTraffic,spawnMappedVehicles,driveMappedVehicle,snapMappedVehicle,easingThroughJam} from './MappedTraffic';
 import { handlingProfile, roadSurfaceAt, slipGrip, corneringBudget, followingSpeed, temperatureGrip } from "./VehicleHandling";
 import { vehicleIndex } from "./VehicleIndex";
 import { vehicleGeometry, chassisContact, sweptChassisContact } from "./VehicleGeometry";
@@ -900,6 +900,7 @@ function collisions(sim: Simulation,fleet=sim.vehicles): void {
       }
     }
     if (!contact) continue;
+    if(a.state==='drive'&&b.state==='drive'&&(easingThroughJam(sim,a)||easingThroughJam(sim,b)))continue;
     const ordinary=(v:Vehicle)=>v.state==='drive'&&!v.siren&&(v.evadingUntil??0)<=sim.tick;
     if(a.state==='drive'&&b.state==='drive'||ordinary(a)&&b.state==='parked'||ordinary(b)&&a.state==='parked'){
       // Normal drivers brake and yield; they do not enter the crash/sideways shove physics used for a player impact.

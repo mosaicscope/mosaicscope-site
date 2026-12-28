@@ -47,7 +47,7 @@ export function impactComponents(v:Vehicle,nx:number,ny:number,speed:number,mass
  // Severe concentrated impacts tear the struck end or door free at impact,
  // rather than waiting for wind while an already wrecked car is stationary.
  if(energy>.85&&speed>8){
-  if(VEHICLES[v.cls].design?.powerSource==='fusion'&&!v.burnt){v.heat=1;v.burning=true;}
+  if(VEHICLES[v.cls]?.design?.powerSource==='fusion'&&!v.burnt){v.heat=1;v.burning=true;}
   const detach=(kind:'metal',size:number)=>{const before=p.debris.length;toss(kind,1);if(p.debris.length>before){const fragment=p.debris[p.debris.length-1];fragment.size=size;fragment.colour=v.color;fragment.zone=zone;fragment.curl=.45;fragment.spinRate=3;}};
   if(zone===0&&!p.hoodGone){p.hood=0;p.hoodLoose=false;p.hoodGone=true;detach('metal',.4);}
   if(zone===1&&!p.bootGone){p.boot=0;p.bootGone=true;detach('metal',.32);}
@@ -69,6 +69,8 @@ export function damageParts(v: Vehicle): void {
   if(v.components){const p=v.components;v.flatLeft=p.wheels[0].puncture||p.wheels[2].puncture;v.flatRight=p.wheels[1].puncture||p.wheels[3].puncture;v.bumperLost=p.bumper<=0;v.mirrorLost=p.mirrors?.some(n=>n>.85)??!!v.mirrorLost;}else{if(l>.6)v.flatLeft=true;if(s>.6)v.flatRight=true;v.bumperLost=!!v.bumperLost||Math.max(f,r)>.82;v.mirrorLost=!!v.mirrorLost||Math.max(l,s)>.7;}
   if(!v.engineRepaired)v.leak=Math.max(v.leak??0,Math.max(0,f-0.5));
 }
+/** How long a burning vehicle lasts before it is destroyed; battery and fusion fires take longer. */
+export function burnSeconds(v:Vehicle):number{const design=VEHICLES[v.cls]?.design;return design?.powerSource==='fusion'||['ev','compact_ev','estate_ev'].includes(design?.base??v.cls)?90:75;}
 /** Heat rises only while badly damaged engines run; stopping prevents escalation. */
 export function damageTick(v: Vehicle, dt: number): void {
   damageParts(v);if(v.components?.underbody)stepUnderbody(v.components.underbody,dt);tickStructure(v,dt);advanceAttachments(v,dt);tickEngineComponents(v,dt);if(v.components?.lattice){if(v.components.lattice.version!==4)v.components.lattice=upgradeLattice(v.components.lattice);stepLattice(v.components.lattice,dt);}
@@ -91,7 +93,7 @@ export function damageTick(v: Vehicle, dt: number): void {
   v.heat=Math.max(0,Math.min(1,(v.heat??0)+(running && (v.engineDamage??0)>0.65 ? dt*0.015 : -dt*0.02)));
   if ((v.heat??0)>=1) v.burning=true;
   if (v.burning) { v.damage=Math.min(1,v.damage+dt*0.025); v.burnTime=(v.burnTime??0)+dt; }
-  if ((v.burnTime??0)>(VEHICLES[v.cls].design?.powerSource==='fusion'||['ev','compact_ev','estate_ev'].includes(VEHICLES[v.cls].design?.base??v.cls)?90:75)) { v.burnt=true; v.burning=false; v.damage=1; v.speed=0; v.vx=0; v.vy=0; }
+  if ((v.burnTime??0)>burnSeconds(v)) { v.burnt=true; v.burning=false; v.damage=1; v.speed=0; v.vx=0; v.vy=0; }
 }
 export function repairVehicle(v: Vehicle): void {
   if(v.utility){v.utility.brakeHeat=0;v.utility.sway=0;v.utility.swayVelocity=0;v.utility.loadShift=0;v.utility.engineLoad=0;v.utility.airRelease=0;}
