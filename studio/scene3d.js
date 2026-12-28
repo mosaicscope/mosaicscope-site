@@ -111,7 +111,7 @@ window.StudioScene3D = function (api) {
   // Where each handle sits on screen. Turning uses rings, the others use a stick with an end.
   function gizmo(e) {
     const o = e.root.position.clone();
-    if (!inFront(o) || api.faceParts().editing()) return null;
+    if (!inFront(o) || api.faceParts().editing() || api.sculpt().on) return null;
     const T = three(), len = worldPerPixel(o) * 84, c = toScreen(o), parts = [];
     AXES.forEach(k => {
       const v = axisVec(e, k);
@@ -288,6 +288,7 @@ window.StudioScene3D = function (api) {
       });
       if (mode !== 'turn') { x.beginPath(); x.arc(g.c.x, g.c.y, 7, 0, 7); x.fillStyle = lit === 'free' ? '#fff36b' : '#fff'; x.fill(); stroke('#fff', 1); }
     }
+    api.sculpt().draw(x);
     const c = compass();
     x.beginPath(); x.arc(c.x, c.y, c.r + 12, 0, 7); x.fillStyle = 'rgba(20,20,20,0.6)'; x.fill();
     compassDots().forEach(d => {
@@ -313,6 +314,7 @@ window.StudioScene3D = function (api) {
     viewportContainer.focus({ preventScroll: true });
     const p = local(ev), dot = ev.button === 0 && compassDots().reverse().find(d => Math.hypot(d.x - p.x, d.y - p.y) < 11);
     if (dot) { view(dot.view); return; }
+    if (ev.button === 0 && api.sculpt().on && api.sculpt().down(p, ev)) return;
     if (ev.button === 0 && api.physics().poking && api.physics().pokeDown(partAt(p), api.ensureRenderer3D().camera)) return;
     if (ev.button === 0 && !ev.shiftKey && api.faceParts().editing() && api.faceParts().grab(partAt(p))) { partDrag = true; return; }
     const h = ev.button === 0 && !ev.shiftKey ? hitGizmo(p, ev.pointerType === 'touch') : null;
@@ -320,6 +322,7 @@ window.StudioScene3D = function (api) {
     else nav = { x: p.x, y: p.y, p0: p, id: ev.pointerId, moved: false, pan: ev.shiftKey || ev.button === 2, click: ev.button === 0 };
   }, true);
   window.addEventListener('pointermove', (ev) => {
+    if (active() && api.sculpt().on && api.sculpt().move(local(ev))) return;
     if (api.physics().pokeMove(rayAt(local(ev)).ray)) return;
     if (partDrag) { api.faceParts().dragTo(rayAt(local(ev)).ray); return; }
     if (!op && !nav) {
@@ -336,6 +339,7 @@ window.StudioScene3D = function (api) {
   }, true);
   const lift = (ev) => {
     fingers.delete(ev.pointerId);
+    if (api.sculpt().up()) return;
     if (api.physics().pokeUp()) return;
     if (partDrag) { partDrag = false; api.commitSoon(); return; }
     if (op && !op.modal) { finish(ev.type === 'pointerup'); return; }
@@ -441,7 +445,7 @@ window.StudioScene3D = function (api) {
     const e = sel3D();
     if (!e) return;
     const T = three(), extra = { px: +(e.px + 0.15).toFixed(4) };
-    [...FIELDS.filter(k => k !== 'px'), 'look', 'rough', 'color', 'base', 'depth', 'text', 'power', 'cone'].forEach(k => { if (e[k] !== undefined) extra[k] = e[k]; });
+    [...FIELDS.filter(k => k !== 'px'), 'look', 'rough', 'color', 'base', 'depth', 'text', 'power', 'cone', 'soft', 'fx', 'phys', 'shape'].forEach(k => { if (e[k] !== undefined) extra[k] = e[k] && typeof e[k] === 'object' ? { ...e[k] } : e[k]; });
     let c;
     if (e.kind === 'light') c = lightEntry(e.light, extra);
     else {
@@ -459,7 +463,7 @@ window.StudioScene3D = function (api) {
       out.forEach((o, i) => { if (!o.isMesh) return; const m = src[i].userData.origMat || src[i].material; o.material = Array.isArray(m) ? m.map(q => q.clone()) : m.clone(); if (e.kind === 'text') o.geometry = o.geometry.clone(); });
       if (e.head) { c = Object.assign(api.make3DEntry('', e.kind, new T.Group(), {}), extra, { head: { ...e.head } }); c.root.children[0].position.copy(e.headRig.group.position); }
       else c = Object.assign(api.make3DEntry('', e.kind, new T.Group(), {}), extra, { root });
-      if (c.look !== 'original') api.applyLook(c);
+      if (c.look !== 'original' || c.fx) api.applyLook(c);
     }
     if (e.parts) {
       const host = c.root.getObjectByName('faceParts');
@@ -471,6 +475,12 @@ window.StudioScene3D = function (api) {
     api.addEntry3D(c);
     api.commitSoon();
   }
+  function copies(e, n, change) {
+    let made = 0;
+    for (let i = 0; i < n; i++) { const had = state.objs3D.length; state.sel3D = e.id; duplicate(); if (state.objs3D.length === had) break; Object.assign(sel3D(), change(i)); made++; }
+    state.sel3D = e.id;
+    return made;
+  }
   // Called for every object each time the scene is placed
   function placeLight(e) {
     const l = e.root.children.find(o => o.isLight);
@@ -480,7 +490,7 @@ window.StudioScene3D = function (api) {
   }
 
   /* ---------------------------------------------------------------- UNDO */
-  const KEEP = [...FIELDS, 'name', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts', 'head', 'soft'];
+  const KEEP = [...FIELDS, 'name', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts', 'head', 'soft', 'fx', 'phys', 'shape'];
   function snapshot() {
     return { objs: state.objs3D.slice(), data: { list: state.objs3D.map(e => [e.id, ...KEEP.map(k => e[k])]), cam: { ...cam }, light: { ...state.light3 }, shadow: { ...state.shadow3 }, shots: shots() } };
   }
@@ -492,11 +502,11 @@ window.StudioScene3D = function (api) {
     }
     state.objs3D = objs.slice();
     objs.forEach((e, i) => {
-      const was = [e.look, e.rough, e.color].join(), deep = e.depth;
+      const was = [e.look, e.rough, e.color, JSON.stringify(e.fx)].join(), deep = e.depth;
       KEEP.forEach((k, j) => { const v = d.list[i][j + 1]; if (v === null || v === undefined) delete e[k]; else e[k] = v; });
       if (e.kind === 'light') return;
       if (e.kind === 'text' && e.depth !== deep) api.rebuild3DText(e);
-      if ([e.look, e.rough, e.color].join() !== was) { if (e.kind === 'text') { const m = e.root.children[0]; (m.userData.origMat || m.material).color.set(e.color); } api.applyLook(e); }
+      if ([e.look, e.rough, e.color, JSON.stringify(e.fx)].join() !== was) { if (e.kind === 'text') { const m = e.root.children[0]; (m.userData.origMat || m.material).color.set(e.color); } api.applyLook(e); }
     });
     if (!sel3D()) state.sel3D = null;
     Object.assign(cam, d.cam); Object.assign(state.light3, d.light); Object.assign(state.shadow3, d.shadow);
@@ -569,5 +579,5 @@ window.StudioScene3D = function (api) {
   $('btnCamCut').addEventListener('click', () => key(true));
   syncModes();
 
-  return { drawOverlay, syncPanel, placeLight, snapshot, restore, get busy() { return !!(op || nav); }, cancel: () => { if (op) finish(false); nav = null; hover = null; tip(''); } };
+  return { rayAt, toScreen, worldPerPixel, copies, drawOverlay, syncPanel, placeLight, snapshot, restore, get busy() { return !!(op || nav); }, cancel: () => { if (op) finish(false); nav = null; hover = null; tip(''); } };
 };

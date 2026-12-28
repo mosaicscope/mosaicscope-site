@@ -1705,6 +1705,7 @@ window.StudioCharacter = function (api) {
   function say(m) { if (ui.status) { ui.status.textContent = m; ui.status.title = m; } }
 
   function drawTransport() {
+    if (!ui.play) return; // Animate has not been opened yet
     ui.play.textContent = anim.playing ? 'Pause' : 'Play';
     ui.count.textContent = anim.frame + ' / ' + (anim.frames - 1);
     ui.frame.max = anim.frames - 1;
@@ -1913,6 +1914,7 @@ window.StudioCharacter = function (api) {
 
   let view = null;
   function drawTimeline() {
+    if (!ui.play) return;
     if (!isOpen || !ui.canvas) return;
     buildRows();
     const none = !rows.length && !phone();
@@ -2106,5 +2108,5 @@ window.StudioCharacter = function (api) {
     return f;
   }
 
-  return { open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
+  return { mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };

@@ -469,17 +469,38 @@
           </div>
           </div>
         </details>
+        <details class="sec" id="sculptSec">
+          <summary><h3>Move points and sculpt</h3></summary>
+          <div class="sec-body">
+            <div id="sculptTools" class="chips" role="group" aria-label="Sculpting tools"></div>
+            <p id="sculptHint" class="hint" role="status"></p>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-sculptSize">Brush size</label><span class="val"><span id="val-sculptSize">30</span></span></div>
+            <input type="range" id="param-sculptSize" class="slider" min="3" max="100" step="1" value="30" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-sculptPower">Strength</label><span class="val"><span id="val-sculptPower">50</span></span></div>
+            <input type="range" id="param-sculptPower" class="slider" min="5" max="100" step="1" value="50" />
+          </div>
+            <label class="check"><input type="checkbox" id="chkMirror" checked /> Same on both sides</label>
+            <div class="row"><button type="button" id="btnDetail" class="btn small">Add detail</button><button type="button" id="btnSmoothAll" class="btn small">Smooth all</button><button type="button" id="btnShapeReset" class="btn small">Undo all shaping</button></div>
+            <div id="sculptBends" class="chips" role="group" aria-label="Bend the whole object"></div>
+          </div>
+        </details>
         <details class="sec" id="obj3DMat">
           <summary><h3>Material</h3></summary>
           <div class="sec-body">
             <div class="pair"><label class="fld">Surface <select id="sel3DMat" class="field"><option value="original">Original</option><option value="matte">Matte</option><option value="glossy">Glossy</option><option value="metal">Metal</option><option value="glass">Glass</option></select></label>
             <label class="fld">Colour <input type="color" id="obj3DColor" value="#ffffff" /></label></div>
+            <div id="matPresets" class="chips" role="group" aria-label="Ready-made materials"></div>
             <div id="obj3DRoughRow">
           <div class="ctl">
             <div class="ctl-top"><label for="param-rough3">Roughness</label><span class="val"><span id="val-rough3">0.2</span></span></div>
             <input type="range" id="param-rough3" class="slider" min="0" max="1" step="0.01" value="0.2" />
           </div>
             </div>
+            <div id="matSliders" class="grid2"></div>
+            <label class="fld inline" id="matGlowRow"><input type="color" id="matGlow" value="#ff8a3c" /> Glow colour</label>
             <div id="obj3DTextOnly">
           <div class="ctl">
             <div class="ctl-top"><label for="param-depth">Letter depth</label><span class="val"><span id="val-depth">0.2</span></span></div>
@@ -489,6 +510,21 @@
           </div>
         </details>
         </div>
+        <details class="sec" id="physSec">
+          <summary><h3>Physics</h3></summary>
+          <div class="sec-body">
+            <div id="physRuns" class="chips" role="group" aria-label="Physics to run"></div>
+            <div class="row"><button type="button" id="btnPhysPlay" class="btn small primary">Play</button><button type="button" id="btnPile" class="btn small">Drop a pile of copies</button><button type="button" id="btnPhysClear" class="btn small">Remove movement</button></div>
+            <p id="physStatus" class="hint" role="status">Pick one. The movement goes on the timeline.</p>
+            <div id="physObj" class="stack">
+              <label class="fld">Selected object <select id="selPhysRole" class="field"><option value="fall">Falls and gets hit</option><option value="still">Stays put</option></select></label>
+              <div id="physObjSliders" class="grid2"></div>
+            </div>
+            <h4>World</h4>
+            <div id="physWorld" class="grid2"></div>
+            <label class="check"><input type="checkbox" id="chkPhysWalls" /> Keep things inside the picture</label>
+          </div>
+        </details>
         <details class="sec" open>
           <summary><h3>Camera</h3></summary>
           <div class="sec-body">
@@ -555,9 +591,31 @@
           <div class="sec-body">
             <label class="check"><input type="checkbox" id="chkPT" /> Turn on realistic light</label>
             <p id="ptStatus" class="hint">Off. 3D objects use the fast preview.</p>
-            <div class="pair"><label class="fld">Quality <select id="selPTQuality" class="field"><option value="draft">Draft, fastest</option><option value="good">Good</option><option value="high">High, slowest</option></select></label>
-            <label class="fld">Reflections <select id="selEnv3D" class="field"><option value="studio">Studio lights</option><option value="photo">Your photo</option></select></label></div>
+            <div class="pair"><label class="fld">Quality <select id="selPTQuality" class="field"><option value="draft">Draft, fastest</option><option value="good">Good</option><option value="high">High, slowest</option><option value="custom">Custom</option></select></label>
+            <label class="fld">Reflections <select id="selEnv3D" class="field"><option value="studio">Studio lights</option><option value="photo">Your photo</option><option value="sunset">Sunset</option><option value="sky">Blue sky</option><option value="neon">Neon</option><option value="night">Night</option><option value="ring">Ring light</option></select></label></div>
+            <div class="grid2">
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-envPower">Reflection strength</label><span class="val"><span id="val-envPower">1</span></span></div>
+            <input type="range" id="param-envPower" class="slider" min="0" max="3" step="0.05" value="1" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-envTurn">Turn reflections</label><span class="val"><span id="val-envTurn">0</span></span></div>
+            <input type="range" id="param-envTurn" class="slider" min="-180" max="180" step="1" value="0" />
+          </div>
+            </div>
+            <label class="fld inline"><input type="color" id="keyColor" value="#ffffff" /> Main light colour</label>
             <div id="ptOptions" class="hidden stack">
+              <div class="chips" id="ptLooks" role="group" aria-label="Ray tracing looks"></div>
+              <div id="ptCustom" class="hidden stack">
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-ptSamples">Samples</label><span class="val"><span id="val-ptSamples">200</span></span></div>
+            <input type="range" id="param-ptSamples" class="slider" min="8" max="2000" step="8" value="200" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-top"><label for="param-ptPx">Picture width</label><span class="val"><span id="val-ptPx">1024</span></span></div>
+            <input type="range" id="param-ptPx" class="slider" min="320" max="2048" step="64" value="1024" />
+          </div>
+              </div>
           <div class="ctl">
             <div class="ctl-top"><label for="param-ptSoft">Shadow softness</label><span class="val"><span id="val-ptSoft">2</span></span></div>
             <input type="range" id="param-ptSoft" class="slider" min="0" max="6" step="0.1" value="2" />
@@ -766,6 +824,8 @@
   <script src="scene3d.js"></script>
   <script src="heads.js"></script>
   <script src="headphysics.js"></script>
+  <script src="sculpt.js"></script>
+  <script src="physics.js"></script>
   <script src="faceparts.js"></script>
   <script src="magdata.js"></script>
   <script src="magazine.js"></script>
@@ -3854,13 +3914,25 @@
       // Lighting and reflections, shared by the preview and the path tracer: a small equirect
       // image, either drawn studio softboxes or the user's photo (mirrored so it wraps).
       let env3DMode = 'studio';
+      const envOpt = { power: 1, turn: 0 };
+      const glowAt = (u, v, x, y, a, b) => { const d = Math.min(Math.abs(u - x), 1 - Math.abs(u - x)); return Math.exp(-(d * d) / (a * a) - (v - y) * (v - y) / (b * b)); }, tint = (l) => l.reduce((s, [k, c]) => s.map((q, i) => q + c[i] * k), [0, 0, 0]);
+      // Surroundings drawn from nothing: u goes round, v from straight down (0) to straight up (1)
+      const ENVS = {
+        sunset: (u, v) => tint([[1, [0.05, 0.04, 0.09]], [Math.exp(-((v - 0.5) ** 2) / 0.012), [1.5, 0.55, 0.22]], [Math.max(0, v - 0.5) * 1.2, [0.25, 0.3, 0.75]], [glowAt(u, v, 0.35, 0.54, 0.03, 0.04), [40, 20, 8]]]),
+        sky: (u, v) => v > 0.5 ? tint([[1, [0.35, 0.6, 1.1]], [Math.exp(-(v - 0.5) * 9), [0.7, 0.6, 0.4]], [glowAt(u, v, 0.4, 0.78, 0.02, 0.035), [70, 64, 52]]]) : [0.16, 0.14, 0.11],
+        neon: (u, v) => tint([[1, [0.02, 0.015, 0.04]], [glowAt(u, v, 0.15, 0.55, 0.04, 0.22), [9, 0.5, 6]], [glowAt(u, v, 0.62, 0.55, 0.04, 0.22), [0.3, 5, 9]], [glowAt(u, v, 0.4, 0.85, 0.2, 0.03), [5, 2, 8]]]),
+        night: (u, v) => tint([[1, [0.008, 0.012, 0.03]], [Math.max(0, v - 0.4) * 0.12, [0.3, 0.5, 1]], [glowAt(u, v, 0.36, 0.74, 0.022, 0.04), [16, 19, 26]]]),
+        ring: (u, v) => { const d = Math.hypot((u - 0.25) * 2, v - 0.5), k = Math.exp(-((d - 0.14) ** 2) / 0.0006); return [0.06 + k * 14, 0.06 + k * 13.4, 0.07 + k * 12.6]; }
+      };
       function updateEnv3D(R) {
-        const src = env3DMode === 'photo' ? state.image : 'studio';
+        const src = env3DMode === 'photo' ? state.image : env3DMode;
+        R.scene.environmentIntensity = envOpt.power;
+        R.scene.environmentRotation.y = envOpt.turn * Math.PI / 180;
         if (R.envSrc === src) return;
         const T = window.ThreeKit.THREE, w = 256, h = 128;
         const out = new Uint16Array(w * h * 4), half = T.DataUtils.toHalfFloat, one = half(1);
         let px = null;
-        if (src !== 'studio') {
+        if (typeof src !== 'string') {
           const c = document.createElement('canvas');
           c.width = w; c.height = h;
           const x = c.getContext('2d');
@@ -3879,6 +3951,8 @@
             for (let k = 0; k < 3; k++) out[i + k] = half(lin(px[j + k]) * 1.5);
           } else {
             const u = (x + 0.5) / w, v = (y + 0.5) / h;
+            const sky = ENVS[src];
+            if (sky) { const c = sky(u, v); out[i] = half(c[0]); out[i + 1] = half(c[1]); out[i + 2] = half(c[2]); out[i + 3] = one; continue; }
             let l = 0.08 + 0.3 * v;
             boxes.forEach(b => { if (Math.abs(u - b[0]) < b[2] && Math.abs(v - b[1]) < b[3]) l = b[4]; });
             out[i] = out[i + 1] = out[i + 2] = half(l);
@@ -3906,6 +3980,7 @@
           e.root.visible = !e.hide;
           e.root.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.decal || !!o.userData.part; });
           FP.check(e);
+          SC.check(e);
           PH.frame(e);
         });
         const c = state.cam3, r = camDistance(), a = c.az * D, t = Math.max(-89, Math.min(89, c.tilt)) * D;
@@ -3921,6 +3996,7 @@
         const l = state.light3, la = l.az * D, le = l.el * D;
         R.key.position.set(Math.sin(la) * Math.cos(le), Math.sin(le), Math.cos(la) * Math.cos(le)).multiplyScalar(5.385);
         R.key.intensity = l.int;
+        R.key.color.set(l.color || '#ffffff');
         R.key.shadow.radius = 1 + ptOpt.soft * 2;
         const s = state.shadow3;
         R.catcher.visible = s.on !== 'off';
@@ -3953,6 +4029,13 @@
       }
 
       // Material looks. 'original' keeps what the file came with.
+      const FX = { metal: 0, see: 0, bend: 1.45, coat: 0, glow: 0, glowColor: '#ff8a3c', velvet: 0, rainbow: 0 };
+      // [colour, roughness, everything that differs from plain]
+      const MATERIALS = {
+        Gold: ['#ffc34d', 0.16, { metal: 1 }], Chrome: ['#f2f4f6', 0.03, { metal: 1 }], Copper: ['#d9774f', 0.22, { metal: 1 }], 'Rose gold': ['#eda99a', 0.12, { metal: 1 }], 'Clear glass': ['#ffffff', 0, { see: 1, bend: 1.5 }], Frosted: ['#eaf4ff', 0.45, { see: 1, bend: 1.45 }], Water: ['#bfe6ff', 0, { see: 1, bend: 1.33 }],
+        Diamond: ['#ffffff', 0, { see: 1, bend: 2.33, coat: 1 }], Emerald: ['#12a35f', 0.02, { see: 0.95, bend: 1.58, coat: 1 }], Ice: ['#cfeaff', 0.22, { see: 0.9, bend: 1.31, coat: 0.5 }], Bubble: ['#ffffff', 0, { see: 1, bend: 1.05, rainbow: 1, coat: 1 }], Jelly: ['#ff4f6d', 0.12, { see: 0.75, bend: 1.36, coat: 1 }], 'Car paint': ['#c0142b', 0.35, { metal: 0.45, coat: 1 }], Pearl: ['#f6efe8', 0.22, { rainbow: 0.9, coat: 0.8 }],
+        Oil: ['#17171c', 0.08, { metal: 0.9, rainbow: 1, coat: 1 }], Velvet: ['#6b1f3a', 0.95, { velvet: 1 }], Rubber: ['#24262a', 0.75, {}], Clay: ['#c98261', 0.95, {}], Marble: ['#f1eeea', 0.18, { coat: 0.7 }], Neon: ['#101014', 0.5, { glow: 3.5, glowColor: '#35f0ff' }], Lava: ['#2a0b05', 0.8, { glow: 2.2, glowColor: '#ff4a12' }]
+      };
       const MAT_LOOKS = {
         matte: { metalness: 0, roughness: 0.9 },
         glossy: { metalness: 0, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 },
@@ -3966,10 +4049,19 @@
           if (!o.userData.origMat) o.userData.origMat = o.material;
           const orig = o.userData.origMat;
           if (o.material !== orig) o.material.dispose();
-          if (!MAT_LOOKS[e.look]) { o.material = orig; return; }
+          if (!MAT_LOOKS[e.look] && !e.fx) { o.material = orig; return; }
           const first = Array.isArray(orig) ? orig[0] : orig;
           const m = new T.MeshPhysicalMaterial(Object.assign({}, MAT_LOOKS[e.look], { roughness: e.rough, side: first.side }));
-          if (e.color) m.color.set(e.color);
+          if (!e.color) { m.map = first.map || null; m.vertexColors = !!first.vertexColors; }
+          m.normalMap = first.normalMap || null; m.flatShading = !!first.flatShading;
+          if (e.fx) {
+            const f = Object.assign({}, FX, e.fx);
+            Object.assign(m, { metalness: f.metal, transmission: f.see, ior: f.bend, thickness: f.see ? 0.6 : 0, clearcoat: f.coat, clearcoatRoughness: 0.04, sheen: f.velvet, sheenRoughness: 0.35, iridescence: f.rainbow, iridescenceIOR: 1.6, emissiveIntensity: f.glow });
+            if (f.velvet) m.sheenColor.set(e.color || '#ffffff');
+            m.emissive.set(f.glow ? f.glowColor : '#000000');
+            if (f.see) { m.attenuationColor.set(e.color || '#ffffff'); m.attenuationDistance = 0.5; if (e.color) m.color.set('#ffffff').lerp(new T.Color(e.color), 0.35); }
+          }
+          if (e.color && !(e.fx && e.fx.see)) m.color.set(e.color);
           else if (first.color) m.color.copy(first.color);
           o.material = m;
         });
@@ -4111,6 +4203,7 @@
         refresh3DPanel();
       }
 
+      let syncFx = () => {};
       function refresh3DPanel() {
         refreshRig();
         const list = document.getElementById('obj3DList');
@@ -4137,7 +4230,7 @@
         document.getElementById('btnDelete3D').classList.toggle('hidden', !e);
         CS.refresh();
         S3.syncPanel();
-        FP.syncPanel(); PH.syncPanel();
+        FP.syncPanel(); PH.syncPanel(); SC.syncPanel(); PX.syncPanel(); syncFx();
         if (!e || e.kind === 'light') return;
         const set = (id, v) => { document.getElementById(id).value = v; document.getElementById(id.replace('param-', 'val-')).textContent = v; };
         set('param-rotX', e.rx); set('param-rotY', e.ry); set('param-rotZ', e.rz);
@@ -4177,7 +4270,7 @@
         applyLook(e);
       }));
       document.getElementById('sel3DMat').addEventListener('change', (ev) => update3D(e => {
-        e.look = ev.target.value;
+        e.look = ev.target.value; delete e.fx;
         if (MAT_LOOKS[e.look]) e.rough = MAT_LOOKS[e.look].roughness;
         applyLook(e);
       }));
@@ -4409,6 +4502,7 @@
       ------------------------------------------------------------------- */
       const PT_QUALITY = { draft: { samples: 48, px: 640, tiles: 1 }, good: { samples: 128, px: 1024, tiles: 2 }, high: { samples: 512, px: 1536, tiles: 2 } };
       let ptOn = false, ptQuality = 'draft', ptJob = 0, ptRun = Promise.resolve(), ptPaused = false;
+      PT_QUALITY.custom = { samples: 200, px: 1024, tiles: 2 };
       const ptOpt = { bounces: 5, soft: 2, blur: 0, focus: 0, denoise: true };
 
       function ptSetStatus(msg) { rigEl('ptStatus').textContent = msg; }
@@ -4511,7 +4605,7 @@
         const hidden = state.objs3D.filter(e => e.hide);
         hidden.forEach(e => R.scene.remove(e.root));
         if (ptOpt.soft > 0) {
-          panel = new T.RectAreaLight(0xffffff, R.key.intensity * R.key.position.lengthSq() / (ptOpt.soft * ptOpt.soft), ptOpt.soft, ptOpt.soft);
+          panel = new T.RectAreaLight(R.key.color, R.key.intensity * R.key.position.lengthSq() / (ptOpt.soft * ptOpt.soft), ptOpt.soft, ptOpt.soft);
           panel.position.copy(R.key.position);
           panel.lookAt(0, 0, 0);
           R.scene.remove(R.key);
@@ -4607,7 +4701,40 @@
         ptSetStatus(ptOn ? 'Add a 3D object to path trace.' : 'Off. 3D objects use the fast preview.');
         ptRefresh();
       });
-      rigEl('selPTQuality').addEventListener('change', (ev) => { ptQuality = ev.target.value; if (ptOn) ptRefresh(); });
+      rigEl('selPTQuality').addEventListener('change', (ev) => { ptQuality = ev.target.value; rigEl('ptCustom').classList.toggle('hidden', ptQuality !== 'custom'); if (ptOn) ptRefresh(); });
+      const near = (id, fn) => rigEl('param-' + id).addEventListener('input', (ev) => { fn(+ev.target.value); rigEl('val-' + id).textContent = ev.target.value; ptRefresh(); });
+      near('ptSamples', v => { PT_QUALITY.custom.samples = v; });
+      near('ptPx', v => { PT_QUALITY.custom.px = v; });
+      near('envPower', v => { envOpt.power = v; });
+      near('envTurn', v => { envOpt.turn = v; });
+      rigEl('keyColor').addEventListener('input', (ev) => { state.light3.color = ev.target.value; ptRefresh(); });
+      rigEl('keyColor').addEventListener('change', () => commitSoon());
+      // Each look sets the controls below, so it can be adjusted from there
+      const PT_LOOKS = { Studio: ['studio', 1, 2, 0, 1.3, '#ffffff'], 'Golden hour': ['sunset', 1.2, 1, 12, 2.6, '#ffb066'], 'Hard sun': ['sky', 1, 0.2, 0, 3.2, '#fff4e0'], 'Neon night': ['neon', 1.6, 3, 18, 0.15, '#8f7bff'], Moonlight: ['night', 1.6, 1.5, 10, 0.9, '#a9c4ff'], Beauty: ['ring', 1, 5, 25, 0.8, '#fff1e6'], Macro: ['studio', 1.1, 4, 90, 1.2, '#ffffff'] };
+      Object.keys(PT_LOOKS).forEach(n => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn small'; b.textContent = n;
+        b.addEventListener('click', () => {
+          const [env, power, soft, blur, int, color] = PT_LOOKS[n], put = (id, v) => { const s = rigEl('param-' + id); s.value = v; s.dispatchEvent(new Event('input')); };
+          env3DMode = rigEl('selEnv3D').value = env;
+          put('envPower', power); put('ptSoft', soft); put('ptBlur', blur);
+          state.light3.int = int; state.light3.color = rigEl('keyColor').value = color;
+          ptRefresh(); refresh3DPanel(); commitSoon();
+        });
+        rigEl('ptLooks').append(b);
+      });
+      // Material presets and sliders
+      Object.keys(MATERIALS).forEach(n => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn small'; b.textContent = n;
+        b.addEventListener('click', () => { const e = sel3D(); if (!e || e.kind === 'light') return; const [c, r, fx] = MATERIALS[n]; Object.assign(e, { color: c, rough: r, fx: { ...fx } }); applyLook(e); ptRefresh(); refresh3DPanel(); commitSoon(); });
+        rigEl('matPresets').append(b);
+      });
+      const FX_SLIDERS = [['metal', 'Metal', 0, 1], ['see', 'See-through', 0, 1], ['bend', 'Light bending', 1, 2.4], ['coat', 'Clear coat', 0, 1], ['glow', 'Glow', 0, 8], ['velvet', 'Velvet', 0, 1], ['rainbow', 'Rainbow', 0, 1]];
+      const setFx = (o) => { const e = sel3D(); if (!e) return; e.fx = Object.assign({}, e.fx, o); applyLook(e); ptRefresh(); commitSoon(); };
+      FX_SLIDERS.forEach(([k, label, a, b]) => { const d = document.createElement('div'), l = document.createElement('label'), s = document.createElement('input'); l.textContent = label; l.htmlFor = s.id = 'param-fx-' + k; Object.assign(s, { type: 'range', className: 'slider', min: a, max: b, step: 0.01 }); s.addEventListener('input', () => setFx({ [k]: +s.value })); d.append(l, s); rigEl('matSliders').append(d); });
+      rigEl('matGlow').addEventListener('change', (ev) => setFx({ glowColor: ev.target.value }));
+      syncFx = () => { const e = sel3D(), f = Object.assign({}, FX, e && e.fx); FX_SLIDERS.forEach(([k]) => { const s = rigEl('param-fx-' + k); if (document.activeElement !== s) s.value = f[k]; }); rigEl('matGlow').value = f.glowColor; rigEl('keyColor').value = state.light3.color || '#ffffff'; if (e && e.fx) rigEl('obj3DRoughRow').classList.remove('hidden'); };
       rigEl('selEnv3D').addEventListener('change', (ev) => { env3DMode = ev.target.value; ptRefresh(); });
       rigEl('chkPTDenoise').addEventListener('change', (ev) => { ptOpt.denoise = ev.target.checked; ptRefresh(); });
       [['ptBounces', 'bounces'], ['ptSoft', 'soft'], ['ptBlur', 'blur'], ['ptFocus', 'focus']].forEach(([id, key]) => {
@@ -4889,7 +5016,7 @@
       const S3 = window.StudioScene3D({
         state, render, sel3D, viewportContainer, glCanvas, uvToScreen, CAM_Z, CAM_HALF_H, LENS: state.cam3.lens, camDistance,
         ensureRenderer3D, place3D, threeReady, make3DEntry, addEntry3D, applyLook, rebuild3DText, refresh3DPanel, remove3D,
-        faceParts: () => FP, physics: () => PH,
+        faceParts: () => FP, physics: () => PH, sculpt: () => SC,
         tool: () => activeTool, painting: () => paintOn, typing: () => typing(), commitSoon: () => commitSoon(),
         showToast: (m) => showToast(m), floorHeight: () => CS.floorHeight(), keyCamera: (v, cut) => CS.keyCamera(v, cut),
         pickText: (ev) => { const r = glCanvas.getBoundingClientRect(), t = hitText((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height); if (t) { state.selectedTextId = t.id; updateTextPanel(); render(); } return !!t; }
@@ -4911,6 +5038,10 @@
         }
       });
 
+      const SC = window.StudioSculpt({ state, render, sel3D, rayAt: (p) => S3.rayAt(p), toScreen: (v) => S3.toScreen(v), worldPerPixel: (v) => S3.worldPerPixel(v), redraw: () => S3.drawOverlay(), camera: () => ensureRenderer3D().camera, pose: (e) => FP.pose(e), refit: (e) => { e.partsFor = null; }, stopParts: () => FP.stop(), commitSoon: () => commitSoon(), showToast: (m) => showToast(m) });
+      const physSay = (m) => { document.getElementById('physStatus').textContent = m; };
+      const PX = window.StudioPhysics({ state, sel3D, threeReady, HALF_H: CAM_HALF_H, aspect: () => state.imgWidth / state.imgHeight, say: physSay, mark: () => CS.mark(), toStart: () => CS.showFrame(0), copies: (e, n, fn) => S3.copies(e, n, fn), done: (m) => { CS.showFrame(0); refresh3DPanel(); commitSoon(); physSay(m); CS.play(true); } });
+      document.getElementById('btnPhysPlay').addEventListener('click', () => CS.play());
       const PH = window.StudioHeadPhysics({ state, render, sel3D, values: (e) => FP.values(e), pose: (e) => FP.pose(e), tracing: () => ptOn, commitSoon: () => commitSoon(), showToast: (m) => showToast(m) });
       const FP = window.StudioFaceParts({
         state, render, sel3D, make3DEntry, addEntry3D, threeReady, applyLook, headFrame: (e) => CS.headFrame(e), atRest: (e, fn) => CS.atRest(e, fn),
