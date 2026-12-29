@@ -1,7 +1,7 @@
 {
- "at": 1798529278783,
+ "at": 1798534401107,
  "target": "https://mosaicscope.pages.dev",
- "sha": "82eb56a4da0d3298fba21814fa71daa3855f188d",
+ "sha": "550b03622830ac8f97daee0876c87358b1dfe8c5",
  "results": [
   {
    "page": "/",
@@ -23,20 +23,20 @@
     }
    ],
    "failed": [],
-   "requests": 128,
-   "bytes": 3802,
+   "requests": 134,
+   "bytes": 3800,
    "ownBytes": 333,
-   "thirdParty": 104,
+   "thirdParty": 110,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 311,
-    "loadMs": 365,
-    "lcpMs": 764,
+    "domContentLoadedMs": 365,
+    "loadMs": 432,
+    "lcpMs": 936,
     "cls": 0.152,
-    "tbtMs": 319,
+    "tbtMs": 453,
     "longTasks": 3,
-    "heapMB": 9.5,
-    "domNodes": 1634,
+    "heapMB": 26.3,
+    "domNodes": 1514,
     "renderBlocking": 8,
     "resourceEntries": 37,
     "screens": 10.9
@@ -144,30 +144,24 @@
      "own": false
     }
    ],
-   "failed": [
-    {
-     "url": "https://scontent-ord5-1.cdninstagram.com/o1/v/t2/f2/m86/AQPrVyeK9HHXQWtVpDDZ0g-o_NXWHpxb1-GQeJNN06hO833Qo7zWB9ya23nNr0nA",
-     "own": false,
-     "why": "net::ERR_ABORTED"
-    }
-   ],
-   "requests": 138,
-   "bytes": 3832,
+   "failed": [],
+   "requests": 139,
+   "bytes": 3847,
    "ownBytes": 333,
-   "thirdParty": 114,
+   "thirdParty": 115,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 223,
-    "loadMs": 290,
-    "lcpMs": 240,
-    "cls": 0.098,
-    "tbtMs": 368,
+    "domContentLoadedMs": 242,
+    "loadMs": 294,
+    "lcpMs": 252,
+    "cls": 0.097,
+    "tbtMs": 476,
     "longTasks": 4,
-    "heapMB": 9.5,
-    "domNodes": 2003,
+    "heapMB": 12.8,
+    "domNodes": 2016,
     "renderBlocking": 8,
-    "resourceEntries": 36,
-    "screens": 9.9
+    "resourceEntries": 37,
+    "screens": 10.1
    },
    "ui": {
     "overflowPx": 0,
@@ -201,6 +195,10 @@
       "px": 11
      },
      {
+      "el": "span.tag-yt",
+      "px": 10
+     },
+     {
       "el": "span.slide__label > span",
       "px": 11
      },
@@ -225,7 +223,12 @@
       "px": 9
      }
     ],
-    "lowContrast": [],
+    "lowContrast": [
+     {
+      "el": "span.tag-yt",
+      "ratio": 4.27
+     }
+    ],
     "noFocusStyle": [],
     "inconsistent": [
      {
@@ -275,9 +278,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 108,
-    "loadMs": 108,
-    "lcpMs": 120,
+    "domContentLoadedMs": 142,
+    "loadMs": 142,
+    "lcpMs": 152,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -322,9 +325,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 116,
-    "loadMs": 116,
-    "lcpMs": 80,
+    "domContentLoadedMs": 156,
+    "loadMs": 156,
+    "lcpMs": 104,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -363,10 +366,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 129,
-    "loadMs": 171,
+    "domContentLoadedMs": 125,
+    "loadMs": 166,
     "lcpMs": 140,
-    "cls": 0.007,
+    "cls": 0.013,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -404,9 +407,9 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 128,
-    "loadMs": 160,
-    "lcpMs": 132,
+    "domContentLoadedMs": 155,
+    "loadMs": 195,
+    "lcpMs": 184,
     "cls": 0.147,
     "tbtMs": 0,
     "longTasks": 0,
@@ -486,84 +489,86 @@
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 390,
-   "ms": 2629,
+   "ms": 2050,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 390,
-   "ms": 1948,
+   "ms": 2110,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 390,
-   "ms": 2124,
-   "status": "pass"
+   "ms": 1719,
+   "status": "fail",
+   "why": "an empty form was sent"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 390,
-   "ms": 1279,
+   "ms": 1463,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 390,
-   "ms": 2407,
+   "ms": 2980,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 390,
-   "ms": 944,
+   "ms": 967,
    "status": "pass"
   },
   {
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 1280,
-   "ms": 2750,
+   "ms": 2166,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 1280,
-   "ms": 1315,
+   "ms": 2238,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 1280,
-   "ms": 2300,
-   "status": "pass"
+   "ms": 1728,
+   "status": "fail",
+   "why": "an empty form was sent"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 1280,
-   "ms": 2038,
+   "ms": 1468,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 1280,
-   "ms": 2605,
+   "ms": 2736,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 1280,
-   "ms": 989,
+   "ms": 962,
    "status": "pass"
   }
  ]
