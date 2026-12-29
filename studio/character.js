@@ -1253,7 +1253,7 @@ window.StudioCharacter = function (api) {
     if (!quiet) mark();
     const m = MOTIONS[key], [f0, end] = span(), len = m.sec * anim.fps * 100 / speed;
     const cycles = m.once ? 1 : Math.max(1, Math.round((end - f0) / len)), cyc = m.once ? Math.min(len, end - f0) : (end - f0) / cycles;
-    const n = Math.max(4, Math.round(cyc / Math.max(2, Math.round(anim.fps / 14)))), frames = [], q = seedOf(e), own = !m.free && !m.once && !['walk', 'run', 'sneak', 'zombie'].includes(key);
+    const n = Math.max(4, Math.round(cyc / Math.max(2, Math.round(anim.fps / 14)))), frames = [], q = seedOf(e), own = !m.free && !m.once && !m.gait && !['walk', 'run', 'sneak', 'zombie'].includes(key);
     for (let i = 0; i <= cycles * n; i++) { const f = Math.round(f0 + i * cyc / n); if (frames[frames.length - 1] !== f) frames.push(f); }
     const k = strength / 100, first = m.at(0).F, roles = under ? ROLES.filter(r => !anim.keys[boneIds(e, r)[0]]) : m.top ? Object.keys(first) : ROLES;
     bake(e, frames, roles, !m.top, f => {
@@ -1934,7 +1934,8 @@ window.StudioCharacter = function (api) {
   }
   function tabMotion(p, e) {
     p.append(note('Click a motion to add it from the playhead to the end. Wave, clap, nod and chat go on top of walking or dancing.'));
-    p.append(row(...Object.keys(MOTIONS).map(k => btn(MOTIONS[k].name, () => addMotion(k))), btn('Walk across', () => addMotion('walk', true)), btn('Run across', () => addMotion('run', true))));
+    p.append(row(btn('Walking styles', () => window.walks.open(), MAIN), btn('Motion capture (camera)', () => window.mocap.open(), MAIN)));
+      p.append(row(...Object.keys(MOTIONS).filter(k => k !== 'custom').map(k => btn(MOTIONS[k].name, () => addMotion(k))), btn('Walk across', () => addMotion('walk', true)), btn('Run across', () => addMotion('run', true))));
     p.append(grid(slider('Speed %', 25, 300, 5, () => speed, v => { speed = v; }), slider('Strength %', 10, 180, 5, () => strength, v => { strength = v; })));
     const clips = (e.root.children[0].animations || []);
     if (clips.length) p.append(head('Already in this file'), row(...clips.map((a, i) => btn(a.name || 'Motion ' + (i + 1), () => useClip(a)))));
@@ -2209,5 +2210,6 @@ window.StudioCharacter = function (api) {
     return f;
   }
 
-  return { setSize: (n) => { outSize = n; }, saveMovie: async (size) => { if (size) outSize = size; await exportMP4(); return lastSaid; }, start: (n) => { if (!isOpen) open(true); tab = 'easy'; refresh(); return api.movie().start(n, kit); }, rebone, standing, holdPose, kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
+  const motion = { MOTIONS, stride, addMotion, needRig, setPose, plantFeet, bake, wipe, putKey, setMany, mark, showFrame, anim };
+  return { motion, setSize: (n) => { outSize = n; }, saveMovie: async (size) => { if (size) outSize = size; await exportMP4(); return lastSaid; }, start: (n) => { if (!isOpen) open(true); tab = 'easy'; refresh(); return api.movie().start(n, kit); }, rebone, standing, holdPose, kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };
