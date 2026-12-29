@@ -1,7 +1,7 @@
 // Every piece of HTML that did not come from typing (imports, paste, cloud) goes through here.
 const TAGS = new Set("P DIV BR SPAN B STRONG I EM U S STRIKE SUB SUP H1 H2 H3 H4 H5 H6 UL OL LI BLOCKQUOTE PRE CODE A IMG TABLE THEAD TBODY TR TD TH HR FONT NAV MARK".split(" "));
 const DROP = new Set("SCRIPT STYLE IFRAME OBJECT EMBED TEMPLATE META LINK TITLE HEAD SVG MATH NOSCRIPT FORM INPUT BUTTON TEXTAREA SELECT VIDEO AUDIO".split(" "));
-const STYLES = ["color", "background-color", "font-family", "font-size", "font-weight", "font-style", "text-decoration-line", "text-align", "margin-left", "width", "height", "vertical-align"];
+const STYLES = ["line-height", "color", "background-color", "font-family", "font-size", "font-weight", "font-style", "text-decoration-line", "text-align", "margin-left", "width", "height", "vertical-align"];
 const safeUrl = (u, img) => (img ? /^(data:image\/(png|jpe?g|gif|webp|bmp);|https:)/i : /^(https?:|mailto:|#)/i).test(u.trim());
 
 export function sanitize(html) {
@@ -21,6 +21,7 @@ export function sanitize(html) {
       if (tag === "NAV") n.setAttribute("contenteditable", "false");
       if (tag === "FONT") for (const a of ["face", "size", "color"]) if (c.hasAttribute(a)) n.setAttribute(a, c.getAttribute(a));
       for (const a of ["colspan", "rowspan", "id"]) if (/^[\w-]+$/.test(c.getAttribute(a) || "")) n.setAttribute(a, c.getAttribute(a));
+      if (/^[\w-]+$/.test(c.getAttribute("data-b") || "")) n.setAttribute("data-b", c.getAttribute("data-b"));
       clean(c, n);
       out.append(n);
     }

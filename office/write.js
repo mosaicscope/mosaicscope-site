@@ -2,6 +2,7 @@
 import { el, btn, pick, color, group, ask, chooseFile, dataURL, download } from "./ui.js";
 import { sanitize } from "./sanitize.js";
 import { toDocx } from "./ooxml.js";
+import { review } from "./review.js";
 
 export function mountWrite({ doc, view, ribbon, changed }) {
   const page = el("div", { className: "page", contentEditable: "true", spellcheck: true, role: "textbox", "aria-multiline": "true", "aria-label": "Document" });
@@ -14,7 +15,12 @@ export function mountWrite({ doc, view, ribbon, changed }) {
     count.textContent = `${words} words · ${text.length} characters · about ${Math.max(1, Math.round(words / 220))} min read`;
   };
   const save = () => { doc.data.html = page.innerHTML; stats(); changed(); };
-  const cmd = (name, value = null) => { page.focus(); document.execCommand(name, false, value); save(); };
+  // menus and panels take focus; remember where the cursor was in the document
+  let last = null;
+  const track = () => { const s = getSelection(); if (s.rangeCount && page.contains(s.anchorNode)) last = s.getRangeAt(0).cloneRange(); };
+  document.addEventListener("selectionchange", track);
+  const restore = () => { const s = getSelection(); if (s.rangeCount && page.contains(s.anchorNode)) return; page.focus(); if (last && page.contains(last.startContainer)) { s.removeAllRanges(); s.addRange(last); } };
+  const cmd = (name, value = null) => { restore(); document.execCommand(name, false, value); save(); };
   const insert = (html) => cmd("insertHTML", html);
   // the browser nests new lists inside the paragraph, which is not valid HTML
   const list = (name) => {
@@ -116,11 +122,46 @@ export function mountWrite({ doc, view, ribbon, changed }) {
   async function exportAs(kind) {
     const name = doc.title || "Document";
     if (kind === "pdf") return print();
-    if (kind === "docx") return download(name + ".docx", await toDocx(page));
+    if (kind === "docx") return download(name + ".docx", await toDocx(page, doc.data));
     if (kind === "txt") return download(name + ".txt", new Blob([page.innerText], { type: "text/plain" }));
     const head = el("title", {}, name).outerHTML;
     download(name + ".html", new Blob([`<!doctype html><meta charset="utf-8">${head}<body>${page.innerHTML}`], { type: "text/html" }));
   }
+  const rv = review({ doc, page, save });
+  const textNodes = () => { const w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT), out = []; for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n); return out; };
+  const selection = () => (last && page.contains(last.startContainer) ? last.toString() : "");
+  // headers, footers and page numbers are drawn by the print stylesheet
+  const printStyle = el("style");
+  const quote = (t) => JSON.stringify(String(t || "").replace(/[\n\r<]/g, " "));
+  const beforePrint = () => (printStyle.textContent = `@page { margin: 20mm; @top-center { content: ${quote(doc.data.header)}; } @bottom-center { content: ${quote(doc.data.footer)}${doc.data.numbers ? ' " " counter(page)' : ""}; } }`);
+  document.head.append(printStyle);
+  addEventListener("beforeprint", beforePrint);
+  const api = {
+    type: "write", page, restore,
+    text: () => page.innerText,
+    selection,
+    replace: (t) => cmd("insertText", t),
+    insert: (t) => cmd("insertText", t),
+    insertHTML: (h) => insert(sanitize(h)),
+    transform: (fn) => {
+      const picked = selection();
+      if (picked) return cmd("insertText", fn(picked));
+      // line tools need the whole block list; word tools keep formatting node by node
+      const lines = [...page.children].map((c) => c.textContent).join("\n"), out = fn(lines);
+      if (out.split("\n").length !== lines.split("\n").length || /^(Sort|Reverse)/.test(fn.name)) return rebuild(out);
+      const nodes = textNodes(), next = nodes.map((n) => fn(n.data));
+      if (next.join("") === nodes.map((n) => n.data).join("") && out !== lines) return rebuild(out);
+      nodes.forEach((n, i) => (n.data = next[i]));
+      save();
+    },
+    tools: [
+      ["Review", "Add a comment", rv.comment], ["Review", "Show comments", rv.comments], ["Review", "Track changes", rv.track], ["Review", "Review changes", rv.reviewChanges],
+      ["Page", "Header, footer and page numbers", rv.headerFooter], ["Page", "Table of contents", contents], ["Page", "Page break", () => insert('<hr class="break"><p><br></p>')], ["Page", "Narrow margins", () => (page.style.padding = "40px")], ["Page", "Wide margins", () => (page.style.padding = "")],
+      ["Page", "Title page", () => { const p = el("div", {}, el("h1", { style: "text-align:center" }, doc.title), el("p", { style: "text-align:center" }, new Date().toLocaleDateString()), el("hr", { className: "break" })); page.prepend(...p.children); save(); }],
+      ["Page", "Line spacing: single", () => { page.style.lineHeight = "1.2"; }], ["Page", "Line spacing: double", () => { page.style.lineHeight = "2"; }],
+    ],
+  };
+  const rebuild = (text) => { page.replaceChildren(...text.split("\n").map((l) => el("p", {}, l || el("br")))); save(); };
   const setZoom = (z) => { zoom = Math.min(2, Math.max(0.5, z)); page.style.zoom = zoom; zoomOut.textContent = Math.round(zoom * 100) + "%"; };
 
   const block = pick("Style", [["p", "Normal"], ["h1", "Heading 1"], ["h2", "Heading 2"], ["h3", "Heading 3"], ["blockquote", "Quote"], ["pre", "Code"]], (v) => cmd("formatBlock", v));
@@ -151,5 +192,6 @@ export function mountWrite({ doc, view, ribbon, changed }) {
   view.append(el("div", { className: "scroll" }, page), el("div", { className: "foot" }, count));
   stats();
   setZoom(1);
-  return () => {};
+  return { api, destroy: () => { removeEventListener("beforeprint", beforePrint); document.removeEventListener("selectionchange", track); printStyle.remove(); },
+    refresh: () => { page.innerHTML = sanitize(doc.data.html); stats(); } };
 }

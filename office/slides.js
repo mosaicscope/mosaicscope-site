@@ -207,5 +207,27 @@ export function mountSlides({ doc, view, ribbon, changed }) {
   const resize = new ResizeObserver(() => { if (node) scale = fit(node, canvas, 32); });
   resize.observe(canvas);
   draw();
-  return () => { resize.disconnect(); show?.(); };
+  const texts = () => deck.slides.flatMap((s) => s.els.filter((e) => e.type !== "image" && e.text).map((e) => e.text));
+  const api = {
+    type: "slides",
+    text: () => texts().join("\n"),
+    selection: () => sel?.text || "",
+    replace: (t) => (sel ? style({ text: t }) : api.insert(t)),
+    insert: (t) => add(box(t, 180, 200, 600, 140, 28, { color: THEMES[theme].color })),
+    insertHTML: (h) => { const d = new DOMParser().parseFromString(h, "text/html"); api.insert(d.body.innerText); },
+    transform: (fn) => { for (const e of sel ? [sel] : slide().els) if (e.type !== "image" && e.text) e.text = fn(e.text); commit(); },
+    tools: [
+      ["Slides", "Fit text to its box", () => { for (const n of node.children) { const e = slide().els[[...node.children].indexOf(n)], t = n.querySelector(".txt"); if (!t || !e.text) continue; let size = 120; t.style.fontSize = size + "px"; t.style.justifyContent = "flex-start"; while (size > 10 && (t.scrollHeight > t.clientHeight || t.scrollWidth > t.clientWidth)) t.style.fontSize = (size -= 2) + "px"; if (e === sel || !sel) e.size = size; } commit(); }],
+      ["Slides", "Add slide numbers", () => { deck.slides.forEach((s, i) => { s.els = s.els.filter((e) => !e.number); s.els.push(box(String(i + 1), 880, 495, 60, 32, 14, { align: "right", number: true, color: s.els.find((e) => e.color)?.color })); }); commit(); }],
+      ["Slides", "Same transition on every slide", () => { for (const s of deck.slides) s.transition = slide().transition; commit(); }],
+      ["Slides", "Same background on every slide", () => { for (const s of deck.slides) s.bg = slide().bg; commit(); }],
+      ["Slides", "Centre the selected item", () => sel && style({ x: Math.round((960 - sel.w) / 2), y: Math.round((540 - sel.h) / 2) })],
+      ["Slides", "Fill the slide with the selected item", () => style({ x: 0, y: 0, w: 960, h: 540 })],
+      ["Slides", "Line items up on the left", () => { if (!sel) return; for (const e of slide().els) if (e.type === "text") e.x = sel.x; commit(); }],
+      ["Slides", "Add an agenda slide", () => { const s = newSlide("content", theme); s.els[0].text = "Agenda"; s.els[1].text = deck.slides.slice(1).map((x) => "• " + (x.els.find((e) => e.text && e.size >= 34)?.text || "")).filter((x) => x.length > 2).join("\n"); s.bg = slide().bg; for (const e of s.els) e.color = deck.slides[0].els.find((e) => e.color)?.color || e.color; deck.slides.splice(1, 0, s); commit(); }],
+      ["Slides", "Start slideshow from the beginning", () => present(0)],
+      ["Slides", "Print speaker notes", () => { const w = deck.slides.map((s, i) => `Slide ${i + 1}\n${s.notes || ""}`).join("\n\n"); download((doc.title || "notes") + " notes.txt", new Blob([w])); }],
+    ],
+  };
+  return { api, destroy: () => { resize.disconnect(); show?.(); }, refresh: () => { at = Math.min(at, deck.slides.length - 1); const id = sel && slide().els.indexOf(sel); if (document.activeElement?.isContentEditable) return drawThumbs(); sel = null; void id; draw(); } };
 }

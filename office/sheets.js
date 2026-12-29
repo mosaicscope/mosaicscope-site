@@ -2,23 +2,10 @@
 import { el, btn, pick, color, group, ask, download, history } from "./ui.js";
 import { evaluator, format, addr, parseAddr, colName, shiftFormula, moveFormula, literal, FUNCTION_NAMES, fromSerial } from "./formula.js";
 import { toXlsx } from "./ooxml.js";
+import { pivot, ruleStyle, inRange, runMacro } from "./sheetx.js";
+import { show } from "./tools.js";
 
 const MAX_R = 2000, MAX_C = 52;
-
-export function parseCsv(text, sep = ",") {
-  const rows = [[]];
-  let cur = "", quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else quoted = false; } else cur += ch; }
-    else if (ch === '"' && !cur) quoted = true;
-    else if (ch === sep) { rows.at(-1).push(cur); cur = ""; }
-    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; rows.at(-1).push(cur); cur = ""; rows.push([]); }
-    else cur += ch;
-  }
-  if (cur || rows.at(-1).length) rows.at(-1).push(cur); else rows.pop();
-  return rows;
-}
 
 export function mountSheets({ doc, view, ribbon, changed }) {
   let book = doc.data;
@@ -78,7 +65,8 @@ export function mountSheets({ doc, view, ribbon, changed }) {
   const ensure = (r, c) => { if (r >= rows || c >= cols) { if (!sheet().cells[addr(c, r)]) sheet().cells[addr(c, r)] = { v: "" }; build(); } };
 
   function paint() {
-    const g = range();
+    const g = range(), merges = (sheet().merges || []).map((m) => m.split(":").map(parseAddr));
+    const tint = ruleStyle(sheet().rules || [], (a) => (sheet().cells[a] ? value(book.active, a) : null));
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const td = tds[r][c];
       if (editing?.td === td) continue;
@@ -89,6 +77,12 @@ export function mountSheets({ doc, view, ribbon, changed }) {
       const st = td.style;
       st.fontWeight = s.b ? "bold" : ""; st.fontStyle = s.i ? "italic" : ""; st.textDecoration = s.u ? "underline" : "";
       st.color = s.color || ""; st.background = s.bg || ""; st.textAlign = s.align || "";
+      const extra = tint(a, c, r);
+      if (extra) Object.assign(st, extra);
+      const m = merges.find(([x, y]) => inRange(c, r, x, y));
+      td.colSpan = m && m[0].c === c && m[0].r === r ? m[1].c - c + 1 : 1;
+      td.rowSpan = m && m[0].c === c && m[0].r === r ? m[1].r - r + 1 : 1;
+      td.hidden = !!m && !(m[0].c === c && m[0].r === r);
     }
     ref.value = addr(cur.c, cur.r) + (g.c1 !== g.c2 || g.r1 !== g.r2 ? "" : "");
     if (document.activeElement !== bar) bar.value = cellAt(addr(cur.c, cur.r))?.v ?? "";
@@ -373,6 +367,81 @@ export function mountSheets({ doc, view, ribbon, changed }) {
     download(name + ".csv", new Blob(["﻿" + out], { type: "text/csv" }));
   }
 
+  function merge() {
+    const g = range();
+    if (g.r1 === g.r2 && g.c1 === g.c2) return show("Merge cells", "Select two or more cells first.");
+    unmerge(false);
+    (sheet().merges ||= []).push(`${addr(g.c1, g.r1)}:${addr(g.c2, g.r2)}`);
+    commit();
+  }
+  function unmerge(save = true) {
+    const g = range();
+    sheet().merges = (sheet().merges || []).filter((m) => { const [a, b] = m.split(":").map(parseAddr); return b.c < g.c1 || a.c > g.c2 || b.r < g.r1 || a.r > g.r2; });
+    if (save) commit();
+  }
+  async function rule(op, label) {
+    const g = range(), needs = { ">": 1, "<": 1, "=": 1, between: 2, contains: 1 }[op] || 0;
+    const v = await ask(label, [...(needs ? [{ name: "a", label: needs > 1 ? "From" : "Value" }] : []), ...(needs > 1 ? [{ name: "b", label: "To" }] : []), ...(["scale", "bars"].includes(op) ? [] : [{ name: "color", label: "Highlight", type: "color", value: "#ffd966" }])]);
+    if (!v) return;
+    (sheet().rules ||= []).push({ range: `${addr(g.c1, g.r1)}:${addr(g.c2, g.r2)}`, op, ...v });
+    commit();
+  }
+  async function makePivot() {
+    const g = range();
+    if (g.r2 - g.r1 < 1) return show("Pivot table", "Select your data, including the heading row, first.");
+    const rows_ = Array.from({ length: g.r2 - g.r1 + 1 }, (_, r) => Array.from({ length: g.c2 - g.c1 + 1 }, (_, c) => (cellAt(addr(g.c1 + c, g.r1 + r)) ? value(book.active, addr(g.c1 + c, g.r1 + r)) : null)));
+    const names = rows_[0].map((h, i) => [String(i), String(h ?? "Column " + (i + 1))]);
+    const v = await ask("Pivot table", [{ name: "row", label: "Rows", options: names }, { name: "col", label: "Columns", options: [["", "None"], ...names] }, { name: "val", label: "Values", options: names, value: names.at(-1)[0] }, { name: "agg", label: "Summarise by", options: [["sum", "Sum"], ["count", "Count"], ["average", "Average"], ["min", "Min"], ["max", "Max"]] }], "Create");
+    if (!v) return;
+    const out = pivot(rows_.slice(1), +v.row, v.col === "" ? null : +v.col, +v.val, v.agg, names[+v.row][1]);
+    const cells = {};
+    out.forEach((line, r) => line.forEach((x, c) => { if (x !== "" && x != null) cells[addr(c, r)] = { v: String(x), ...(r ? {} : { s: { b: true } }) }; }));
+    let n = 1;
+    while (!validName("Pivot" + n)) n++;
+    book.sheets.push({ name: "Pivot" + n, cells });
+    value = evaluator(book); go(book.sheets.length - 1); hist.push(); changed();
+  }
+  async function macro() {
+    const saved = (book.macros ||= []);
+    const v = await ask("Macros", [{ name: "pick", label: "Run a saved macro", options: [["", "Write a new one"], ...saved.map((m, i) => [String(i), m.name])] }, { name: "name", label: "Name" }, { name: "script", label: "Commands, separated by ;  (SELECT A1:C3; SET hello; BOLD; FILL #ffee00; FORMAT currency; CLEAR; MERGE; SUM; SORT asc; DOWN)" }], "Run");
+    if (!v) return;
+    let script = v.script;
+    if (v.pick !== "") script = saved[+v.pick].script;
+    else if (v.name && script) saved.push({ name: v.name, script });
+    const errors = runMacro(script, {
+      SELECT: (x) => { const [a, b] = x.toUpperCase().split(":").map(parseAddr); if (!a) throw new Error("bad range"); anchor = a; cur = b || { ...a }; ensure(cur.r, cur.c); },
+      SET: (x) => each((a) => set(a, x)), BOLD: () => styleRange({ b: true }), ITALIC: () => styleRange({ i: true }), COLOR: (x) => styleRange({ color: x }), FILL: (x) => styleRange({ bg: x }),
+      FORMAT: (x) => styleRange({ fmt: x }), CLEAR: () => each((a) => set(a, "", null)), MERGE: merge, SUM: () => autoSum("SUM"), SORT: (x) => sort(/desc/i.test(x) ? -1 : 1), DOWN: () => fill("down"), RIGHT: () => fill("right"),
+    });
+    commit();
+    if (errors.length) show("Macro finished with problems", errors.join("\n"));
+  }
+  const api = {
+    type: "sheet",
+    text: () => Object.values(sheet().cells).map((c) => c.v).join("\n"),
+    selection: () => { const out = []; each((a) => cellAt(a) && out.push(cellAt(a).v)); return out.length > 1 || anchor.c !== cur.c || anchor.r !== cur.r ? out.join("\n") : ""; },
+    insert: (t) => { if (t.includes("\n") && t.includes(",")) t.split("\n").forEach((line, r) => line.split(",").forEach((v, c) => set(addr(cur.c + c, cur.r + r), v.replace(/^"|"$/g, "")))); else set(addr(cur.c, cur.r), t); value = evaluator(book); hist.push(); build(); changed(); },
+    replace: (t) => api.insert(t),
+    insertHTML() {},
+    transform: (fn) => {
+      const g = range(), picked = g.r1 !== g.r2 || g.c1 !== g.c2;
+      const keys = (picked ? [] : Object.keys(sheet().cells));
+      if (picked) each((a) => cellAt(a) && keys.push(a));
+      const list = keys.filter((a) => !sheet().cells[a].v.startsWith("="));
+      const whole = fn(list.map((a) => sheet().cells[a].v).join("\n")).split("\n");
+      list.forEach((a, i) => set(a, whole.length === list.length ? whole[i] : whole[i] ?? ""));
+      commit();
+    },
+    tools: [
+      ["Cells", "Merge cells", merge], ["Cells", "Unmerge cells", () => unmerge()],
+      ["Conditional formatting", "Highlight: greater than", () => rule(">", "Greater than")], ["Conditional formatting", "Highlight: less than", () => rule("<", "Less than")], ["Conditional formatting", "Highlight: equal to", () => rule("=", "Equal to")], ["Conditional formatting", "Highlight: between", () => rule("between", "Between")], ["Conditional formatting", "Highlight: text contains", () => rule("contains", "Contains")], ["Conditional formatting", "Highlight: duplicates", () => rule("duplicate", "Duplicates")], ["Conditional formatting", "Highlight: above average", () => rule("above", "Above average")], ["Conditional formatting", "Colour scale", () => rule("scale", "Colour scale")], ["Conditional formatting", "Data bars", () => rule("bars", "Data bars")], ["Conditional formatting", "Clear all rules", () => { sheet().rules = []; commit(); }],
+      ["Data", "Pivot table", makePivot], ["Data", "Macros", macro],
+      ["Data", "Remove duplicate rows", () => { const g = range(), seen = new Set(); for (let r = g.r1; r <= g.r2; r++) { const key = []; for (let c = g.c1; c <= g.c2; c++) key.push(cellAt(addr(c, r))?.v ?? ""); const k = JSON.stringify(key); if (seen.has(k)) for (let c = g.c1; c <= g.c2; c++) delete sheet().cells[addr(c, r)]; seen.add(k); } commit(); }],
+      ["Data", "Split text into columns", async () => { const v = await ask("Split", [{ name: "sep", label: "Separator", value: "," }]); if (!v?.sep) return; const g = range(); for (let r = g.r1; r <= g.r2; r++) (cellAt(addr(g.c1, r))?.v || "").split(v.sep).forEach((x, i) => set(addr(g.c1 + i, r), x.trim())); commit(); }],
+      ["Data", "Transpose selection", () => { const g = range(), copy = []; each((a, c, r) => { copy.push([c - g.c1, r - g.r1, cellAt(a)]); delete sheet().cells[a]; }); for (const [c, r, cell] of copy) if (cell) sheet().cells[addr(g.c1 + r, g.r1 + c)] = cell; commit(); }],
+      ["Data", "Number series down the selection", () => { const g = range(); for (let r = g.r1; r <= g.r2; r++) set(addr(g.c1, r), String(r - g.r1 + 1)); commit(); }],
+    ],
+  };
   ribbon.append(
     group(btn("↶", "Undo", hist.undo), btn("↷", "Redo", hist.redo)),
     group(btn(el("b", {}, "B"), "Bold", () => toggle("b")), btn(el("i", {}, "I"), "Italic", () => toggle("i")), btn(el("u", {}, "U"), "Underline", () => toggle("u")),
@@ -390,5 +459,5 @@ export function mountSheets({ doc, view, ribbon, changed }) {
   view.append(el("div", { className: "fx" }, ref, bar), wrap, tabs, el("datalist", { id: "functions" }, FUNCTION_NAMES.map((n) => el("option", { value: `=${n}(` }))));
   build();
   wrap.focus();
-  return () => finish();
+  return { api, destroy: finish, refresh: () => { if (editing) return; book = doc.data; book.active = Math.min(book.active || 0, book.sheets.length - 1); value = evaluator(book); const keep = [{ ...cur }, { ...anchor }]; build(); [cur, anchor] = keep; paint(); } };
 }

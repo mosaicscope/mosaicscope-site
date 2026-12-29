@@ -1,7 +1,8 @@
 // Import and export of .docx, .xlsx and .pptx.
 import { zip, unzip } from "./zip.js";
-import { colName, parseAddr, literal, FErr, shiftFormula } from "./formula.js";
+import { parseAddr, literal, FErr, shiftFormula } from "./formula.js";
 import { dataURL } from "./ui.js";
+import { ruleStyle } from "./sheetx.js";
 
 const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 export const esc = (s) => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -44,7 +45,7 @@ const picture = (files, path) => {
 };
 
 /* ---------- Word ---------- */
-export async function toDocx(root) {
+export async function toDocx(root, meta = {}) {
   const images = [], links = [];
   const run = (text, f) => {
     const p = (f.b ? "<w:b/>" : "") + (f.i ? "<w:i/>" : "") + (f.s ? "<w:strike/>" : "") + (f.color ? `<w:color w:val="${f.color}"/>` : "") +
@@ -143,15 +144,19 @@ export async function toDocx(root) {
   const style = (id, name, size, extra = "", pPr = "") => `<w:style w:type="paragraph" w:styleId="${id}"${id === "Normal" ? ' w:default="1"' : ""}><w:name w:val="${name}"/>${id === "Normal" ? "" : '<w:basedOn w:val="Normal"/>'}<w:pPr>${pPr}</w:pPr><w:rPr>${extra}<w:sz w:val="${size}"/></w:rPr></w:style>`;
   const level = (i, fmt, text) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${text}"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`;
   const list = (id, fmt, text) => `<w:abstractNum w:abstractNumId="${id}">${Array.from({ length: 9 }, (_, i) => level(i, fmt, text(i))).join("")}</w:abstractNum>`;
+  const part = (tag, text, numbers) => X + `<w:${tag} ${NS}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">${esc(text || "")}${numbers ? " " : ""}</w:t></w:r>${numbers ? '<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>' : ""}</w:p></w:${tag}>`;
+  const extras = [meta.header && ["hdr", "header", part("hdr", meta.header)], (meta.footer || meta.numbers) && ["ftr", "footer", part("ftr", meta.footer, meta.numbers)]].filter(Boolean);
+  const refs = extras.map(([, kind]) => `<w:${kind}Reference w:type="default" r:id="${kind}"/>`).join("");
   const files = {
-    "[Content_Types].xml": types([["word/document.xml", "wordprocessingml.document.main"], ["word/styles.xml", "wordprocessingml.styles"], ["word/numbering.xml", "wordprocessingml.numbering"]]),
+    "[Content_Types].xml": types([...extras.map(([, kind]) => [`word/${kind}1.xml`, "wordprocessingml." + kind]), ["word/document.xml", "wordprocessingml.document.main"], ["word/styles.xml", "wordprocessingml.styles"], ["word/numbering.xml", "wordprocessingml.numbering"]]),
     "_rels/.rels": rels([["r1", "officeDocument", "word/document.xml"]]),
-    "word/document.xml": X + `<w:document ${NS}><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`,
+    "word/document.xml": X + `<w:document ${NS}><w:body>${body}<w:sectPr>${refs}<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`,
     "word/styles.xml": X + `<w:styles ${NS}>${style("Normal", "Normal", 22, '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>', '<w:spacing w:after="120"/>')}${[32, 28, 24, 22, 22, 22].map((s, i) => style("Heading" + (i + 1), "heading " + (i + 1), s + 4, "<w:b/>", `<w:outlineLvl w:val="${i}"/>`)).join("")}${style("Quote", "Quote", 22, '<w:i/><w:color w:val="555555"/>', '<w:ind w:left="720"/>')}${style("Code", "Code", 20, '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>')}</w:styles>`,
     "word/numbering.xml": X + `<w:numbering ${NS}>${list(1, "bullet", () => "•")}${list(2, "decimal", (i) => `%${i + 1}.`)}<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num></w:numbering>`,
-    "word/_rels/document.xml.rels": rels([["s", "styles", "styles.xml"], ["n", "numbering", "numbering.xml"],
+    "word/_rels/document.xml.rels": rels([["s", "styles", "styles.xml"], ["n", "numbering", "numbering.xml"], ...extras.map(([, kind]) => [kind, kind, kind + "1.xml"]),
       ...images.map((m, i) => ["img" + (i + 1), "image", `media/image${i + 1}.${m.ext}`]), ...links.map((l, i) => ["link" + (i + 1), "hyperlink", l, true])]),
   };
+  for (const [, kind, content] of extras) files[`word/${kind}1.xml`] = content;
   images.forEach((m, i) => (files[`word/media/image${i + 1}.${m.ext}`] = m.bytes));
   return zip(files);
 }
@@ -262,7 +267,10 @@ export function toXlsx(book, value) {
   const files = {};
   book.sheets.forEach((sheet, si) => {
     const rows = {};
-    for (const [a, cell] of Object.entries(sheet.cells)) {
+    const tint = ruleStyle(sheet.rules || [], (a) => (sheet.cells[a] ? value(si, a) : null));
+    for (const [a, raw] of Object.entries(sheet.cells)) {
+      const at_ = parseAddr(a), extra = at_ && tint(a, at_.c, at_.r)?.background;
+      const cell = extra && hex(extra) ? { ...raw, s: { ...raw.s, bg: extra } } : raw;
       const p = parseAddr(a);
       if (p) (rows[p.r] ||= []).push([p.c, a, cell]);
     }
@@ -277,7 +285,7 @@ export function toXlsx(book, value) {
       return formula ? `<c ${attr} t="str">${formula}<v>${esc(v)}</v></c>` : `<c ${attr} t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
     }).join("")}</row>`).join("");
     const cols = Object.entries(sheet.widths || {}).map(([c, w]) => `<col min="${+c + 1}" max="${+c + 1}" width="${(w / 7).toFixed(2)}" customWidth="1"/>`).join("");
-    files[`xl/worksheets/sheet${si + 1}.xml`] = X + `<worksheet ${MAIN}>${cols ? `<cols>${cols}</cols>` : ""}<sheetData>${data}</sheetData></worksheet>`;
+    files[`xl/worksheets/sheet${si + 1}.xml`] = X + `<worksheet ${MAIN}>${cols ? `<cols>${cols}</cols>` : ""}<sheetData>${data}</sheetData>${sheet.merges?.length ? `<mergeCells count="${sheet.merges.length}">${sheet.merges.map((m) => `<mergeCell ref="${esc(m)}"/>`).join("")}</mergeCells>` : ""}</worksheet>`;
   });
   const n = book.sheets.map((_, i) => i + 1);
   Object.assign(files, {
@@ -334,11 +342,10 @@ export async function fromXlsx(blob) {
       const s = styles[+at(c, "s") || 0];
       if (raw !== "" || s) cells[a] = s ? { v: raw, s: { ...s } } : { v: raw };
     }
-    return { name: at(entry, "name"), cells, widths };
+    return { name: at(entry, "name"), cells, widths, merges: all(doc, "mergeCell").map((m) => at(m, "ref")) };
   });
   return { sheets: sheets.length ? sheets : [{ name: "Sheet1", cells: {} }], active: 0 };
 }
-export { colName };
 
 /* ---------- PowerPoint ---------- */
 const EMU = 12700; // one slide pixel (960 x 540 canvas) is one point

@@ -1,0 +1,103 @@
+// Templates: 25 presentation outlines x 20 visual designs = 500 decks, plus documents and sheets.
+const K = (s) => s.split("|");
+// [name, subtitle, ...slides as "Title: point; point; point"]
+const OUTLINES = [
+  ["Startup pitch", "Investor presentation", "The problem: Who feels the pain; What it costs them today; Why current fixes fail", "Our solution: What we built; The one thing it does best; Before and after", "Market: Total addressable market; The segment we start with; Why now", "Product: How it works in three steps; What users love; What ships next", "Business model: Who pays and how much; Unit economics; Path to margin", "Traction: Users and revenue to date; Growth rate; Proof points", "Competition: Alternatives today; Where we win; What protects us", "Team: Founders and roles; Relevant experience; Key hires planned", "The ask: Amount raising; What it funds; Milestones it reaches"],
+  ["Business plan", "Plan for the next three years", "Executive summary: What we do; Where we are going; What we need", "Company: Mission; Structure and location; History to date", "Market analysis: Customers; Size and trends; Competitors", "Offer: Products and services; Pricing; Differentiators", "Marketing and sales: Channels; Sales process; Retention", "Operations: Suppliers and systems; People; Quality control", "Financials: Revenue forecast; Costs; Break-even point", "Risks: Main risks; How we reduce them; Fallback plan"],
+  ["Marketing plan", "Campaigns and channels", "Where we stand: Current performance; Brand position; Gaps", "Goals: Awareness target; Lead target; Revenue target", "Audience: Primary persona; What they care about; Where they spend time", "Message: Core promise; Proof; Tone of voice", "Channels: Owned; Earned; Paid", "Calendar: This quarter; Next quarter; Key dates", "Budget: Spend by channel; Tools and people; Reserve", "Measurement: Weekly metrics; Monthly review; Decision rules"],
+  ["Quarterly review", "Results and priorities", "Headlines: Biggest win; Biggest miss; One number that matters", "Targets against actuals: Revenue; Customers; Delivery", "What went well: Win one and why; Win two and why; What to repeat", "What did not: Miss and root cause; What we learned; What changes", "Customers: Feedback themes; Churn and retention; Notable stories", "Team: Hiring; Capacity; Morale", "Next quarter: Top three priorities; Owners; Measures of success", "Help needed: Decisions required; Resources; Dependencies"],
+  ["Project proposal", "Proposal for approval", "Background: Current situation; Why it matters; Who asked", "Objective: Outcome we want; Success measures; Out of scope", "Approach: Phase one; Phase two; Phase three", "Timeline: Start; Key milestones; Finish", "Team: Sponsor; Lead; Contributors", "Budget: People; Tools and suppliers; Contingency", "Risks: What could go wrong; Likelihood and impact; Mitigation", "Decision: What we ask you to approve; By when; What happens next"],
+  ["Project kickoff", "Getting started together", "Why this project: The problem; The opportunity; What done looks like", "Goals: Primary goal; Supporting goals; Non-goals", "Scope: Included; Excluded; Assumptions", "Roles: Who decides; Who does; Who is consulted", "Plan: Milestones; Dependencies; First two weeks", "Ways of working: Meetings; Channels; How we escalate", "Next steps: Actions this week; Owners; Due dates"],
+  ["Status report", "Progress update", "Summary: Overall status; Change since last time; Main concern", "Completed: Delivered item; Delivered item; Delivered item", "In progress: Work item and owner; Percentage done; Expected date", "Blockers: Blocker; Impact; Help needed", "Budget and schedule: Spent against plan; Days ahead or behind; Forecast", "Next period: Priorities; Milestones; Reviews"],
+  ["Research presentation", "Findings and implications", "Research question: What we asked; Why it matters; Hypothesis", "Background: Prior work; The gap; Our contribution", "Method: Design; Sample and data; Analysis", "Results: Main finding; Secondary finding; Surprises", "Discussion: What it means; Compared with prior work; Alternative explanations", "Limitations: Sample limits; Measurement limits; What we cannot claim", "Conclusion: Answer to the question; Implications; Future work", "References: Source one; Source two; Source three"],
+  ["Thesis defence", "Candidate presentation", "Motivation: The problem; Its significance; Research aims", "Literature: Main theories; Open debates; Where this sits", "Research design: Questions; Methodology; Ethics", "Findings one: Evidence; Interpretation; Link to aim", "Findings two: Evidence; Interpretation; Link to aim", "Contribution: Theoretical; Practical; Methodological", "Limitations and future work: Boundaries; Next studies; Open questions", "Thank you: Acknowledgements; Contact; Questions"],
+  ["Lesson plan", "Class presentation", "Learning goals: You will know; You will be able to; You will understand", "Warm up: Quick question; Think for one minute; Share with a partner", "Key idea: Definition; Example; Non-example", "Worked example: Step one; Step two; Check the answer", "Your turn: Task; Time limit; What to hand in", "Discuss: What was hard; What surprised you; Where this is used", "Wrap up: Three things learned; One question left; Homework"],
+  ["Workshop", "Facilitated session", "Welcome: Purpose today; Agenda; Ground rules", "Warm up: Introductions; One hope; One worry", "Understand: What we know; What we assume; What we need", "Ideate: Work alone first; Share in pairs; Cluster ideas", "Decide: Criteria; Vote; Pick the top three", "Act: Action; Owner; First step", "Close: What we agreed; Follow up date; Feedback"],
+  ["Case study", "Client success story", "The client: Who they are; Industry and size; Their goal", "The challenge: What was not working; Cost of the problem; Constraints", "What we did: Discovery; Delivery; Adoption", "Results: Headline number; Second number; What changed for people", "In their words: Quote from the client; Name and role; Date", "What you can take: Lesson one; Lesson two; How to start"],
+  ["Sales proposal", "Prepared for your team", "Your priorities: What you told us; The stakes; Desired outcome", "Our recommendation: The solution; Why it fits; What is included", "How it works: Onboarding; Daily use; Support", "Value: Time saved; Cost avoided; Revenue gained", "Proof: Similar customers; Results they saw; References", "Investment: Price options; What each includes; Terms", "Next steps: Confirm scope; Sign; Kick off date"],
+  ["Product launch", "Go to market", "The announcement: Product name; One sentence promise; Launch date", "Customer: Who it is for; Their job to be done; Why they switch", "Features: Feature and benefit; Feature and benefit; Feature and benefit", "Pricing: Tiers; Launch offer; Availability", "Launch plan: Tease; Launch day; Sustain", "Enablement: Sales kit; Support readiness; FAQ", "Success: First week target; First quarter target; How we track"],
+  ["Portfolio", "Selected work", "About: Who I am; What I do; What I care about", "Project one: Brief; My role; Outcome", "Project two: Brief; My role; Outcome", "Project three: Brief; My role; Outcome", "Skills: Craft; Tools; Ways of working", "Kind words: Testimonial; Testimonial; Awards", "Contact: Email; Website; Availability"],
+  ["Company profile", "Who we are", "Our story: How we began; What we believe; Where we are now", "What we do: Service one; Service two; Service three", "Who we serve: Sectors; Typical client; Locations", "Why us: Strength; Strength; Strength", "Numbers: Years operating; Clients served; Team size", "People: Leadership; Specialists; Partners", "Work with us: How to start; What to expect; Contact"],
+  ["Team onboarding", "Welcome aboard", "Welcome: Our mission; How your role helps; Who to ask", "Our values: Value and behaviour; Value and behaviour; Value and behaviour", "How we work: Hours and tools; Meetings; Feedback", "Your first week: Accounts and setup; People to meet; First task", "Your first month: Learn; Contribute; Check in", "Your first quarter: Own an area; Goals; Review"],
+  ["Annual report", "The year in review", "Letter: The year in one line; Thank you; Looking ahead", "Highlights: Milestone; Milestone; Milestone", "Financial summary: Income; Expenses; Reserves", "Impact: People reached; Stories; Outcomes", "Operations: Improvements; Team; Partners", "Governance: Board; Risk; Compliance", "Next year: Goals; Investments; Invitation"],
+  ["Strategy", "Where we play and how we win", "Vision: The future we want; Why us; Time horizon", "Diagnosis: Strengths; Weaknesses; Forces around us", "Choices: Markets we choose; Markets we leave; Advantage", "Pillars: Pillar one; Pillar two; Pillar three", "Roadmap: Now; Next; Later", "Measures: North star; Leading indicators; Guardrails", "Commitments: Funding; Owners; Review rhythm"],
+  ["Financial review", "Numbers and outlook", "Overview: Revenue; Margin; Cash", "Revenue: By product; By region; Trend", "Costs: Fixed; Variable; Savings", "Cash flow: Operating; Investing; Runway", "Forecast: Base case; Upside; Downside", "Actions: Decision; Owner; Date"],
+  ["Event plan", "Planning overview", "The event: Purpose; Date and venue; Audience", "Programme: Morning; Afternoon; Evening", "Speakers and suppliers: Confirmed; Pending; Backup", "Promotion: Invitations; Social posts; Reminders", "Budget: Venue; Catering; Extras", "On the day: Run sheet; Roles; Safety", "After: Thank you notes; Feedback; Review"],
+  ["Nonprofit appeal", "Join us", "The need: Who is affected; The scale; A story", "Our work: Programme; Programme; Programme", "Impact: Results so far; Cost per outcome; Voices", "The gap: What is unfunded; Why now; The cost of waiting", "Your part: Give; Volunteer; Share", "Accountability: Where money goes; Reporting; Contact"],
+  ["Retrospective", "Learning from the work", "Set the stage: Period covered; Goal of today; Safety first", "Timeline: Key moments; Highs; Lows", "Keep: Habit; Habit; Habit", "Change: Friction; Cause; Experiment", "Actions: Action and owner; Action and owner; Check date"],
+  ["Book report", "Reading and reflection", "The book: Title and author; Genre; Why I chose it", "Summary: Beginning; Middle; End", "Characters: Main character; Turning point; Growth", "Themes: Theme and example; Theme and example; Message", "My view: What worked; What did not; Who should read it"],
+  ["Wedding", "Our celebration", "Our story: How we met; The proposal; What comes next", "The day: Ceremony time and place; Reception; Dress code", "Wedding party: Family; Friends; Thank you", "Travel: Getting there; Places to stay; Parking", "RSVP: Reply date; Dietary needs; Contact"],
+];
+// [name, background, text, accent, second accent, layout]
+const DESIGNS = [
+  "Midnight|#0f172a|#f8fafc|#38bdf8|#1e293b|band", "Paper|#faf7f0|#1f2933|#b45309|#efe6d5|side", "Ember|#1c1210|#fdf0e7|#f97316|#3b1f18|corner", "Ocean|#06283d|#eef8ff|#1cc5dc|#0f3d5c|split",
+  "Forest|#12241b|#eef5ee|#84cc16|#1f3a2b|rule", "Orchid|#2a1838|#fbf4ff|#d18cff|#43285a|corner", "Slate|#f1f5f9|#0f172a|#2563eb|#dbe4f0|band", "Rose|#fff5f6|#3b0d18|#e11d48|#ffe0e6|side",
+  "Sand|#f3ead9|#3f2f1e|#c2702b|#e6d5b5|split", "Mono|#ffffff|#111111|#111111|#eeeeee|rule", "Noir|#0b0b0b|#f5f5f5|#facc15|#1c1c1c|side", "Mint|#effcf6|#0f3d30|#10b981|#d3f4e5|corner",
+  "Royal|#111a4a|#f4f6ff|#fbbf24|#202c6e|band", "Terracotta|#f8efe9|#40241a|#c4542d|#efd9cd|rule", "Arctic|#eef7fb|#10303f|#0891b2|#d5ecf5|split", "Grape|#f7f3ff|#2b1b56|#7c3aed|#e9defe|band",
+  "Graphite|#23262d|#eceff4|#22d3ee|#2f333c|rule", "Citrus|#fffdea|#2d2a0c|#ca8a04|#fbf2b8|corner", "Coral|#fff4ee|#3a1c14|#ff6b4a|#ffe1d5|split", "Ink|#0e0b0a|#eee4d3|#f6b62c|#1a1412|side",
+].map((d) => { const [name, bg, fg, accent, soft, layout] = K(d); return { name, bg, fg, accent, soft, layout }; });
+
+const rect = (x, y, w, h, fill, type = "rect") => ({ type, text: "", x, y, w, h, size: 20, fill });
+const txt = (text, x, y, w, h, size, color, more) => ({ type: "text", text, x, y, w, h, size, color, align: "left", ...more });
+function decor(d, cover) {
+  if (d.layout === "band") return [rect(0, 0, 960, cover ? 130 : 14, d.accent), ...(cover ? [rect(0, 500, 960, 40, d.soft)] : [])];
+  if (d.layout === "side") return [rect(0, 0, cover ? 300 : 24, 540, d.accent)];
+  if (d.layout === "corner") return [rect(720, -120, 360, 360, d.soft, "ellipse"), rect(cover ? 640 : 858, cover ? 330 : 402, cover ? 260 : 64, cover ? 260 : 64, d.accent, "ellipse")];
+  if (d.layout === "split") return cover ? [rect(600, 0, 360, 540, d.soft), rect(600, 250, 360, 10, d.accent)] : [rect(0, 0, 960, 120, d.soft)];
+  return [rect(60, cover ? 345 : 118, cover ? 220 : 120, 8, d.accent)];
+}
+export function buildDeck(outline, design) {
+  const [name, sub, ...pages] = OUTLINES[outline], d = DESIGNS[design];
+  const left = d.layout === "side" ? 340 : 60;
+  const cover = { bg: d.bg, transition: "fade", notes: `Introduce yourself, then say why this ${name.toLowerCase()} matters to this audience.`,
+    els: [...decor(d, true), txt(name, left, 180, d.layout === "split" ? 520 : 940 - left - 60, 150, 54, d.fg, { bold: true }), txt(sub + "\nYour name · Date", left, 370, 500, 100, 22, d.fg)] };
+  const slides = pages.map((p, i) => {
+    const [title, rest] = p.split(": "), points = rest.split("; ");
+    const x = d.layout === "side" ? 70 : 60;
+    const base = [...decor(d, false), txt(title, x, 34, 780, 76, 36, d.fg, { bold: true }), txt(String(i + 2), 880, 495, 60, 30, 14, d.fg, { align: "right" })];
+    // alternate between a list and three cards so a deck does not feel repetitive
+    const body = i % 3 === 2 && points.length === 3
+      ? points.flatMap((pt, j) => [rect(x + j * 290, 180, 260, 250, d.soft), rect(x + j * 290, 180, 260, 8, d.accent), txt(String(j + 1), x + j * 290 + 16, 205, 80, 60, 40, d.accent, { bold: true }), txt(pt, x + j * 290 + 16, 280, 228, 130, 22, d.fg)])
+      : [txt(points.map((pt) => "•  " + pt).join("\n\n"), x, 150, 800, 330, 26, d.fg)];
+    return { bg: d.bg, transition: "fade", els: [...base, ...body], notes: `${title}: cover ${points.join(", ").toLowerCase()}.` };
+  });
+  const end = { bg: d.bg, transition: "fade", notes: "", els: [...decor(d, true), txt("Thank you", left, 200, 540, 110, 54, d.fg, { bold: true }), txt("Questions?\nname@example.com", left, 370, 500, 100, 22, d.fg)] };
+  return { slides: [cover, ...slides, end] };
+}
+export const DECKS = OUTLINES.flatMap((o, i) => DESIGNS.map((d, j) => ({ name: `${o[0]} · ${d.name}`, outline: o[0], design: d.name, colors: [d.bg, d.fg, d.accent], build: () => buildDeck(i, j) })));
+
+const h = (tag, list) => list.map((x) => `<${tag}>${x}</${tag}>`).join("");
+const page = (title, sections) => `<h1>${title}</h1>` + sections.map((s) => { const [head, body] = s.split(": "); return `<h2>${head}</h2>` + (body.includes("; ") ? `<ul>${h("li", body.split("; "))}</ul>` : `<p>${body}</p>`); }).join("");
+export const DOCS = [
+  ["Résumé", "Summary: Two lines on who you are and what you do best.", "Experience: Job title, company, dates; What you achieved, with a number; What you built or led", "Education: Qualification, school, year", "Skills: Skill; Skill; Skill"],
+  ["Cover letter", "Greeting: Dear Hiring Manager,", "Why this role: Say what drew you to it.", "Why me: One strong example of results; One skill they asked for", "Close: Thank you for your time. I look forward to hearing from you."],
+  ["Formal letter", "Date and address: Your address, date, their address.", "Greeting: Dear Sir or Madam,", "Body: State your purpose in the first sentence.", "Sign off: Yours faithfully,"],
+  ["Meeting minutes", "Meeting: Title, date, attendees.", "Agenda: Item; Item", "Decisions: Decision and reason; Decision and reason", "Actions: Who, what, by when; Who, what, by when"],
+  ["Essay", "Introduction: Context and your thesis.", "Argument one: Claim, evidence, analysis.", "Argument two: Claim, evidence, analysis.", "Counterargument: The best case against you, and your answer.", "Conclusion: What follows from your thesis.", "References: Add citations from the Research panel."],
+  ["Research paper", "Abstract: 150 to 250 words.", "Introduction: Problem, gap and aim.", "Literature review: What is known.", "Method: What you did and why.", "Results: What you found.", "Discussion: What it means and its limits.", "Conclusion: The answer and what is next.", "References: Add citations from the Research panel."],
+  ["Lab report", "Aim: The question tested.", "Hypothesis: What you expected.", "Method: Step; Step; Step", "Results: Table and observations.", "Conclusion: Was the hypothesis supported?"],
+  ["Project plan", "Goal: The outcome.", "Scope: Included; Excluded", "Milestones: Milestone and date; Milestone and date", "Risks: Risk and response; Risk and response"],
+  ["Business report", "Executive summary: The answer first.", "Background: How we got here.", "Findings: Finding; Finding", "Recommendations: Recommendation; Recommendation"],
+  ["Press release", "Headline: The news in one line.", "Lead: Who, what, when, where, why.", "Quote: A named person on why it matters.", "About: One paragraph on the organisation.", "Contact: Name, email, phone."],
+  ["Blog post", "Hook: Start with a question or a surprise.", "The idea: Explain it plainly.", "How to do it: Step; Step; Step", "Takeaway: What the reader should do now."],
+  ["Invoice letter", "From: Your business details.", "To: Client details.", "Items: Description and amount; Description and amount", "Payment: Due date and account."],
+  ["Agreement outline", "Parties: Who is agreeing.", "Services: What will be done.", "Payment: Amount and timing.", "Term: Start, end and notice.", "Note: Have a lawyer check any contract before signing."],
+  ["Study notes", "Topic: What this covers.", "Key terms: Term and meaning; Term and meaning", "Summary: In your own words.", "Questions: What is still unclear?"],
+  ["Recipe", "Serves and time: 4 people, 30 minutes.", "Ingredients: Ingredient; Ingredient", "Method: Step; Step"],
+  ["Story", "Opening: A person, a place, a problem.", "Middle: Things get harder.", "Ending: What changes."],
+].map(([name, ...s]) => ({ name, build: () => ({ html: page(name, s) }) }));
+
+const sheet = (rows) => { const cells = {}; rows.forEach((r, i) => r.forEach((v, c) => { if (v !== "") cells[String.fromCharCode(65 + c) + (i + 1)] = i ? { v: String(v) } : { v: String(v), s: { b: true, bg: "#dff3e6" } }; })); return { sheets: [{ name: "Sheet1", cells, widths: { 0: 180 } }], active: 0 }; };
+const sumRow = (n, cols) => ["Total", ...cols.map((c) => (c ? `=SUM(${c}2:${c}${n})` : ""))];
+export const SHEETS = [
+  ["Monthly budget", [["Category", "Planned", "Actual", "Difference"], ...["Rent", "Food", "Transport", "Power", "Savings"].map((x, i) => [x, 0, 0, `=B${i + 2}-C${i + 2}`]), sumRow(6, ["B", "C", "D"])]],
+  ["Invoice", [["Item", "Quantity", "Price", "Amount"], ...[1, 2, 3, 4].map((i) => ["Item " + i, 1, 0, `=B${i + 1}*C${i + 1}`]), ["Subtotal", "", "", "=SUM(D2:D5)"], ["Tax 15%", "", "", "=ROUND(D6*0.15,2)"], ["Total", "", "", "=D6+D7"]]],
+  ["Timesheet", [["Day", "Start", "Finish", "Hours"], ...["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"].map((d, i) => [d, 9, 17, `=C${i + 2}-B${i + 2}`]), sumRow(6, ["", "", "D"])]],
+  ["Gradebook", [["Student", "Test 1", "Test 2", "Average", "Result"], ...[1, 2, 3, 4, 5].map((i) => ["Student " + i, 70, 80, `=AVERAGE(B${i + 1}:C${i + 1})`, `=IF(D${i + 1}>=50,"Pass","Fail")`])]],
+  ["Sales tracker", [["Month", "Target", "Sales", "% of target"], ...["Jan", "Feb", "Mar", "Apr", "May", "Jun"].map((m, i) => [m, 1000, 900 + i * 60, `=ROUND(C${i + 2}/B${i + 2}*100,1)`]), sumRow(7, ["B", "C"])]],
+  ["Inventory", [["Item", "In stock", "Reorder at", "Order?"], ...[1, 2, 3, 4].map((i) => ["Item " + i, i * 5, 8, `=IF(B${i + 1}<=C${i + 1},"Yes","No")`])]],
+  ["Project tracker", [["Task", "Owner", "Due", "Status"], ["Plan", "", "", "Done"], ["Build", "", "", "Doing"], ["Test", "", "", "To do"]]],
+  ["Expense claim", [["Date", "Description", "Amount"], ["", "", 0], ["", "", 0], ["", "", 0], ["Total", "", "=SUM(C2:C4)"]]],
+  ["Loan calculator", [["Item", "Value"], ["Amount", 10000], ["Yearly rate %", 7], ["Months", 36], ["Monthly payment", "=ROUND(B2*(B3/1200)/(1-(1+B3/1200)^-B4),2)"], ["Total paid", "=B5*B4"], ["Interest", "=B6-B2"]]],
+  ["Habit tracker", [["Habit", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Count"], ...["Exercise", "Read", "Sleep early"].map((x, i) => [x, "", "", "", "", "", "", "", `=COUNTA(B${i + 2}:H${i + 2})`])]],
+].map(([name, rows]) => ({ name, build: () => sheet(rows) }));

@@ -1,18 +1,48 @@
 # Mosaic Office
 
-Documents (Write), spreadsheets (Sheets) and presentations (Slides) at `/office/`. Plain ES modules, no build step, no dependencies.
+Documents, spreadsheets, presentations and a calendar at `/office/`, with a writing companion called Tui. Plain ES modules, no build step.
 
-## Turning on cloud sync
-In Cloudflare: create a KV namespace, then Workers & Pages -> this project -> Settings -> Bindings -> add it as `OFFICE`, and redeploy.
-Without it everything else works and files stay in the browser.
+## Tui's brains
+Choose under Assistant -> Tui -> Controls. You can rename it there.
 
-- A secret sync code is the only key. Files are encrypted in the browser; the server never sees the code or the contents. A lost code cannot be recovered.
-- There are no accounts, so anyone can create a workspace on your site. Limits are 4 MB per file and 300 files per workspace; there is no limit on the number of workspaces, and writes count against your Cloudflare KV quota.
-- KV can take about a minute to show a change on another device.
+| Brain | What it needs | What it does |
+|---|---|---|
+| Built in (default) | nothing | Spelling, grammar, style, summaries, tidying, formulas, research look-ups. Rules and statistics, not a language model, so it cannot write new prose. |
+| My local model | a GGUF model served on your computer | Full writing help, on your own hardware. |
+| My own AI server | an https address | Receives `{task,text,instruction,context,search,image,name,style}` by POST and returns `{"text":"…","sources":[{"title":"…","url":"https://…"}]}`. |
+| Gemini | `GEMINI_API_KEY` and `AI_ACCESS_CODE` secrets on the Pages project | Uses `/api/office-ai`. `GEMINI_MODEL` changes the model. |
+
+### Running a GGUF model
+Start any OpenAI-compatible server, then pick it in Controls and press "Connect and list models".
+
+    llama-server -m your-model.gguf --port 8080      # llama.cpp, http://localhost:8080/v1
+    LM Studio: start the local server and turn CORS on  # http://localhost:1234/v1
+    OLLAMA_ORIGINS=https://your-site ollama serve       # http://localhost:11434/v1
+
+Your browser may ask permission for the site to reach your computer; allow it. Some browsers (Safari) block https pages from calling `http://localhost`.
+Reading pictures needs a vision model. Models under about 3B parameters will struggle with the slide and table tasks, which need exact formats.
+
+## Cloud
+Create a KV namespace, bind it to the Pages project as `OFFICE`, and redeploy. This turns on sync, accounts and share links. Without it files stay in the browser.
+
+- Files are encrypted in the browser. An account is a name and password turned into a key on your device: there is no reset.
+- Anyone can create a workspace on your site. Limits are 4 MB per file and 300 files per workspace; the number of workspaces is not limited and writes count against your KV quota.
+
+## Live co-editing (extra step, not yet tried on Cloudflare)
+Deploy the room worker, then bind its Durable Object to the Pages project as `ROOMS` (class `Room`).
+
+    npx wrangler deploy -c office/collab-worker/wrangler.toml
+
+The last change to a paragraph, cell or slide wins.
 
 ## Test
-    node --test evolve/test/office.test.mjs
+    node --test evolve/test/office*.test.mjs
 
-## Not built
-Live co-editing, sharing by link, accounts, macros/VBA, pivot tables, tracked changes, comments, footnotes, headers and footers, merged cells, conditional formatting, per-object animations, mail and calendar.
-Opening a Microsoft Office file keeps text, basic formatting, lists, tables, pictures, formulas and simple shapes; other features are dropped, so keep the original file.
+## Limits
+- Microsoft files keep text, basic formatting, lists, tables, pictures, formulas and simple shapes. Keep the original.
+- Old binary `.doc/.xls/.ppt` files give up their text only. Scanned PDFs need a connected AI to read them.
+- No mail inbox. No VBA: macros are a small command list.
+- The 500 slide templates are 25 outlines in 20 designs.
+
+## Third-party
+`vendor/` is pdf.js (Apache 2.0). `lang/words.txt` is from `wordlist-english` (MIT).

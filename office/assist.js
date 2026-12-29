@@ -1,0 +1,274 @@
+// The quiet companion: underlines, next-word suggestions, and a side panel for checks, research and AI.
+import { el } from "./ui.js";
+import * as W from "./writing.js";
+import { SOURCES, STYLES, cite, inText } from "./research.js";
+import { askAI, controls, setControls, listModels } from "./ai.js";
+import { esc } from "./ooxml.js";
+
+const pref = (k, d) => (localStorage.getItem("mosaic-office-" + k) ?? d) === "1";
+export const prefs = { predict: pref("predict", "1"), underline: pref("underline", "1"), autocorrect: pref("autocorrect", "0"), suggest: pref("suggest", "0"), busyOnly: pref("busyOnly", "0") };
+export const setPref = (k, v) => { prefs[k] = v; localStorage.setItem("mosaic-office-" + k, v ? "1" : "0"); };
+const TYPOS = { teh: "the", adn: "and", recieve: "receive", seperate: "separate", definately: "definitely", occured: "occurred", wich: "which", thier: "their", becuase: "because", wiht: "with", taht: "that", untill: "until", enviroment: "environment", goverment: "government", i: "I" };
+
+const BLOCKS = "p,li,h1,h2,h3,h4,h5,h6,td,th,blockquote,pre,div";
+// Text of each innermost block, with a map back to its text nodes.
+function blocks(page) {
+  const out = [];
+  for (const b of page.querySelectorAll(BLOCKS)) {
+    if (b.querySelector(BLOCKS) || b.closest("pre,nav")) continue;
+    const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), nodes = [];
+    let text = "";
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) { nodes.push([text.length, n]); text += n.data; }
+    if (text.trim()) out.push({ text, nodes });
+  }
+  return out;
+}
+function rangeOf(block, at, length) {
+  const point = (i) => { const [start, node] = block.nodes.findLast(([s, n]) => s <= i && i <= s + n.length) || block.nodes[0]; return [node, Math.min(node.length, i - start)]; };
+  const r = document.createRange();
+  r.setStart(...point(at)); r.setEnd(...point(at + length));
+  return r;
+}
+
+export function assistant({ panel, getApi, getDoc }) {
+  let page = null, problems = [], checkTimer = 0, idle = 0, chip = null, offer = "", tab = "check", lastKey = "", results = [], answer = null, settings = false, styleName = "APA", badge = null, ghostTimer = 0;
+  const paint = () => {
+    if (!CSS.highlights) return;
+    for (const type of ["spelling", "grammar", "style"]) {
+      const ranges = prefs.underline ? problems.filter((p) => p.type === type).map((p) => p.range) : [];
+      if (ranges.length) CSS.highlights.set(type, new Highlight(...ranges)); else CSS.highlights.delete(type);
+    }
+  };
+  const run = () => {
+    problems = [];
+    if (page && W.ready()) for (const b of blocks(page)) for (const p of W.check(b.text)) problems.push({ ...p, word: b.text.slice(p.at, p.at + p.length), range: rangeOf(b, p.at, p.length) });
+    paint();
+    if (!panel.hidden && tab === "check") draw();
+  };
+  const recheck = () => { clearTimeout(checkTimer); checkTimer = setTimeout(run, 500); };
+  const apply = (p, text) => {
+    page.focus();
+    const s = getSelection();
+    s.removeAllRanges(); s.addRange(p.range);
+    document.execCommand(text ? "insertText" : "delete", false, text);
+    page.dispatchEvent(new Event("input"));
+    hidePop(); run();
+  };
+
+  /* popup on an underlined word */
+  const pop = el("div", { className: "pop", hidden: true });
+  document.body.append(pop);
+  const hidePop = () => (pop.hidden = true);
+  function onClick(e) {
+    const s = getSelection();
+    if (!prefs.underline || !s.isCollapsed) return hidePop();
+    const p = problems.find((x) => x.range.isPointInRange(s.anchorNode, s.anchorOffset));
+    if (!p) return hidePop();
+    const fixes = p.type === "spelling" ? W.suggest(p.word) : p.fix;
+    const b = (label, fn, cls) => el("button", { className: cls, onmousedown: (ev) => ev.preventDefault(), onclick: fn }, label);
+    pop.replaceChildren(el("p", {}, p.message), ...fixes.map((f) => b(f || "Delete it", () => apply(p, f), "primary")),
+      ...(p.type === "spelling" ? [b("Add to my dictionary", () => { W.addWord(p.word); hidePop(); run(); }), b("Ignore", () => { W.ignoreWord(p.word); hidePop(); run(); })] : []));
+    pop.hidden = false;
+    pop.style.left = Math.min(e.clientX, innerWidth - 260) + "px";
+    pop.style.top = Math.min(e.clientY + 14, innerHeight - pop.offsetHeight - 8) + "px";
+  }
+
+  /* next word */
+  const hideChip = () => { clearTimeout(ghostTimer); chip?.remove(); chip = null; offer = ""; };
+  const before = () => {
+    const s = getSelection();
+    if (!s.isCollapsed || !page?.contains(s.anchorNode) || s.anchorNode.nodeType !== 3) return null;
+    const after = s.anchorNode.data.slice(s.anchorOffset);
+    return /^[\p{L}]/u.test(after) ? null : s.anchorNode.data.slice(0, s.anchorOffset);
+  };
+  function predict() {
+    hideChip();
+    const text = before();
+    if (!prefs.predict || text == null) return;
+    const part = /[\p{L}'’]+$/u.exec(text)?.[0];
+    if (part) { const w = part.length > 2 && W.complete(part, 1)[0]; if (w) offer = w.slice(part.length); }
+    else if (/\s$/.test(text)) offer = W.predict(text);
+    if (offer) return showGhost();
+    if (controls.brain === "local" && controls.ghost && /[.!?,]?\s$/.test(text)) ghostTimer = setTimeout(async () => {
+      try {
+        const { text: more } = await askAI("continue", text.slice(-1500), { maxTokens: 32 });
+        if (before() !== text) return;
+        offer = more.split("\n")[0].trim();
+        if (offer) showGhost();
+      } catch { /* stay quiet: suggestions are a bonus */ }
+    }, 900);
+  }
+  function showGhost() {
+    const rect = getSelection().getRangeAt(0).getBoundingClientRect();
+    if (!rect.height) return (offer = "");
+    chip = el("span", { className: "ghost" }, offer, el("kbd", {}, "Tab"));
+    document.body.append(chip);
+    chip.style.left = Math.min(rect.right + 2, innerWidth - chip.offsetWidth - 8) + "px";
+    chip.style.top = rect.bottom + 2 + "px";
+  }
+  function onKeydown(e) {
+    if (e.key === "Tab" && offer) { e.preventDefault(); e.stopImmediatePropagation(); document.execCommand("insertText", false, offer + " "); hideChip(); }
+    else if (e.key === "Escape") { hideChip(); hidePop(); }
+    else if (e.key === " " || e.key === "Enter") {
+      const text = before(), word = text && /\S+$/.exec(text)?.[0];
+      if (!word) return;
+      const swap = W.memory.snippets[word] ?? (prefs.autocorrect && Object.hasOwn(TYPOS, word.toLowerCase()) ? TYPOS[word.toLowerCase()] : null);
+      if (swap == null || swap === word) return;
+      const s = getSelection(), r = document.createRange();
+      r.setStart(s.anchorNode, s.anchorOffset - word.length); r.setEnd(s.anchorNode, s.anchorOffset);
+      s.removeAllRanges(); s.addRange(r);
+      document.execCommand("insertText", false, word[0] === word[0].toUpperCase() && !W.memory.snippets[word] ? swap[0].toUpperCase() + swap.slice(1) : swap);
+    }
+  }
+  function onInput() {
+    hidePop(); recheck(); predict();
+    W.memory.hours[new Date().getHours()]++;
+    clearTimeout(idle);
+    idle = setTimeout(() => { if (page && controls.learn) W.learn(lastLine()); autoResearch(); }, 8000);
+  }
+  // only the paragraph being written, so the same text is not learned again and again
+  const lastLine = () => getSelection().anchorNode?.parentElement?.closest(BLOCKS)?.textContent || "";
+
+  /* research */
+  const busyHour = () => { const top = [...W.memory.hours].sort((a, b) => b - a)[5]; return W.memory.hours[new Date().getHours()] >= Math.max(1, top); };
+  async function search(q, source = "papers") {
+    results = [{ kind: "note", title: "Searching…" }]; draw();
+    try { results = await SOURCES[source](q); if (!results.length) results = [{ kind: "note", title: "Nothing found." }]; }
+    catch (e) { results = [{ kind: "note", title: e.message }]; }
+    draw();
+  }
+  async function autoResearch() {
+    const api = getApi();
+    if (!prefs.suggest || !api || (prefs.busyOnly && !busyHour())) return;
+    const keys = W.keywords(api.text().slice(-1500), 4).join(" ");
+    if (!keys || keys === lastKey || W.wordsOf(api.text()).length < 30) return;
+    lastKey = keys;
+    try { results = await SOURCES.papers(keys); } catch { return; }
+    if (panel.hidden) badge?.classList.add("new"); else draw();
+  }
+  const addSource = (s) => {
+    const doc = getDoc(), api = getApi();
+    (doc.data.sources ||= []).some((x) => x.url === s.url) || doc.data.sources.push(s);
+    api.insert(inText(s));
+  };
+  function bibliography() {
+    const list = [...(getDoc().data.sources || [])].sort((a, b) => cite(a).localeCompare(cite(b)));
+    if (list.length) getApi().insertHTML(`<h2>References</h2>${list.map((s) => `<p>${esc(cite(s, styleName))}</p>`).join("")}`);
+  }
+  const card = (s) => s.kind === "note" ? el("p", { className: "dim" }, s.title) : el("article", {},
+    el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.title),
+    el("p", { className: "dim" }, [s.authors.slice(0, 3).map((a) => a[0]).join(", "), s.year, s.venue, s.cited != null && `cited ${s.cited}`].filter(Boolean).join(" · ")),
+    s.summary && el("p", {}, s.summary),
+    el("button", { onclick: () => addSource(s) }, "Cite here"), " ", el("button", { onclick: () => navigator.clipboard.writeText(cite(s, styleName)) }, "Copy reference"));
+
+  /* AI */
+  async function ai(api, task, instruction = "") {
+    open("ai");
+    const picked = api.selection();
+    const text = picked || (task === "continue" ? api.text().slice(-3000) : task === "answer" ? W.sentencesOf(api.text()).filter((s) => s.endsWith("?")).at(-1) || api.text().slice(-500) : api.text());
+    if (!text.trim()) return ((answer = { error: "Write or select something first." }), draw());
+    answer = { busy: true }; draw();
+    try { answer = { ...(await askAI(task, text, { instruction, context: api.text().slice(0, 6000), search: ["answer", "factcheck"].includes(task) })), task, picked }; }
+    catch (e) { answer = { error: e.message }; }
+    draw();
+  }
+  function controlsView() {
+    const field = (label, node) => el("label", {}, label, node);
+    const choose = (key, options) => { const n = el("select", { onchange: () => { setControls({ [key]: n.value, ...(key === "brain" ? { key: "" } : {}) }); draw(); } }, options.map(([v, t]) => el("option", { value: v, selected: controls[key] === v }, t))); return n; };
+    const text = (key, type, placeholder) => { const n = el("input", { type, placeholder, value: controls[key], onchange: () => { setControls({ [key]: n.value.trim() }); } }); return n; };
+    const box = (checked, label, onchange) => el("label", { className: "check" }, el("input", { type: "checkbox", checked, onchange: (e) => onchange(e.target.checked) }), label);
+    return [el("h3", {}, "Controls"),
+      field("Name", text("name", "text", "Tui")),
+      field("Brain", choose("brain", [["builtin", "Built in (private, no key)"], ["local", "My local model (GGUF)"], ["own", "My own AI server"], ["gemini", "Gemini (this site's key)"]])),
+      ...(controls.brain === "local" ? localControls(field, text, box) : []),
+      controls.brain === "own" && field("Server address", text("url", "url", "https://…")),
+      (controls.brain === "own" || controls.brain === "gemini") && field(controls.brain === "own" ? "Server key (optional)" : "Access code", text("key", "password", "")),
+      el("p", { className: "dim" }, controls.brain === "local" ? "Your text goes only to the model on your computer. Research searches send a few key words to Wikipedia and Crossref." : controls.brain === "builtin" ? "I run on this device. I can check, tidy, summarise, search and build from what you give me, but I cannot write brand new prose." : "Your text is sent there only when you ask me for something."),
+      field("Tone", choose("tone", ["natural", "formal", "friendly", "academic", "persuasive"].map((t) => [t, t]))),
+      box(controls.learn, "Learn how I write (stays on this device)", (v) => setControls({ learn: v })),
+      box(prefs.predict, "Suggest words and phrases as I type", (v) => setPref("predict", v)),
+      box(prefs.underline, "Underline spelling, grammar and style", (v) => { setPref("underline", v); run(); }),
+      box(prefs.autocorrect, "Fix common typos automatically", (v) => setPref("autocorrect", v)),
+      box(prefs.suggest, "Look up sources while I write", (v) => setPref("suggest", v)),
+      el("button", { onclick: () => { W.forgetAll(); run(); draw(); } }, "Forget what you have learned"), " ",
+      el("button", { className: "primary", onclick: () => { settings = false; draw(); } }, "Done")];
+  }
+  function localControls(field, text, box) {
+    const picker = el("select", { "aria-label": "Model", onchange: () => setControls({ model: picker.value }) }, el("option", { value: controls.model }, controls.model || "Whatever is loaded"));
+    const note = el("p", { className: "dim" }, "Start a server, for example: llama-server -m yourmodel.gguf --port 8080");
+    const load = async () => {
+      try { const ids = await listModels(); picker.replaceChildren(...["", ...ids].map((m) => el("option", { value: m, selected: m === controls.model }, m || "Whatever is loaded"))); note.textContent = `Connected. ${ids.length} model${ids.length === 1 ? "" : "s"} available.`; }
+      catch (e) { note.textContent = e.message; }
+    };
+    const preset = el("select", { "aria-label": "Server type", onchange: () => { if (preset.value) { setControls({ local: preset.value, model: "" }); draw(); } } }, [["", "Choose…"], ["http://localhost:8080/v1", "llama.cpp (llama-server)"], ["http://localhost:1234/v1", "LM Studio"], ["http://localhost:11434/v1", "Ollama"], ["http://localhost:5001/v1", "KoboldCpp"]].map(([v, t]) => el("option", { value: v }, t)));
+    const number = (key, min, max, step) => { const n = el("input", { type: "number", min, max, step, value: controls[key], onchange: () => setControls({ [key]: Math.min(max, Math.max(min, +n.value || min)) }) }); return n; };
+    return [field("Server type", preset), field("Address", text("local", "url", "http://localhost:8080/v1")), el("button", { onclick: load }, "Connect and list models"), note, field("Model", picker),
+      field("Creativity (temperature)", number("temperature", 0, 2, 0.1)), field("Longest answer (tokens)", number("maxTokens", 16, 8000, 16)), field("Text sent to the model (characters)", number("contextChars", 1000, 200000, 1000)),
+      box(controls.ghost, "Let my model suggest the next sentence when I pause", (v) => setControls({ ghost: v }))];
+  }
+  function aiView() {
+    if (settings) return controlsView();
+    const q = el("textarea", { rows: 3, placeholder: `Ask ${controls.name} anything, or say what to change`, "aria-label": "Ask " + controls.name });
+    const go = (task) => () => ai(getApi(), task, q.value);
+    const out = !answer ? [] : answer.busy ? [el("p", { className: "dim" }, "Thinking…")] : answer.error ? [el("p", { className: "warn" }, answer.error)] : [
+      el("div", { className: "answer" }, answer.text),
+      answer.sources?.length ? el("ul", {}, answer.sources.map((s) => el("li", {}, el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.title)))) : null,
+      el("button", { className: "primary", onclick: () => (answer.picked ? getApi().replace(answer.text) : getApi().insert(answer.text)) }, answer.picked ? "Replace selection" : "Insert"),
+      " ", el("button", { onclick: () => navigator.clipboard.writeText(answer.text) }, "Copy")];
+    return [el("div", { className: "who" }, el("b", {}, controls.name), el("span", { className: "dim" }, { builtin: "built-in brain", local: controls.model || "your model", own: "your AI", gemini: "Gemini" }[controls.brain]), el("button", { onclick: () => { settings = true; draw(); } }, "Controls")),
+      q, el("div", { className: "chips" }, el("button", { className: "primary", onclick: () => (q.value.trim() ? ai({ ...getApi(), selection: () => q.value }, "answer") : ai(getApi(), "answer")) }, "Answer"), el("button", { onclick: go("custom") }, "Do it"),
+      ...[["improve", "Improve"], ["humanize", "Humanise"], ["shorten", "Shorten"], ["summarize", "Summarise"], ["expand", "Expand"], ["continue", "Continue"], ["critique", "Critique"], ["factcheck", "Find sources"]].map(([t, n]) => el("button", { onclick: go(t) }, n))), ...out];
+  }
+
+  /* panel */
+  function checkView() {
+    const api = getApi(), a = W.analyse(api?.text() || "");
+    return [el("p", {}, el("b", {}, `${a.words} words`), ` · ease ${a.ease} (${a.level}) · grade ${a.grade}`), ...a.flow.map((f) => el("p", { className: "tip" }, f)),
+      !page ? el("p", { className: "dim" }, "Underlines appear in documents. Use Tools for checks in sheets and slides.") : problems.length ? null : el("p", { className: "dim" }, "No spelling or grammar problems."),
+      ...problems.slice(0, 60).map((p) => el("button", { className: "issue " + p.type, onclick: () => { const r = p.range.getBoundingClientRect(); p.range.startContainer.parentElement.scrollIntoView({ block: "center" }); getSelection().removeAllRanges(); getSelection().addRange(p.range); void r; } }, el("b", {}, p.word.slice(0, 40)), " " + p.message))];
+  }
+  function researchView() {
+    const api = getApi();
+    const q = el("input", { type: "search", "aria-label": "Search research", placeholder: "Search", value: lastKey || W.keywords(api?.text() || "", 4).join(" ") });
+    const src = el("select", { "aria-label": "Where to search" }, [["papers", "Research papers"], ["medicine", "Health and life science"], ["encyclopedia", "Encyclopedia"]].map(([v, t]) => el("option", { value: v }, t)));
+    const sty = el("select", { "aria-label": "Reference style", onchange: () => (styleName = sty.value) }, STYLES.map((s) => el("option", { value: s, selected: s === styleName }, s)));
+    const box = (k, label) => el("label", { className: "check" }, el("input", { type: "checkbox", checked: prefs[k], onchange: (e) => setPref(k, e.target.checked) }), label);
+    return [el("form", { onsubmit: (e) => { e.preventDefault(); lastKey = q.value; search(q.value, src.value); } }, q, src, el("button", { className: "primary" }, "Search")),
+      el("div", { className: "chips" }, ["https://scholar.google.com/scholar?q=|Google Scholar", "https://www.google.com/search?q=|Google", "https://arxiv.org/abs/?query=|arXiv", "https://www.semanticscholar.org/search?q=|Semantic Scholar", "https://pubmed.ncbi.nlm.nih.gov/?term=|PubMed"].map((x) => { const [url, name] = x.split("|"); return el("button", { onclick: () => open_(url + encodeURIComponent(q.value)) }, name + " ↗"); })),
+      box("suggest", "Suggest sources as I write (sends a few key words to Crossref)"), box("busyOnly", "Only in the hours I write most"),
+      el("div", {}, sty, " ", el("button", { onclick: bibliography }, "Insert reference list")), ...results.map(card)];
+  }
+  const open_ = (url) => window.open(url, "_blank", "noopener");
+  function draw() {
+    if (panel.hidden) return;
+    const tabs = el("div", { className: "panel-tabs" }, [["check", "Check"], ["research", "Research"], ["ai", controls.name]].map(([id, name]) => el("button", { "aria-pressed": String(tab === id), onclick: () => { tab = id; draw(); } }, name)), el("button", { "aria-label": "Close assistant", onclick: () => toggle(false) }, "✕"));
+    panel.replaceChildren(tabs, el("div", { className: "panel-body" }, tab === "check" ? checkView() : tab === "research" ? researchView() : aiView()));
+  }
+  function open(which) { if (which) tab = which; panel.hidden = false; badge?.classList.remove("new"); draw(); }
+  function toggle(on = panel.hidden) { panel.hidden = !on; if (on) open(); }
+
+  return {
+    ai, open, toggle, recheck: run,
+    badge: (b) => (badge = b),
+    attach(node) {
+      this.detach();
+      page = node || null;
+      if (!page) return draw();
+      page.spellcheck = false; // ours replaces the browser's
+      page.addEventListener("keydown", onKeydown, true);
+      page.addEventListener("input", onInput);
+      page.addEventListener("click", onClick);
+      page.parentElement.addEventListener("scroll", hideChip);
+      W.fetchWords().then(run).catch(() => {});
+    },
+    detach() {
+      page?.removeEventListener("keydown", onKeydown, true);
+      page?.removeEventListener("input", onInput);
+      page?.removeEventListener("click", onClick);
+      clearTimeout(idle); clearTimeout(checkTimer);
+      page = null; problems = []; results = []; answer = null; lastKey = "";
+      hideChip(); hidePop(); paint();
+      draw();
+    },
+  };
+}
