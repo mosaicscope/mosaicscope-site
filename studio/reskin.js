@@ -1108,7 +1108,7 @@ window.StudioReskin = function (api) {
   // Expression, and which way the head points: from the face where there is one, from the head's shape where there is not
   function headed(src, p, W, H, c, before, f) {
     if (f % 2 && before && job.cast.length > 2) return { face: before.face, turn: before.turn ? Object.assign({}, before.turn, { x: before.turn.x + p[0][0] - before.p[0][0], y: before.turn.y + p[0][1] - before.p[0][1], ...(before.turn.ex0 === undefined ? {} : Object.fromEntries(['ex0', 'ex1', 'ey0', 'ey1'].map(k => [k, before.turn[k] + p[0][k[1] === 'x' ? 0 : 1] - before.p[0][k[1] === 'x' ? 0 : 1]]))) }) : null };
-    const face = readFace(src, p, W, H, c), own = face && face.aim, map = !own || (!job.quick && (!c.head || f % 24 === 0)) ? headMap(src, p, W, H) : null;
+    const face = readFace(src, p, W, H, c), own = face && face.aim, map = !own || (!(job && job.quick) && (!c.head || f % 24 === 0)) ? headMap(src, p, W, H) : null;
     if (own) delete face.aim;
     const far = own || !map ? null : turnOf(map, map.size > 70 ? 60 : 0); let turn = own || far;
     if (map && turn) remember(c, map, turn.yaw, turn.pitch);
