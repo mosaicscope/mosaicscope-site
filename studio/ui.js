@@ -39,7 +39,15 @@
   // a tall stack of full-width buttons folds too; the buttons stay where they are, only hidden
   function stacks(panel) {
     const runs = [];
-    panel.querySelectorAll('button.btn.block').forEach(b => { const last = runs[runs.length - 1]; let p = b.previousElementSibling; while (p && p.matches('select.dd-stack')) p = p.previousElementSibling; if (last && p === last[last.length - 1]) last.push(b); else runs.push([b]); });
+    // wrapper "stacks" are looked through, so buttons added by different parts still count as one run
+    let open = null;
+    const walk = (box) => [...box.children].forEach(c => {
+      if (c.matches('select.dd-stack, input[type=file], .hidden')) return;
+      if (c.matches('button.btn.block')) { if (!open) runs.push(open = []); open.push(c); }
+      else if (c.matches('.stack')) walk(c);
+      else open = null;
+    });
+    [panel, ...panel.querySelectorAll('.tool-body, details.sec')].forEach(box => { open = null; walk(box); });
     runs.forEach(run => {
       const head = run[0], fits = run.length >= 4 && !head.closest(SKIP);
       let was = made.get(head);
