@@ -14,7 +14,7 @@ export function autocorrect(learned = () => ({})) {
   const boot = () => {
     if (worker) return worker;
     worker = new Worker(new URL("./correct.worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = ({ data }) => { const job = waiting.get(data.id); if (!job) return; if (data.fix) { waiting.delete(data.id); setTimeout(() => apply(job, job.cap ? capitalised(data.fix) : data.fix), settings.delay); } else { if (job.cap) apply(job, capitalised(job.word)); askServer(data.id, job); } };
+    worker.onmessage = ({ data }) => { const job = waiting.get(data.id); if (!job) return; if (data.fix) { waiting.delete(data.id); setTimeout(() => apply(job, job.cap ? capitalised(data.fix) : data.fix), settings.delay); } else { if (job.cap) { apply(job, capitalised(job.word)); job.word = capitalised(job.word); } offer(job, data.choices || []); askServer(data.id, job); } };
     worker.postMessage({ type: "load", learned: { ...learned(), never: settings.never, always: settings.always } });
     return worker;
   };
@@ -27,6 +27,38 @@ export function autocorrect(learned = () => ({})) {
     }
     const send = () => socket.send(JSON.stringify({ id: jobId, word: job.word }));
     if (socket.readyState === 1) send(); else socket.addEventListener("open", send, { once: true });
+  }
+  // the choices sit under the word: tap one, or press Alt+1, 2 or 3
+  let bar = null, barTimer = 0;
+  function dismiss() { bar?.remove(); bar = null; clearTimeout(barTimer); }
+  function offer(job, choices) {
+    dismiss();
+    if (!choices.length || !page?.contains(job.node) || job.node.data.slice(job.start, job.start + job.word.length) !== job.word) return;
+    const range = document.createRange();
+    range.setStart(job.node, job.start); range.setEnd(job.node, job.start + job.word.length);
+    const at = range.getBoundingClientRect();
+    bar = document.createElement("div");
+    bar.className = "choices";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", `Did you mean, for ${job.word}`);
+    for (const choice of choices) {
+      const word = /^[A-Z]/.test(job.word) ? capitalised(choice) : choice;
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = word;
+      b.addEventListener("pointerdown", (e) => e.preventDefault()); // the caret stays where you are typing
+      b.addEventListener("click", () => { dismiss(); apply(job, word); });
+      bar.append(b);
+    }
+    document.body.append(bar);
+    bar.style.left = `${Math.max(8, Math.min(at.left, innerWidth - bar.offsetWidth - 8))}px`;
+    bar.style.top = `${at.bottom + 6}px`;
+    barTimer = setTimeout(dismiss, 6000);
+  }
+  function onKey(e) {
+    if (!bar) return;
+    const n = e.altKey && /^Digit[123]$/.test(e.code) ? +e.code.slice(5) - 1 : -1;
+    if (n >= 0 && bar.children[n]) { e.preventDefault(); bar.children[n].click(); }
+    else if (e.key === "Escape") dismiss();
   }
   function apply({ node, start, word }, fix) {
     if (!page?.contains(node) || node.data.slice(start, start + word.length) !== word || fix === word) return;
@@ -70,10 +102,10 @@ export function autocorrect(learned = () => ({})) {
     const job = { node, start, word: m[1], prev, cap: (start > 0 || !node.previousSibling) && startsSentence(node.data.slice(0, start)) };
     waiting.set(++id, job);
     if (waiting.size > 50) waiting.delete(waiting.keys().next().value);
-    boot().postMessage({ id, word: job.word, level: settings.level, prev: job.prev });
+    boot().postMessage({ id, word: job.word, level: settings.level, prev: job.prev, cap: job.cap });
   }
   return {
-    attach(el) { this.detach(); page = el; page.addEventListener("input", onInput); if (settings.level !== "off") boot(); },
-    detach() { page?.removeEventListener("input", onInput); page = null; waiting.clear(); last = null; },
+    attach(el) { this.detach(); page = el; page.addEventListener("input", onInput); page.addEventListener("keydown", onKey); if (settings.level !== "off") boot(); },
+    detach() { dismiss(); page?.removeEventListener("input", onInput); page?.removeEventListener("keydown", onKey); page = null; waiting.clear(); last = null; },
   };
 }

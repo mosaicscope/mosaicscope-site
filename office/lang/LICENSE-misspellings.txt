@@ -1,0 +1,4 @@
+misspellings.txt is adapted from Wikipedia:Lists of common misspellings/For machines
+(https://en.wikipedia.org/wiki/Wikipedia:Lists_of_common_misspellings/For_machines), by Wikipedia contributors,
+under the Creative Commons Attribution-ShareAlike 4.0 licence (https://creativecommons.org/licenses/by-sa/4.0/).
+Changes: entries with more than one answer, and typos that are dictionary words, were removed. The adapted list is under the same licence.

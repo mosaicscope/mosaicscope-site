@@ -18,7 +18,7 @@ export function shell() {
   walk("main.js");
   const links = [...seen].filter((f) => f !== "main.js").sort().map((f) => `<link rel="modulepreload" href="${f}">`).join("\n");
   const index = read("index.html").replace(/(<!-- preload -->\n)[\s\S]*?(<!-- \/preload -->)/, (_, a, b) => a + links + "\n" + b);
-  const files = ["index.html", "office.css", "app.webmanifest", "lang/words.txt", "lang/common.txt", "lang/pairs.txt", ...readdirSync(at(".")).filter((f) => f.endsWith(".js") && f !== "sw.js").sort()];
+  const files = ["index.html", "office.css", "app.webmanifest", "lang/words.txt", "lang/common.txt", "lang/pairs.txt", "lang/misspellings.txt", ...readdirSync(at(".")).filter((f) => f.endsWith(".js") && f !== "sw.js").sort()];
   const hash = createHash("sha256");
   for (const f of files) hash.update(f).update(f === "index.html" ? index : read(f));
   const list = JSON.stringify(["./", ...files.filter((f) => f !== "index.html")]);

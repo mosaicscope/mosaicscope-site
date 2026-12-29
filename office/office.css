@@ -437,3 +437,7 @@ body.focus .foot:has(.hint:not([hidden])) { display: none; }
 .points p { margin: 0; color: var(--dim); }
 @keyframes hero-in { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) { .hero { animation: none; } .home .new button { transition: none; } }
+
+/* spelling choices under a word auto-correct was not sure of */
+.choices { position: fixed; z-index: 40; display: flex; gap: 4px; padding: 4px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px #00000026; }
+.choices button { padding: 4px 10px; font-size: 14px; }
