@@ -23,7 +23,6 @@ import { memoryStore, idbBackend } from "./memory.js";
 import { docText } from "./mind.js";
 import { autocorrect, settings as typing, setTyping } from "./typing.js";
 import { buildReferences } from "./autoref.js";
-import { mountStudio } from "./studio.js";
 import { evaluator } from "./formula.js";
 import * as Writing from "./writing.js";
 import { toDocx, toXlsx, toPptx } from "./ooxml.js";
@@ -568,7 +567,7 @@ async function open() {
   const id = location.hash.slice(1);
   document.title = "Mosaic Office";
   if (id === "templates") return gallery();
-  if (["research", "pdf", "convert"].includes(id)) return mountStudio(id, { view, create: (type, title, data) => create(type, title, data), fetchLink, say });
+  if (["research", "pdf", "convert"].includes(id)) return (await import("./studio.js")).mountStudio(id, { view, create: (type, title, data) => create(type, title, data), fetchLink, say });
   if (id.startsWith("s=")) return openShared(id.slice(2));
   if (id.startsWith("join=")) return arrive(id.slice(5));
   if (id.startsWith("d=")) {
