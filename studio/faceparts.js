@@ -347,12 +347,13 @@ window.StudioFaceParts = function (api) {
           return;
         }
         sides.forEach(s => {
-          const ring = it.type === 'earring', lobe = ring ? e.parts.items.find(i => i.type === 'ears') : null, ear = it.type === 'ears' || ring, top = ear && TOP.has(it.style), off = shift(e, it.type), x = (ty.pair ? s * it.x * it.gap : it.x) * off.w + (ty.pair ? s : 0) * off.x / half.x, own = it.size * off.size;
+          const ring = it.type === 'earring', lobe = ring ? e.parts.items.find(i => i.type === 'ears') : null, ear = it.type === 'ears' || ring, top = ear && TOP.has(it.style), off = shift(e, it.type), x = (ty.pair ? s * it.x * it.gap : it.x) * off.w + (ty.pair ? s : 0) * off.x / half.x, seen = it.type === 'eyes' && e.head && e.head.eyeAt ? e.head.eyeAt[s > 0 ? 0 : 1] : null, own = seen ? seen[2] / U : it.size * off.size;
           let d, n = new T.Vector3(0, 0, 1);
           if (top) { d = drop(e, F, [s * half.x * 0.5 * it.gap, half.y * 4, it.x * half.z], [0, -1, 0]); n = new T.Vector3(s * 0.12, 0, 1); }
           else if (ear) { const q = lobe && !TOP.has(lobe.style) ? lobe : it; d = drop(e, F, [s * half.x * 4, q.y * half.y, (q.x - 0.05) * half.z], [-s, 0, 0]); n = new T.Vector3(s, 0, 0.42); }
           else {
-            d = drop(e, F, [x * half.x, it.y * half.y + off.y, half.z * 4], [0, 0, -1]);
+            const eye = it.type === 'eyes' && e.head && e.head.eyeAt && e.head.eyeAt[s > 0 ? 0 : 1], q = eye && new T.Vector3(eye[0], eye[1], 0).applyMatrix4(e.headRig.group.matrixWorld).applyMatrix4(F.clone().invert());
+            d = drop(e, F, [q ? q.x : x * half.x, q ? q.y : it.y * half.y + off.y, half.z * 4], [0, 0, -1]);
             if (d) { const nn = d.hit.face.normal.clone().transformDirection(d.hit.object.matrixWorld).transformDirection(F.clone().invert()); if (nn.z > 0.15) n.lerp(nn, it.type === 'glasses' ? 0 : it.type === 'eyes' ? 0.35 : 0.6); n.y *= 0.5; }
           }
           if (e.head && it.type === 'eyes' && d) { const r = 0.225 * U * own; d.at.z -= r * (it.style === 'Dot' ? -0.05 : 0.16); n = new T.Vector3(s * 0.1, 0, 1); }
@@ -367,7 +368,7 @@ window.StudioFaceParts = function (api) {
           n.normalize();
           const up = new T.Vector3(0, 1, 0), sideways = up.clone().cross(n).normalize();
           hold.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(sideways, n.clone().cross(sideways), n));
-          hold.userData = { type: it.type, s }; hold.rotateZ((s < 0 ? -1 : 1) * (it.turn + off.turn) * Math.PI / 180 - (top ? s * 0.22 : 0));
+          hold.userData = { type: it.type, s }; hold.rotateZ((s < 0 ? -1 : 1) * (seen ? seen[3] : it.turn + off.turn) * Math.PI / 180 - (top ? s * 0.22 : 0));
           hold.scale.setScalar(U * own * (lobe ? lobe.size : 1));
           // The left one is a mirror image
           const flip = made.side ? s > 0 : s < 0;
@@ -381,7 +382,7 @@ window.StudioFaceParts = function (api) {
           host.add(hold);
           const stuck = e.head && (it.type === 'brows' || it.type === 'tash');
           if (stuck) { hold.updateMatrixWorld(true); hold.traverse(o => { if (o.isMesh) { o.userData.type = it.type; e.partPose.push(stickHairs(e, o, hold)); } }); return; }
-          e.partPose.push(v => made.pose(e.head && it.type === 'eyes' ? { ...v, blink: 20 + 0.8 * clamp(v.blink, 0, 100) - 14 * clamp(v.brow, 0, 100) / 100 } : v, flip ? -1 : 1));
+          e.partPose.push(all => { const L = s > 0 ? 'L' : 'R', v = it.type !== 'eyes' ? all : { ...all, lookx: clamp((all.lookx || 0) + (all['lookx' + L] || 0), -100, 100), looky: clamp((all.looky || 0) + (all['looky' + L] || 0), -100, 100), blink: clamp((all.blink || 0) + (all['blink' + L] || 0), 0, 100), lids: all.lids ? all.lids[L] : null }; made.pose(e.head && it.type === 'eyes' ? e.head.eyeAt ? { ...v, blink: clamp(v.blink, 0, 100), brow: 0 } : { ...v, blink: 20 + 0.8 * clamp(v.blink, 0, 100) - 14 * clamp(v.brow, 0, 100) / 100 } : v, flip ? -1 : 1); });
         });
       });
       if (e.head && e.head.fuzz > 0) { const g = HEADS.grow(skinTris(e, F), half, 'fuzz', '', e.head.fuzz); if (g) { const m = mesh(g, mat(new T.Color(skin).lerp(new T.Color('#ffe9d0'), 0.12), 1, { side: T.DoubleSide, specularIntensity: 0, transparent: true, opacity: 0.3, depthWrite: false })); m.userData = { decal: true, part: 'fuzz' }; m.frustumCulled = false; host.add(m); e.partPose.push(HEADS.follow(e.headRig, m)); } }
@@ -401,6 +402,7 @@ window.StudioFaceParts = function (api) {
     e.partHost.children.forEach(h => { const u = h.userData; if (u.type !== 'eyes') return; if (!u.home) u.home = { p: h.position.clone(), z: h.rotation.z, s: h.scale.x, was: shift(e, 'eyes') }; const a = u.home.was, b = shift(e, 'eyes', look), s = u.s; h.position.set(u.home.p.x * b.w / a.w + s * (b.x - a.x), u.home.p.y + b.y - a.y, u.home.p.z - 0.045 * ((look.eyeDeep || 0) - (e.head.eyeDeep || 0))); h.scale.setScalar(u.home.s * b.size / a.size); h.rotation.z = u.home.z + s * (b.turn - a.turn) * Math.PI / 180; });
   }
   function wearProp(e, it, ty, host, F, half, U, c) {
+    if (it.hem) { const up = (y) => new (three().Vector3)(0, y, 0).applyMatrix4(e.headRig.group.matrixWorld).applyMatrix4(F.clone().invert()).y / U / it.size; c = { ...c, hem: it.hem.map(up), hemX: up(it.hemX) - up(0), hemW: up(it.hemW || 0) - up(0) }; }
     const T = three(), made = MAKERS[it.type](it, c), hold = new T.Group(), R = e.bodyRig, M = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z), side = ty.on === 'R' || ty.on === 'L';
     const tie = (role, at) => { const g = new T.Group(), p = R.at[role]; g.matrixAutoUpdate = false; g.matrix.copy(M(-p[0], -p[1], -p[2]).multiply(at)); R.by[role].add(g); g.add(hold); e.partMore.push(g); };
     hold.add(made.node);
@@ -761,5 +763,5 @@ window.StudioFaceParts = function (api) {
     z.normalize();
     api.lookAt(c, Math.max(e.partHalf.x, e.partHalf.y) * k, Math.atan2(z.x, z.z) * 180 / Math.PI, Math.asin(clamp(z.y, -1, 1)) * 180 / Math.PI * 0.6);
   });
-  return { dressBody, slide, HEADS, BODY, PROPS, TYPES, fresh, placeEyes, setBody, bodyFor, target, done, showMuscles, addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset, give, beard };
+  return { regrow: (e, style) => HEADS.grow(skinTris(e, e.partHost.matrixWorld), e.partHalf, 'hair', style, 1, {}), dressBody, slide, HEADS, BODY, PROPS, TYPES, fresh, placeEyes, setBody, bodyFor, target, done, showMuscles, addHead, recast, swap, shuffle, stylesOf, editing, stop, check, pose, values, syncPanel, grab, dragTo, preset, give, beard };
 };

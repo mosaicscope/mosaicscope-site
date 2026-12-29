@@ -34,13 +34,13 @@ window.StudioCharacter = function (api) {
   const OBJ = ['rx', 'ry', 'rz', 's', 'px', 'py', 'pz', 'sx', 'sy', 'sz', 'rough'], LAMP = ['power', 'cone'];
   const TEXT = ['x', 'y', 'size', 'arc', 'warpAmt', 'reveal', 'opacity'];
   const CAM = ['az', 'tilt', 'zoom', 'x', 'y', 'z', 'roll', 'lens'];
-  const FACE = ['mouth', 'blink', 'smile', 'brow', 'expr', 'wide', 'press', 'tongue', 'puff', 'sneer', 'lookx', 'looky', 'bare', 'bite'], MU = window.StudioMuscles;
+  const FACE = ['mouth', 'blink', 'smile', 'brow', 'expr', 'wide', 'press', 'tongue', 'puff', 'sneer', 'lookx', 'looky', 'bare', 'bite', 'lookxL', 'lookxR', 'lookyL', 'lookyR', 'blinkL', 'blinkR'], MU = window.StudioMuscles;
   const faceIds = (e) => e.head ? FACE.concat(MU.TRACKS) : FACE;
   const NAMES = {
     rx: 'Tilt', ry: 'Turn', rz: 'Roll', s: 'Size', px: 'Left / right', py: 'Up / down', pz: 'Back / forward', sx: 'Width', sy: 'Height', sz: 'Depth', power: 'Brightness', cone: 'Beam width', lens: 'Lens', rough: 'Roughness',
     az: 'Orbit', tilt: 'Height', zoom: 'Zoom', roll: 'Roll', int: 'Brightness', el: 'Height', x: 'X', y: 'Y', z: 'Z',
     size: 'Size', arc: 'Arc', warpAmt: 'Warp', reveal: 'Letters shown', opacity: 'Opacity', strength: 'Shadow strength', pos: 'Shadow position',
-    mouth: 'Mouth open', blink: 'Blink', smile: 'Smile', brow: 'Eyebrows', expr: 'Expression', wide: 'Round / wide', press: 'Lips together', tongue: 'Tongue', puff: 'Puffed cheeks', sneer: 'Snarl', bare: 'Show the teeth', bite: 'Lip on the teeth', ...MU.LABELS, lookx: 'Eyes left / right', looky: 'Eyes up / down', filterIntensity: 'Filter'
+    mouth: 'Mouth open', blink: 'Blink', smile: 'Smile', brow: 'Eyebrows', expr: 'Expression', wide: 'Round / wide', press: 'Lips together', tongue: 'Tongue', puff: 'Puffed cheeks', sneer: 'Snarl', bare: 'Show the teeth', bite: 'Lip on the teeth', ...MU.LABELS, lookx: 'Eyes left / right', looky: 'Eyes up / down', lookxL: 'Left eye, left / right', lookxR: 'Right eye, left / right', lookyL: 'Left eye, up / down', lookyR: 'Right eye, up / down', blinkL: 'Left lid', blinkR: 'Right lid', filterIntensity: 'Filter'
   };
   const objOf = (id) => state.objs3D.find(x => x.id === id.split('|')[0]);
 
@@ -1968,6 +1968,7 @@ window.StudioCharacter = function (api) {
       chips('Feelings', { Calm: {}, Happy: { smile: 80, brow: 20, mouth: 8, wide: 15 }, Laughing: { smile: 100, mouth: 62, brow: 30, blink: 55, wide: 25 }, Sad: { smile: -75, brow: -20, blink: 25, looky: -35 }, Angry: { brow: -100, sneer: 65, press: 35, smile: -30, wide: 20 }, Surprised: { mouth: 55, wide: -45, brow: 100 }, Scared: { mouth: 30, wide: 60, brow: 80, smile: -40 }, Disgusted: { sneer: 100, smile: -50, brow: -50, blink: 30, tongue: 30, mouth: 12 }, Smug: { smile: 45, press: 60, blink: 35, lookx: 45, brow: 25 }, Tired: { blink: 62, mouth: 10, smile: -15 }, Shouting: { mouth: 105, wide: 25, brow: -70, sneer: 50 }, Silly: { mouth: 45, tongue: 100, blink: 20, lookx: -60, looky: 40, smile: 60 } });
       chips('Mouth shapes', { 'Ah': T4(SHAPES.A), 'Eh': T4(SHAPES.E), 'Ee': T4(SHAPES.I), 'Oh': T4(SHAPES.O), 'Oo': T4(SHAPES.U), 'M B P': T4(SHAPES.M), 'F V': T4(SHAPES.F), 'Th': T4(SHAPES.TH), 'L': T4(SHAPES.L), 'S Z': T4(SHAPES.S), 'Sh Ch': T4(SHAPES.SH), 'R': T4(SHAPES.R), 'W': T4(SHAPES.W), Kiss: { mouth: 4, wide: -100, press: 35 }, 'Show teeth': { mouth: 3, bare: 100, wide: 40 }, 'Bite lip': { bite: 100, mouth: 6 } });
       p.append(grid(...[['Mouth open', 'mouth', 0], ['Round / wide', 'wide', -100], ['Lips together', 'press', 0], ['Tongue', 'tongue', 0], ['Smile', 'smile', -100], ['Snarl', 'sneer', 0], ['Show the teeth', 'bare', 0], ['Lip on the teeth', 'bite', 0], ['Puffed cheeks', 'puff', 0], ['Eyebrows', 'brow', -100], ['Blink', 'blink', 0], ['Eyes left / right', 'lookx', -100], ['Eyes up / down', 'looky', -100]].map(([t, k, a]) => track(t, id + k, a, 100, 1))));
+      p.append(fold('Each eye on its own', note('These add to the sliders above, so you can wink, cross the eyes or let one wander.'), grid(...['lookxL', 'lookxR', 'lookyL', 'lookyR', 'blinkL', 'blinkR'].map(k => track(NAMES[k], id + k, -100, 100, 1)))));
       if (e.head) {
         const seen = check('Show the muscles', !!e.muscles, (on) => { api.faceParts().showMuscles(e, on); state.obj3DDirty = true; render(); });
         p.append(fold('Muscles', note(MU.COUNT + ' muscles and ' + MU.POINTS.length + ' soft points move this face. The sliders add to what the face is already doing.'), seen, ...MU.GROUPS.map(g => fold(g, grid(...MU.TRACKS.filter(t => MU.LIST[t.slice(2)] ? MU.LIST[t.slice(2)][8] === g : MU.LIST[t.slice(2, -1)][8] === g).map(t => track(MU.LABELS[t], id + t, -100, 100, 1)))))));
