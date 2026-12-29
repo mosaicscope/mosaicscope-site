@@ -347,7 +347,10 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     const reader = controls.brain === "builtin"
       ? el("p", { className: "dim" }, "For very messy typing, choose an AI under Brain above: it can then read each line in context.")
       : box(smartOn(controls.brain, typing.smart), controls.brain === "gemini" || controls.brain === "own" ? "Let my AI read messy lines (sends each line to it as you type)" : "Let my model read messy lines in context", (v) => setTyping({ smart: v }));
-    return [el("h3", {}, "Auto-correct"), field("Strength", level), reader, field("Wait before correcting (milliseconds)", delay),
+    const bold = el("select", { "aria-label": "How boldly to re-read", onchange: () => setTyping({ bold: bold.value }) }, [["careful", "Careful"], ["balanced", "Balanced"], ["bold", "Bold"]].map(([v, t]) => el("option", { value: v, selected: typing.bold === v }, t)));
+    const pause = el("input", { type: "number", min: 400, max: 5000, step: 100, value: typing.pause, onchange: () => setTyping({ pause: Math.min(5000, Math.max(400, +pause.value || 1400)) }) });
+    return [el("h3", {}, "Auto-correct"), field("Strength", level), reader,
+      box(typing.lines, "Re-read whole lines", (v) => setTyping({ lines: v })), field("How boldly to re-read", bold), field("Re-read after a pause of (milliseconds)", pause), field("Wait before correcting (milliseconds)", delay),
       box(typing.flash, "Flash the word that changed", (v) => setTyping({ flash: v })), field("My own spell server (WebSocket)", socket),
       el("p", { className: "dim" }, "Ctrl+Z undoes a correction, and I will not make that one again."),
       el("button", { onclick: () => { setTyping({ never: [], always: {} }); draw(); } }, `Forget undone corrections (${typing.never.length})`)];

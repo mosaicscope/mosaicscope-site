@@ -58,3 +58,10 @@ test("a whole messy line is read as a sentence, and a clean one is left alone", 
 test("a stray letter joins its word", () => {
   assert.ok(engine.tidy("i t is good to see you").startsWith("it is good"));
 });
+
+test("joining pieces never swallows a word, and the dials apply", () => {
+  assert.ok(engine.tidy("it shoul dbe good").split(" ").length >= 4);
+  engine.tune({ slip: 8, common: 1.5 });
+  assert.equal(engine.tidy("see you on thursday"), "see you on Thursday");
+  engine.tune({ slip: 6, common: 0.6 });
+});

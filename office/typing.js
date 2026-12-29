@@ -1,8 +1,11 @@
 // Auto-correct while you type: the word is checked in the background and swapped in without moving you.
 const KEY = "mosaic-office-autocorrect";
-const DEFAULTS = { level: "normal", smart: null, delay: 0, flash: true, socket: "", never: [], always: {} };
+const DEFAULTS = { level: "normal", smart: null, lines: true, bold: "balanced", pause: 1400, delay: 0, flash: true, socket: "", never: [], always: {} };
 export const settings = typeof localStorage === "undefined" ? { ...DEFAULTS } : (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { ...DEFAULTS }; } })();
-export function setTyping(patch) { Object.assign(settings, patch); localStorage.setItem(KEY, JSON.stringify(settings)); }
+// how readily the line reader changes what was typed: a lower cost per slip is bolder
+export const BOLD = { careful: { slip: 8, common: 1.5 }, balanced: { slip: 6, common: 0.6 }, bold: { slip: 4.5, common: 0.4 } };
+let changed = () => {};
+export function setTyping(patch) { Object.assign(settings, patch); localStorage.setItem(KEY, JSON.stringify(settings)); changed(patch); }
 
 // a new sentence starts with a capital; not after "e.g." or "Dr.", and not for words like iPhone
 export const startsSentence = (before) => /(?:^|[.!?]["”)]?\s+)["“(]?$/.test(before) && !/\b(?:e\.g|i\.e|etc|vs|mr|mrs|ms|dr|st|approx|no)\.\s*["“(]?$/i.test(before);
@@ -16,7 +19,8 @@ export function autocorrect(learned = () => ({}), ai = () => null) {
     if (worker) return worker;
     worker = new Worker(new URL("./correct.worker.js", import.meta.url), { type: "module" });
     worker.onmessage = ({ data }) => { const job = waiting.get(data.id); if (!job) return; if (data.tidy !== undefined) { waiting.delete(data.id); askModel(job, data.tidy); return; } if (data.fix) { waiting.delete(data.id); setTimeout(() => apply(job, job.cap ? capitalised(data.fix) : data.fix), settings.delay); } else { if (job.cap) { apply(job, capitalised(job.word)); job.word = capitalised(job.word); } offer(job, data.choices || []); askServer(data.id, job); } };
-    worker.postMessage({ type: "load", learned: { ...learned(), never: settings.never, always: settings.always } });
+    worker.postMessage({ type: "load", learned: { ...learned(), never: settings.never, always: settings.always }, tuning: BOLD[settings.bold] });
+    changed = (patch) => { if (patch.bold) worker.postMessage({ type: "tune", tuning: BOLD[patch.bold] }); };
     return worker;
   };
   // Your own spell server, if you set one: asked only when the on-device check has no answer.
@@ -49,6 +53,7 @@ export function autocorrect(learned = () => ({}), ai = () => null) {
     reading?.then((better) => reread(job, better ?? quick, true), () => reread(job, quick, true));
   }
   function ask(node, end, typed) {
+    if (!settings.lines) return;
     const before = node.data.slice(0, end).replace(/\s+$/, "");
     const from = before.slice(0, -1).search(/[.!?][^.!?]*$/) + 1;
     const start = from + (before.slice(from).length - before.slice(from).trimStart().length);
@@ -66,7 +71,7 @@ export function autocorrect(learned = () => ({}), ai = () => null) {
     const sel = getSelection(), node = sel.anchorNode, end = sel.anchorOffset;
     if (e.inputType === "insertText" && node?.nodeType === 3 && !node.parentElement.closest("pre,code,a")) {
       if (/[.!?]$/.test(e.data || "")) { const typed = raw; setTimeout(() => ask(node, node.data.length >= end ? end : node.data.length, typed)); raw = ""; }
-      else if (raw.length > 8) idle = setTimeout(() => { const s = getSelection(); if (s.anchorNode === node) ask(node, s.anchorOffset, raw); }, 1400);
+      else if (raw.length > 8) idle = setTimeout(() => { const s = getSelection(); if (s.anchorNode === node) ask(node, s.anchorOffset, raw); }, settings.pause);
     } else if (e.inputType === "insertParagraph") {
       let block = node?.nodeType === 3 ? node.parentElement : node; block = block?.previousElementSibling;
       const above = block && document.createTreeWalker(block, NodeFilter.SHOW_TEXT).nextNode();
