@@ -51,7 +51,7 @@ window.StudioBrain = function (api) {
     return { total, notes };
   };
   const moodOf = (t) => /funn|comed/.test(t) ? 'Comedy' : /scar|horror/.test(t) ? 'Horror' : /romantic|love/.test(t) ? 'Romance' : /action|excit/.test(t) ? 'Action' : /myster/.test(t) ? 'Mystery' : null;
-  const sceneFrom = (genre, words) => { const all = [...Array(api.count())].map((_, i) => api.scene(i)).filter(s => !genre || s.genre.includes(genre)); const keys = words.split(/\W+/).filter(w => w.length > 3 && !/story|about|film|movie|plan|make|with|scene|more|funnier|scarier/.test(w)); const hit = all.filter(s => keys.some(k => (s.title + ' ' + s.lines.join(' ') + ' ' + s.genre).toLowerCase().includes(k))); return pick(hit.length ? hit : all); };
+  const sceneFrom = (genre, words) => { const all = [...Array(api.count())].map((_, i) => api.scene(i)).filter(s => (!genre || s.genre.includes(genre)) && !(last && s.title === last.title)); const keys = words.split(/\W+/).filter(w => w.length > 3 && !/story|about|film|movie|plan|make|with|scene|more|funnier|scarier/.test(w)); const hit = all.filter(s => keys.some(k => (s.title + ' ' + s.lines.join(' ') + ' ' + s.genre).toLowerCase().includes(k))); return pick(hit.length ? hit : all); };
 
   const split = (text) => text.split(/(?:\s+and then\s+|\s+then\s+|\s*;\s*|\.\s+(?=[A-Z])|\s+also\s+)(?=(?:[^"]*"[^"]*")*[^"]*$)/i).map(s => s.trim()).filter(Boolean);
 
