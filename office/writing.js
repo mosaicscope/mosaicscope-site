@@ -1,10 +1,13 @@
 // The writing engine: spelling, grammar, flow, rewriting and prediction. Runs entirely on this device.
+import { catches } from "./rules.js";
 let tiers = null, rank = null, byLength = null;
 
 export function loadWords(text) {
   rank = new Map();
   tiers = text.trim().split("\n").map((l) => l.split(" "));
   tiers.forEach((list, t) => list.forEach((w) => rank.set(w.toLowerCase(), t)));
+  // the word list has no proper nouns, and these are too common to flag
+  for (const w of "monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december".split(" ")) if (!rank.has(w)) rank.set(w, 0);
   byLength = [];
   for (const w of rank.keys()) (byLength[w.length] ||= []).push(w);
 }
@@ -141,6 +144,8 @@ export function check(text, { spelling = true, grammar = true, style = true } = 
   const out = [];
   const add = (at, length, type, message, fix = []) => out.push({ at, length, type, message, fix });
   const scan = (re, fn) => { re.lastIndex = 0; for (let m; (m = re.exec(text)); ) { fn(m); if (!m[0]) re.lastIndex++; } };
+  // the catch list goes first: it has a ready fix, so it wins over a plain "not in the dictionary"
+  for (const c of catches(text)) if ({ spelling, grammar, style }[c.type]) add(c.at, c.length, c.type, c.message, [matchCase(text.slice(c.at, c.at + c.length), c.fix[0])]);
   if (spelling) scan(new RegExp(WORD), (m) => { if (!/[\d@\/\\]/.test(text[m.index - 1] || "") && !known(m[0])) add(m.index, m[0].length, "spelling", "Not in the dictionary."); });
   if (grammar) {
     scan(/\b([\p{L}]+)(\s+)\1\b/giu, (m) => { if (!["had", "that", "very"].includes(m[1].toLowerCase())) add(m.index, m[0].length, "grammar", "Repeated word.", [m[1]]); });

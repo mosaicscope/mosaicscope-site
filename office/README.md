@@ -22,6 +22,16 @@ Start any OpenAI-compatible server, then pick it in Controls and press "Connect 
 Your browser may ask permission for the site to reach your computer; allow it. Some browsers (Safari) block https pages from calling `http://localhost`.
 Reading pictures needs a vision model. Models under about 3B parameters will struggle with the slide and table tasks, which need exact formats.
 
+## Moving to a phone, iPad or another computer
+Press "Phone" (or "Send" on a small screen) and scan the code.
+- **Send just this file:** the file travels inside the code. No server; small files only; it becomes a separate copy.
+- **Keep both in step:** needs the cloud. The code holds your sync code, which opens all your files, so show it only to your own devices.
+
+## Catches and rescues
+`rules.js` is the list of slips (misspellings, doubled meanings, stock phrases, misheard sayings). `nudge.js` holds the pop-ups for things like a wrong weekday, a total that does not add up, hidden characters, a large accidental delete, or slide text too faint to see. Nothing shows until something is wrong; turn them off from Tools.
+
+"Scrub" deletes hidden characters, chat-window leftovers, markdown symbols and typographic tells. It does not promise any result from an AI detector.
+
 ## Cloud
 Create a KV namespace, bind it to the Pages project as `OFFICE`, and redeploy. This turns on sync, accounts and share links. Without it files stay in the browser.
 

@@ -202,3 +202,45 @@ body.focus #ribbon, body.focus .foot, body.focus #top > :not(#title):not(#home) 
   .mark { font-size: 11px; }
 }
 @media print { #panel, #beside, .pop, .ghost { display: none !important; } #work { display: block; } }
+
+/* rescues and handoff */
+.nudge { position: fixed; z-index: 25; right: 16px; bottom: 40px; width: min(330px, calc(100vw - 24px)); background: var(--ink-2); border: 1px solid var(--sodium); border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 40px #000a; animation: rise .25s ease-out; }
+.nudge p { margin: 4px 0 10px; font-size: 13px; }
+.nudge .row { display: flex; gap: 8px; justify-content: flex-end; }
+@keyframes rise { from { transform: translateY(12px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .nudge { animation: none; } }
+.qr { display: block; width: min(320px, 100%); margin: 0 auto; background: #fff; border-radius: 8px; image-rendering: pixelated; }
+#dock { display: none; }
+body.focus #dock { display: none; }
+
+/* phones and small tablets */
+@media (max-width: 800px) {
+  #toolsBtn, #assist, #phone { display: none; }
+  #status { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #top { flex-wrap: nowrap; }
+  #title { flex: 1; width: auto; }
+  #ribbon { flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding: 6px 8px; scrollbar-width: none; }
+  #ribbon .group { flex-wrap: nowrap; flex: none; }
+  #dock:not([hidden]) { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--ink-2); border-top: 2px solid var(--accent); }
+  #dock button { display: flex; flex-direction: column; align-items: center; font-size: 18px; min-height: 48px; }
+  #dock small { font-size: 11px; }
+  .scroll { padding: 0; background: #fff; }
+  .page { min-height: 100%; padding: 18px 16px 40vh; box-shadow: none; font-size: 16px; }
+  .foot { display: none; }
+  .nudge { left: 12px; right: 12px; width: auto; bottom: calc(76px + var(--keys, 0px)); }
+  #panel, #beside { bottom: var(--keys, 0px); height: 62vh; border-radius: 14px 14px 0 0; }
+  .deck { flex-direction: column-reverse; }
+  .thumbs { width: auto; display: flex; gap: 8px; overflow-x: auto; flex: none; }
+  .thumb { width: auto; flex: none; margin: 0; }
+  .grid td, .grid th { height: 34px; }
+  .new button { width: calc(50% - 6px); }
+  .files .date { display: none; }
+  .home { padding: 14px 12px; }
+  dialog { width: calc(100vw - 16px); max-width: none; }
+}
+/* fingers need bigger targets, and inputs under 16px make iOS zoom in */
+@media (pointer: coarse) {
+  button, select, input:not([type=checkbox]):not([type=color]), textarea { min-height: 40px; font-size: 16px; }
+  .day .num, .star, .colsize, button.link { min-height: 0; }
+}
+@media print { .nudge, #dock { display: none !important; } }

@@ -2,6 +2,7 @@
 // It rearranges, checks and looks things up; it does not invent new writing the way a large model does.
 import * as W from "./writing.js";
 import { SOURCES } from "./research.js";
+import { answerFrom, digest } from "./read.js";
 
 const STOP = new Set("the a an and or but of to in on for with is are was were be been it this that these those as at by from what who when where why how does do did can could would should".split(" "));
 export const terms = (t) => W.wordsOf(t.toLowerCase()).filter((w) => w.length > 2 && !STOP.has(w));
@@ -43,13 +44,17 @@ export function slidesFrom(topic, source) {
 
 const shorten = (text) => W.concise(summarise(text, Math.max(1, Math.ceil(W.sentencesOf(text).length * 0.6))).join(" "));
 
-export async function think(task, text, { instruction = "", search = SOURCES } = {}) {
+export async function think(task, text, { instruction = "", search = SOURCES, context = "" } = {}) {
   const out = (t, sources = []) => ({ text: t, sources });
   const link = (list) => [...new Map(list.map((p) => [p.url, { title: p.title, url: p.url }])).values()];
   if (task === "custom") {
     const t = instruction.toLowerCase();
-    const found = [[/summar/, "summarize"], [/short|trim|cut/, "shorten"], [/formal|professional/, "formal"], [/casual|friendly|relax/, "casual"], [/human|natural/, "humanize"], [/gramm|spell|proof|correct/, "grammar"], [/title|headline/, "titles"], [/outline|plan/, "outline"], [/feedback|critique|review/, "critique"], [/longer|expand|bigger/, "expand"], [/continue/, "continue"], [/fact|source|check/, "factcheck"], [/improve|better|clear/, "improve"]].find(([re]) => re.test(t));
-    return found ? think(found[1], text, { search }) : think("answer", instruction || text, { search });
+    const found = [[/explain|understand|what is this|read this/, "explain"], [/summar/, "summarize"], [/short|trim|cut/, "shorten"], [/formal|professional/, "formal"], [/casual|friendly|relax/, "casual"], [/human|natural/, "humanize"], [/gramm|spell|proof|correct/, "grammar"], [/title|headline/, "titles"], [/outline|plan/, "outline"], [/feedback|critique|review/, "critique"], [/longer|expand|bigger/, "expand"], [/continue/, "continue"], [/fact|source|check/, "factcheck"], [/improve|better|clear/, "improve"]].find(([re]) => re.test(t));
+    return found ? think(found[1], text, { search }) : think("answer", instruction || text, { search, context: context || text });
+  }
+  if (task === "explain") {
+    const d = digest(text), part = (name, list) => list.length && `${name}:\n${list.map((x) => "• " + x).join("\n")}`;
+    return out([part("Main points", summarise(text, 4)), part("About", W.keywords(text, 6)), part("To do", d.actions), part("Dates", d.dates), part("Figures", d.figures), part("Names", d.names), part("Open questions", d.questions)].filter(Boolean).join("\n\n"));
   }
   if (task === "grammar") return out(W.fixAll(text));
   if (task === "improve") return out(W.concise(W.fixAll(text)));
@@ -79,6 +84,9 @@ export async function think(task, text, { instruction = "", search = SOURCES } =
     return out(text + "\n\n" + W.keywords(text, 3).map((k) => `[Say more about ${k}: what is it, give one example, and explain why it matters.]`).join("\n"));
   }
   if (task === "answer") {
+    // look in what you wrote before looking anywhere else
+    const mine = context && context.trim() !== text.trim() ? answerFrom(text, context) : null;
+    if (mine) return out("In your document:\n\n" + mine.map((s) => "• " + s).join("\n"));
     const q = terms(text).slice(-8).join(" ");
     if (!q) throw new Error("Ask me a question first.");
     const found = (await Promise.all([search.encyclopedia(q).catch(() => []), search.papers(q).catch(() => [])])).flat();

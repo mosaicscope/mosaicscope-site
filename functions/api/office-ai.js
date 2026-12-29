@@ -15,6 +15,7 @@ export const TASKS = {
   continue: "Continue the writing with the next one or two sentences, matching its voice. Return only the new sentences.",
   summarize: "Summarize the text in a few short bullet points.",
   outline: "Write a clear outline with headings and sub-points for this topic.",
+  explain: "Explain what this document says: purpose, main points, actions, dates, figures and anything unclear. Use only the document.",
   titles: "Offer eight title options, one per line.",
   critique: "Give honest, specific feedback on structure, argument, flow and clarity, as a short list.",
   answer: "Answer the question accurately and concisely. Use search results when given, and say when you are unsure.",

@@ -14,6 +14,9 @@ import { allTools, palette, show } from "./tools.js";
 import { assistant, prefs, setPref } from "./assist.js";
 import { askAI, controls } from "./ai.js";
 import { join, roomLink, importKey } from "./collab.js";
+import { inspect } from "./nudge.js";
+import { qrImage, pack, unpack, local, LIMIT } from "./handoff.js";
+import { scrub, scrubNode, hidden } from "./scrub.js";
 
 const APPS = {
   write: { name: "Write", what: "Documents", color: "#6fb1ff", mount: mountWrite, empty: () => ({ html: "<p><br></p>" }) },
@@ -28,6 +31,122 @@ let current = null, editor = null, saveTimer = 0, syncTimer = 0, syncing = null,
 
 const say = (s) => (status.textContent = s);
 const fail = (e) => show("That did not work", e.message || String(e));
+/* ---------- rescues: a card that only appears when something has gone wrong ---------- */
+let lookTimer = 0;
+const waved = new Set(), card = el("div", { className: "nudge", role: "status", hidden: true });
+document.body.append(card);
+const nudgesOn = () => localStorage.getItem("mosaic-office-nudges") !== "0";
+function offer(n) {
+  const done = () => { waved.add(n.id); card.hidden = true; };
+  card.replaceChildren(el("b", {}, n.title), el("p", {}, n.detail), el("div", { className: "row" },
+    el("button", { onclick: done }, "Leave it"),
+    n.fix && el("button", { className: "primary", onmousedown: (e) => e.preventDefault(), onclick: () => { done(); n.fix(); } }, n.label || "Fix it")));
+  card.hidden = false;
+}
+// swap one piece of text in the document, keeping its formatting
+function replaceInPage(from, to) {
+  const walker = document.createTreeWalker(editor.api.page, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const at = n.data.indexOf(from);
+    if (at >= 0) { const r = document.createRange(); r.setStart(n, at); r.setEnd(n, at + from.length); const s = getSelection(); editor.api.page.focus(); s.removeAllRanges(); s.addRange(r); return to === null ? undefined : document.execCommand("insertText", false, to); }
+  }
+}
+function look() {
+  if (!current || !editor || !nudgesOn() || $("dialog").open) return;
+  const doc = current, page = doc.type === "write" ? editor.api.page : null;
+  const found = inspect(doc.type, doc.data, page?.innerText || "").map((n) => ({
+    ...n,
+    fix: n.replace ? () => replaceInPage(n.replace.from, n.replace.to) : n.find ? () => replaceInPage(n.find, null) : n.apply ? () => { n.apply(); editor.refresh(); changed(); } : null,
+    label: n.find ? "Show me" : n.label,
+  }));
+  if (page && hidden(page.textContent)) found.unshift({ id: "hidden:" + doc.id, title: "Hidden characters found", detail: "Invisible marks came in with some text. They can break search and travel with your file.", label: "Destroy them", fix: () => { scrubNode(page, { punctuation: false, markdown: false }); changed(); } });
+  const next = found.find((n) => !waved.has(n.id));
+  if (next) offer(next); else card.hidden = true;
+}
+// a big accidental delete or a messy paste
+function watch(page) {
+  let size = page.textContent.length;
+  page.addEventListener("input", (e) => {
+    const now = page.textContent.length;
+    if (nudgesOn() && size - now > 200 && e.inputType !== "historyUndo") offer({ id: "lost:" + Date.now(), title: `${size - now} characters just went`, detail: "If that was a slip, bring them back.", label: "Undo", fix: () => { page.focus(); document.execCommand("undo"); } });
+    size = now;
+  });
+  page.addEventListener("paste", () => setTimeout(() => {
+    const dirty = scrub(page.innerText, { punctuation: false, markdown: true });
+    if (nudgesOn() && dirty.removed) offer({ id: "paste:" + Date.now(), title: "That paste brought extras", detail: `${dirty.counts.hidden} hidden marks, ${dirty.counts.chatter} chat-window lines, ${dirty.counts.markdown} stray symbols.`, label: "Clean it", fix: () => { scrubNode(page, { punctuation: false }); changed(); } });
+  }, 0));
+}
+function scrubDoc() {
+  if (!current) return;
+  snapshot(current, true);
+  let removed = 0;
+  const clean = (s) => { const r = scrub(s); removed += r.removed; return r.text; };
+  const d = current.data;
+  if (current.type === "write") { removed += scrubNode(editor.api.page); }
+  else {
+    if (current.type === "sheet") for (const s of d.sheets) for (const c of Object.values(s.cells)) { if (typeof c.v === "string" && !c.v.startsWith("=")) c.v = clean(c.v); }
+    if (current.type === "slides") for (const s of d.slides) { for (const e of s.els) if (e.text) e.text = clean(e.text); if (s.notes) s.notes = clean(s.notes); }
+    if (current.type === "cal") for (const e of d.events) { e.title = clean(e.title); if (e.notes) e.notes = clean(e.notes); }
+    editor.refresh();
+  }
+  current.title = title.value = clean(current.title);
+  changed();
+  show("Scrubbed", [el("p", {}, removed ? `Removed or replaced ${removed} things: hidden characters, chat leftovers, stray symbols and typographic tells.` : "Nothing to remove."),
+    el("p", { className: "dim" }, "The old text is still in Version history until you destroy it. No tool can promise what an AI detector will say."),
+    removed ? el("button", { onclick: () => { current.versions = []; changed(); $("dialog").close(); say("Old versions destroyed"); } }, "Destroy old versions too") : null]);
+}
+
+/* ---------- move to another device ---------- */
+async function connectCloud(c) {
+  localStorage.setItem("mosaic-office-code", c);
+  try { await doSync(); return true; } catch (e) { localStorage.removeItem("mosaic-office-code"); throw e; }
+}
+function sendLink(url, note) {
+  show("Scan to open on your other device", [qrImage(url), el("p", {}, note),
+    local() && el("p", { className: "warn" }, "This page is running on your computer only, so another device cannot open the address. Use the published site."),
+    el("div", { className: "chips" }, el("button", { className: "primary", onclick: () => navigator.clipboard.writeText(url) }, "Copy link"),
+      navigator.share && el("button", { onclick: () => navigator.share({ title: current?.title, url }).catch(() => {}) }, "Send (AirDrop, Nearby, messages…)"))]);
+}
+async function handoff() {
+  if (!current) return;
+  await flush();
+  const doc = current, here = location.origin + location.pathname;
+  const sendCopy = async () => {
+    const packed = await pack(doc);
+    if (packed.length <= LIMIT) return sendLink(here + "#d=" + packed, "Point the camera at the code. The file is inside the code itself, so no account is needed. It opens as a separate copy.");
+    show("Too big for a code on its own", "Use “Keep both in step”, or “Share a copy by link”.");
+  };
+  const together = async () => {
+    try {
+      if (!savedCode()) await connectCloud(newCode());
+      else await doSync();
+      sendLink(`${here}#join=${savedCode()}.${doc.id}`, "Scan, confirm, and carry on. Changes move both ways. This code opens ALL your files, so show it only to your own devices.");
+    } catch (e) { show("The cloud is not set up here", [el("p", {}, e.message), el("button", { onclick: () => sendCopy().catch(fail) }, "Send a copy instead")]); }
+  };
+  show("Continue on a phone, iPad or another computer", [
+    el("p", {}, el("button", { className: "primary", onclick: () => together().catch(fail) }, "Keep both in step")),
+    el("p", { className: "dim" }, "Uses your encrypted cloud. Edit on either one."),
+    el("p", {}, el("button", { onclick: () => sendCopy().catch(fail) }, "Send just this file")),
+    el("p", { className: "dim" }, "A copy inside the code. Works on any device with a camera and a browser.")]);
+}
+// arriving from a scanned code
+async function arrive(spec) {
+  const [code, id] = spec.split(".");
+  history.replaceState(null, "", location.pathname); // keep the code out of the history
+  if (cleanCode(code).length < 24) return home();
+  if (cleanCode(savedCode()) !== cleanCode(code)) {
+    const ok = await ask("Join this cloud on this device?", [], "Join");
+    if (!ok) return home();
+    if ((await store.all()).some((d) => !d.deleted) && !(await ask("Your files here will be added to that cloud. Only continue if the code came from your own device.", [], "Continue"))) return home();
+    localStorage.removeItem("mosaic-office-account");
+    await connectCloud(code);
+  } else await doSync();
+  const doc = await store.get(id);
+  if (!doc) { await home(); return show("Not there yet", "The file has not reached the cloud. Wait a minute and scan again."); }
+  history.replaceState(null, "", "#" + id);
+  await routeTo(doc);
+}
+
 const companion = assistant({ panel, getApi: () => editor?.api, getDoc: () => current });
 companion.badge($("assist"));
 
@@ -38,6 +157,8 @@ function changed() {
   current.dirty = true;
   edited = true;
   say("Saving…");
+  clearTimeout(lookTimer);
+  lookTimer = setTimeout(look, 1500);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 500);
   if (goal) { const n = (editor?.api.text().match(/\S+/g) || []).length; say(n >= goal ? `Word goal reached: ${n}` : `${n} of ${goal} words`); }
@@ -292,7 +413,8 @@ function close() {
   editor = null; current = null; goal = null;
   view.replaceChildren(); ribbon.replaceChildren();
   document.body.dataset.app = "";
-  ribbon.hidden = title.hidden = $("toolsBtn").hidden = $("assist").hidden = true;
+  ribbon.hidden = title.hidden = $("toolsBtn").hidden = $("assist").hidden = $("phone").hidden = $("dock").hidden = card.hidden = true;
+  clearTimeout(lookTimer);
   panel.hidden = true;
   $("beside").hidden = true;
   document.body.classList.remove("focus");
@@ -304,6 +426,13 @@ async function open() {
   document.title = "Mosaic Office";
   if (id === "templates") return gallery();
   if (id.startsWith("s=")) return openShared(id.slice(2));
+  if (id.startsWith("join=")) return arrive(id.slice(5));
+  if (id.startsWith("d=")) {
+    history.replaceState(null, "", location.pathname);
+    const d = await unpack(id.slice(2));
+    if (!APPS[d.type]) return home();
+    return create(d.type, String(d.title).slice(0, 200), d.data);
+  }
   if (id.startsWith("live=")) {
     const [room, key, type] = id.slice(5).split(".");
     if (!APPS[type]) return home();
@@ -320,16 +449,19 @@ async function open() {
 }
 async function routeTo(doc) {
   if (editor) close();
+  view.replaceChildren(); // the file list may be showing
   const app = APPS[doc.type];
   current = doc;
   edited = false;
   document.body.dataset.app = doc.type;
-  ribbon.hidden = title.hidden = $("toolsBtn").hidden = false;
+  ribbon.hidden = title.hidden = $("toolsBtn").hidden = $("phone").hidden = $("dock").hidden = false;
   $("assist").hidden = doc.type === "cal";
   document.title = `${doc.title} · Mosaic ${app.name}`;
   title.value = doc.title;
   editor = app.mount({ doc, view, ribbon, changed });
-  if (doc.type === "write") companion.attach(editor.api.page);
+  if (doc.type === "write") { companion.attach(editor.api.page); watch(editor.api.page); }
+  $("dockAI").hidden = doc.type === "cal";
+  setTimeout(look, 800);
   // history.replaceState does not fire hashchange
 }
 async function openShared(spec) {
@@ -415,7 +547,20 @@ const tools = allTools({
   goal: (_, n) => { goal = n; say(`Goal: ${n} words`); },
   toggle: (key, label) => { setPref(key, !prefs[key]); companion.recheck(); say(`${label} ${prefs[key] ? "on" : "off"}`); },
 });
+for (const [group, name, fn] of [
+  ["Devices", "Continue on phone or iPad (QR code)", () => handoff().catch(fail)],
+  ["Clean", "Scrub: destroy hidden marks and AI leftovers", scrubDoc],
+  ["Clean", "Turn rescue pop-ups on or off", () => { const on = !nudgesOn(); localStorage.setItem("mosaic-office-nudges", on ? "1" : "0"); card.hidden = true; say(on ? "Rescues on" : "Rescues off"); }],
+  ["Read", "Explain this document", () => companion.ai(editor.api, "explain")],
+]) tools.unshift({ app: "all", group, name, run: fn });
 const openTools = () => editor && palette(tools, editor.api);
+$("phone").addEventListener("click", () => handoff().catch(fail));
+$("dockPhone").addEventListener("click", () => handoff().catch(fail));
+$("dockTools").addEventListener("click", openTools);
+$("dockAI").addEventListener("click", () => companion.toggle());
+$("dockUndo").addEventListener("click", () => { editor?.api.page?.focus(); document.execCommand("undo"); });
+// on a phone the on-screen keyboard covers the bottom of the window
+visualViewport?.addEventListener("resize", () => document.body.style.setProperty("--keys", Math.max(0, innerHeight - visualViewport.height) + "px"));
 
 title.addEventListener("input", () => { if (current) { current.title = title.value.trim() || "Untitled"; changed(); } });
 $("home").addEventListener("click", () => { history.pushState(null, "", location.pathname); route(); });
@@ -435,6 +580,8 @@ addEventListener("keydown", (e) => {
   if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); flush().then(() => scheduleSync(100)); }
   if (mod && e.key === "/") { e.preventDefault(); openTools(); }
 });
-setInterval(() => document.visibilityState === "visible" && scheduleSync(0), 300000);
+// with a file open, look for the other device's changes every minute
+setInterval(() => document.visibilityState === "visible" && (current || Date.now() - lastSync > 300000) && !edited && scheduleSync(0), 60000);
+addEventListener("focus", () => Date.now() - lastSync > 10000 && scheduleSync(300));
 if (localStorage.getItem("mosaic-office-light")) document.body.classList.add("light");
 route().then(() => scheduleSync(500));

@@ -64,7 +64,7 @@ export function assistant({ panel, getApi, getDoc }) {
     if (!prefs.underline || !s.isCollapsed) return hidePop();
     const p = problems.find((x) => x.range.isPointInRange(s.anchorNode, s.anchorOffset));
     if (!p) return hidePop();
-    const fixes = p.type === "spelling" ? W.suggest(p.word) : p.fix;
+    const fixes = p.fix.length ? p.fix : p.type === "spelling" ? W.suggest(p.word) : [];
     const b = (label, fn, cls) => el("button", { className: cls, onmousedown: (ev) => ev.preventDefault(), onclick: fn }, label);
     pop.replaceChildren(el("p", {}, p.message), ...fixes.map((f) => b(f || "Delete it", () => apply(p, f), "primary")),
       ...(p.type === "spelling" ? [b("Add to my dictionary", () => { W.addWord(p.word); hidePop(); run(); }), b("Ignore", () => { W.ignoreWord(p.word); hidePop(); run(); })] : []));
@@ -168,7 +168,7 @@ export function assistant({ panel, getApi, getDoc }) {
     const text = picked || (task === "continue" ? api.text().slice(-3000) : task === "answer" ? W.sentencesOf(api.text()).filter((s) => s.endsWith("?")).at(-1) || api.text().slice(-500) : api.text());
     if (!text.trim()) return ((answer = { error: "Write or select something first." }), draw());
     answer = { busy: true }; draw();
-    try { answer = { ...(await askAI(task, text, { instruction, context: api.text().slice(0, 6000), search: ["answer", "factcheck"].includes(task) })), task, picked }; }
+    try { answer = { ...(await askAI(task, text, { instruction, context: api.text(), search: ["answer", "factcheck"].includes(task) })), task, picked }; }
     catch (e) { answer = { error: e.message }; }
     draw();
   }
@@ -217,7 +217,7 @@ export function assistant({ panel, getApi, getDoc }) {
       " ", el("button", { onclick: () => navigator.clipboard.writeText(answer.text) }, "Copy")];
     return [el("div", { className: "who" }, el("b", {}, controls.name), el("span", { className: "dim" }, { builtin: "built-in brain", local: controls.model || "your model", own: "your AI", gemini: "Gemini" }[controls.brain]), el("button", { onclick: () => { settings = true; draw(); } }, "Controls")),
       q, el("div", { className: "chips" }, el("button", { className: "primary", onclick: () => (q.value.trim() ? ai({ ...getApi(), selection: () => q.value }, "answer") : ai(getApi(), "answer")) }, "Answer"), el("button", { onclick: go("custom") }, "Do it"),
-      ...[["improve", "Improve"], ["humanize", "Humanise"], ["shorten", "Shorten"], ["summarize", "Summarise"], ["expand", "Expand"], ["continue", "Continue"], ["critique", "Critique"], ["factcheck", "Find sources"]].map(([t, n]) => el("button", { onclick: go(t) }, n))), ...out];
+      ...[["improve", "Improve"], ["humanize", "Humanise"], ["shorten", "Shorten"], ["summarize", "Summarise"], ["explain", "Explain this"], ["expand", "Expand"], ["continue", "Continue"], ["critique", "Critique"], ["factcheck", "Find sources"]].map(([t, n]) => el("button", { onclick: go(t) }, n))), ...out];
   }
 
   /* panel */

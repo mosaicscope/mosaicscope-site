@@ -3,6 +3,7 @@
 import { styleProfile } from "./writing.js";
 import { think, terms } from "./brain.js";
 import { SOURCES } from "./research.js";
+import { chunks, relevant } from "./read.js";
 
 const DEFAULTS = { name: "Tui", brain: "builtin", url: "", key: "", tone: "natural", learn: true, local: "http://localhost:8080/v1", model: "", temperature: 0.7, maxTokens: 800, contextChars: 8000, ghost: false };
 const PROMPTS = {
@@ -16,6 +17,7 @@ const PROMPTS = {
   summarize: "Summarise the text in a few bullet points.", outline: "Write an outline with headings and sub-points.", titles: "Give eight title options, one per line.",
   critique: "Give short, honest feedback on structure, argument, flow and clarity.", answer: "Answer the question concisely. Say when you are unsure.",
   factcheck: "Compare each factual claim with the research notes. Mark it supported, disputed or unverified.", translate: "Translate as instructed. Reply with only the translation.",
+  explain: "Explain what this document says: its purpose, main points, anything to act on, dates and figures, and what is unclear. Use only the document.",
   slides: 'Make a presentation about the topic. Reply with only JSON: [{"title":"…","points":["…"],"notes":"…"}], 6 to 10 slides.',
   table: "Reply with only CSV, no code fences.", formula: "Reply with only one spreadsheet formula starting with =.", read: "Transcribe all text in the image. Reply with only that text.", custom: "Follow the instruction about the text.",
 };
@@ -29,7 +31,16 @@ export async function listModels() {
   const res = await fetch(localBase() + "/models", { headers: localHeaders() }).catch(unreachable);
   return ((await res.json()).data || []).map((m) => m.id);
 }
-async function askLocal(task, text, { instruction, context, search, image, maxTokens }) {
+async function askLocal(task, text, options) {
+  // a long document is read in pieces and the notes combined, so nothing is silently cut off
+  if (["summarize", "explain", "critique", "outline"].includes(task) && text.length > controls.contextChars) {
+    const parts = chunks(text, controls.contextChars), notes = [];
+    for (const part of parts) notes.push((await askLocal("summarize", part, { ...options, search: false, maxTokens: 300 })).text);
+    const joined = notes.join("\n");
+    if (joined.length < text.length) return askLocal(task, joined, options);
+    text = joined.slice(0, controls.contextChars);
+  }
+  const { instruction, context, search, image, maxTokens } = options;
   // research first, so a small local model has real sources to work from
   let sources = [], notes = "";
   if (search) {
@@ -40,7 +51,7 @@ async function askLocal(task, text, { instruction, context, search, image, maxTo
   }
   const style = controls.learn && styleProfile().sentences > 20 ? ` The writer's sentences average ${styleProfile().averageSentenceWords} words; match their voice.` : "";
   const clip = (s) => String(s || "").slice(0, controls.contextChars);
-  const user = [instruction && "Instruction: " + instruction, notes && "Research notes (cite as [n]):\n" + clip(notes), context && task === "custom" && "Document:\n" + clip(context), "Text:\n" + clip(text)].filter(Boolean).join("\n\n");
+  const user = [instruction && "Instruction: " + instruction, notes && "Research notes (cite as [n]):\n" + clip(notes), context && ["custom", "answer"].includes(task) && context !== text && "Document:\n" + relevant(instruction + " " + text, context, controls.contextChars), "Text:\n" + clip(text)].filter(Boolean).join("\n\n");
   const res = await fetch(localBase() + "/chat/completions", {
     method: "POST", headers: localHeaders(),
     body: JSON.stringify({
@@ -66,14 +77,14 @@ export async function askAI(task, text, { instruction = "", context = "", search
   if (controls.brain === "local") return askLocal(task, text, { instruction: [instruction, controls.tone !== "natural" && `Use a ${controls.tone} tone.`].filter(Boolean).join(" "), context, search, image, maxTokens });
   if (controls.brain === "builtin") {
     if (image) throw new Error("Reading pictures needs a connected AI. Choose one in my controls.");
-    return think(task, text, { instruction });
+    return think(task, text, { instruction, context });
   }
   const own = controls.brain === "own";
   if (own ? !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(controls.url) : !controls.key) throw new Error("Finish setting up the connection in my controls.");
   const res = await fetch(own ? controls.url : "/api/office-ai", {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(own ? (controls.key ? { Authorization: "Bearer " + controls.key } : {}) : { "X-Access-Code": controls.key }) },
-    body: JSON.stringify({ task, text, instruction: [instruction, controls.tone !== "natural" && `Use a ${controls.tone} tone.`].filter(Boolean).join(" "), context, search, image, name: controls.name, style: controls.learn ? styleProfile() : null }),
+    body: JSON.stringify({ task, text: text.slice(0, 200000), instruction: [instruction, controls.tone !== "natural" && `Use a ${controls.tone} tone.`].filter(Boolean).join(" "), context: context && relevant(instruction + " " + text, context, 6000), search, image, name: controls.name, style: controls.learn ? styleProfile() : null }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || typeof data.text !== "string") throw new Error(data.error || `The AI did not answer (${res.status}).`);

@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0e0b0a">
 <title>Mosaic Office · Write, Sheets and Slides</title>
 <meta name="description" content="Documents, spreadsheets, presentations and calendar in your browser, with a private writing assistant and encrypted cloud sync.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="office.css">
 </head>
 <body>
@@ -17,6 +19,7 @@
   <span class="grow"></span>
   <button id="toolsBtn" title="All tools (Ctrl+/)" hidden>⌕ Tools</button>
   <button id="assist" title="Assistant" hidden>✦ Assistant</button>
+  <button id="phone" title="Continue on phone or iPad" hidden>▣ Phone</button>
   <button id="cloud" title="Cloud sync">☁ Cloud</button>
 </header>
 <div id="ribbon" role="toolbar" aria-label="Formatting" hidden></div>
@@ -25,6 +28,12 @@
   <aside id="beside" aria-label="Reference file" hidden></aside>
   <aside id="panel" aria-label="Assistant" hidden></aside>
 </div>
+<nav id="dock" aria-label="Quick actions" hidden>
+  <button id="dockUndo">↶<small>Undo</small></button>
+  <button id="dockTools">⌕<small>Tools</small></button>
+  <button id="dockAI">✦<small>Helper</small></button>
+  <button id="dockPhone">▣<small>Send</small></button>
+</nav>
 <dialog id="dialog"></dialog>
 <script type="module" src="main.js"></script>
 </body>
