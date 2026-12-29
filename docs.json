@@ -1,6 +1,6 @@
 {
- "at": 1798516057659,
- "key": "36uwm6",
+ "at": 1798517034346,
+ "key": "mr6tnm",
  "findings": [
   {
    "kind": "doc-dead-path",
@@ -85,6 +85,20 @@
    "where": "functions/api/markets.js",
    "detail": "/api/markets isn't mentioned in any README",
    "fp": "doc-missing-api|e007mu"
+  },
+  {
+   "kind": "doc-missing-api",
+   "severity": "low",
+   "where": "functions/api/office-live.js",
+   "detail": "/api/office-live isn't mentioned in any README",
+   "fp": "doc-missing-api|1petavq"
+  },
+  {
+   "kind": "doc-missing-api",
+   "severity": "low",
+   "where": "functions/api/office-share.js",
+   "detail": "/api/office-share isn't mentioned in any README",
+   "fp": "doc-missing-api|upze46"
   },
   {
    "kind": "doc-missing-api",

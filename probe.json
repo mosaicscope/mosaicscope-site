@@ -1,7 +1,7 @@
 {
- "at": 1798516055119,
+ "at": 1798517032151,
  "target": "https://mosaicscope.pages.dev",
- "sha": "7e23d98614814a9577b1ccac4838e365fb7dc5be",
+ "sha": "49cbc5a4b4d2bdf9f3414f197f10a8c2f9842a3d",
  "results": [
   {
    "page": "/",
@@ -24,22 +24,22 @@
    ],
    "failed": [],
    "requests": 131,
-   "bytes": 3163,
-   "ownBytes": 332,
-   "thirdParty": 108,
+   "bytes": 2783,
+   "ownBytes": 334,
+   "thirdParty": 107,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 344,
-    "loadMs": 1809,
-    "lcpMs": 968,
-    "cls": 0.152,
-    "tbtMs": 512,
-    "longTasks": 4,
-    "heapMB": 16.3,
-    "domNodes": 1552,
+    "domContentLoadedMs": 317,
+    "loadMs": 1050,
+    "lcpMs": 640,
+    "cls": 0.155,
+    "tbtMs": 249,
+    "longTasks": 3,
+    "heapMB": 18.4,
+    "domNodes": 1580,
     "renderBlocking": 8,
-    "resourceEntries": 35,
-    "screens": 10.7
+    "resourceEntries": 37,
+    "screens": 10.9
    },
    "ui": {
     "overflowPx": 0,
@@ -65,6 +65,10 @@
       "px": 9
      },
      {
+      "el": "span.tag-yt",
+      "px": 10
+     },
+     {
       "el": "span.slide__label > span",
       "px": 11
      },
@@ -77,11 +81,20 @@
       "px": 6.4
      },
      {
+      "el": "button.nbk > svg > text",
+      "px": 11
+     },
+     {
       "el": "a.prop",
       "px": 8
      }
     ],
-    "lowContrast": [],
+    "lowContrast": [
+     {
+      "el": "span.tag-yt",
+      "ratio": 4.27
+     }
+    ],
     "noFocusStyle": [],
     "inconsistent": [
      {
@@ -132,23 +145,23 @@
     }
    ],
    "failed": [],
-   "requests": 138,
-   "bytes": 3831,
-   "ownBytes": 332,
+   "requests": 139,
+   "bytes": 3848,
+   "ownBytes": 334,
    "thirdParty": 115,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 289,
-    "loadMs": 1280,
-    "lcpMs": 304,
-    "cls": 0.097,
-    "tbtMs": 603,
-    "longTasks": 4,
-    "heapMB": 16.3,
-    "domNodes": 1874,
+    "domContentLoadedMs": 233,
+    "loadMs": 290,
+    "lcpMs": 244,
+    "cls": 0.096,
+    "tbtMs": 245,
+    "longTasks": 3,
+    "heapMB": 9.5,
+    "domNodes": 2022,
     "renderBlocking": 8,
-    "resourceEntries": 35,
-    "screens": 9.9
+    "resourceEntries": 37,
+    "screens": 10.1
    },
    "ui": {
     "overflowPx": 0,
@@ -182,6 +195,10 @@
       "px": 11
      },
      {
+      "el": "span.tag-yt",
+      "px": 10
+     },
+     {
       "el": "span.slide__label > span",
       "px": 11
      },
@@ -194,6 +211,10 @@
       "px": 6.4
      },
      {
+      "el": "button.nbk > svg > text",
+      "px": 11
+     },
+     {
       "el": "p.stage__label",
       "px": 10
      },
@@ -202,7 +223,12 @@
       "px": 9
      }
     ],
-    "lowContrast": [],
+    "lowContrast": [
+     {
+      "el": "span.tag-yt",
+      "ratio": 4.27
+     }
+    ],
     "noFocusStyle": [],
     "inconsistent": [
      {
@@ -252,9 +278,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 128,
-    "loadMs": 128,
-    "lcpMs": 128,
+    "domContentLoadedMs": 147,
+    "loadMs": 147,
+    "lcpMs": 148,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -299,9 +325,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 149,
-    "loadMs": 149,
-    "lcpMs": 104,
+    "domContentLoadedMs": 120,
+    "loadMs": 120,
+    "lcpMs": 84,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -340,10 +366,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 184,
-    "loadMs": 439,
-    "lcpMs": 208,
-    "cls": 0.007,
+    "domContentLoadedMs": 152,
+    "loadMs": 193,
+    "lcpMs": 160,
+    "cls": 0.013,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -381,10 +407,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 141,
-    "loadMs": 280,
-    "lcpMs": 160,
-    "cls": 0.146,
+    "domContentLoadedMs": 169,
+    "loadMs": 207,
+    "lcpMs": 192,
+    "cls": 0.147,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -463,84 +489,84 @@
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 390,
-   "ms": 2886,
+   "ms": 2046,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 390,
-   "ms": 2198,
+   "ms": 1835,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 390,
-   "ms": 2344,
+   "ms": 1964,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 390,
-   "ms": 1440,
+   "ms": 1785,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 390,
-   "ms": 2684,
+   "ms": 2260,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 390,
-   "ms": 1151,
+   "ms": 988,
    "status": "pass"
   },
   {
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 1280,
-   "ms": 3102,
+   "ms": 2600,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 1280,
-   "ms": 2482,
+   "ms": 1940,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 1280,
-   "ms": 2671,
+   "ms": 1564,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 1280,
-   "ms": 2442,
+   "ms": 1960,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 1280,
-   "ms": 2807,
+   "ms": 1846,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 1280,
-   "ms": 1089,
+   "ms": 961,
    "status": "pass"
   }
  ]
