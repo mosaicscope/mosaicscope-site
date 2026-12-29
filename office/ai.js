@@ -5,7 +5,7 @@ import { think, terms } from "./brain.js";
 import { SOURCES } from "./research.js";
 import { chunks, relevant } from "./read.js";
 
-const DEFAULTS = { name: "Tui", brain: "builtin", url: "", key: "", tone: "natural", learn: true, local: "http://localhost:8080/v1", model: "", temperature: 0.7, maxTokens: 800, contextChars: 8000, ghost: false };
+const DEFAULTS = { name: "Tui", brain: "builtin", url: "", key: "", tone: "natural", learn: true, budget: 10, memory: true, cacheMB: 200, research: true, searx: "", verify: false, shareMemory: false, local: "http://localhost:8080/v1", model: "", temperature: 0.7, maxTokens: 800, contextChars: 8000, ghost: false };
 const PROMPTS = {
   improve: "Rewrite the text so it is clearer and reads better. Keep the meaning and facts. Reply with only the rewritten text.",
   humanize: "Rewrite the text in a natural, human voice with varied sentence length. Do not add facts. Reply with only the rewritten text.",
@@ -26,6 +26,13 @@ const localBase = () => { const u = controls.local.trim().replace(/\/+$/, ""); i
 const localHeaders = () => ({ "Content-Type": "application/json" });
 const unreachable = () => { throw new Error("I cannot reach your model. Start llama-server, LM Studio or Ollama, and allow this site in its CORS settings."); };
 
+// llama.cpp reports how much it can read at once; use most of it.
+export async function detectContext() {
+  const res = await fetch(localBase().replace(/\/v1$/, "") + "/props", { headers: localHeaders(), signal: AbortSignal.timeout(3000) }).catch(() => null);
+  const n = res?.ok ? (await res.json().catch(() => ({}))).default_generation_settings?.n_ctx : 0;
+  if (n) setControls({ contextChars: Math.max(1000, Math.min(200000, Math.round((n - controls.maxTokens - 500) * 3))) });
+  return n || 0;
+}
 // The models your local server has loaded.
 export async function listModels() {
   const res = await fetch(localBase() + "/models", { headers: localHeaders() }).catch(unreachable);
@@ -40,7 +47,7 @@ async function askLocal(task, text, options) {
     if (joined.length < text.length) return askLocal(task, joined, options);
     text = joined.slice(0, controls.contextChars);
   }
-  const { instruction, context, search, image, maxTokens } = options;
+  const { instruction, context, search, image, maxTokens, signal } = options;
   // research first, so a small local model has real sources to work from
   let sources = [], notes = "";
   if (search) {
@@ -53,7 +60,7 @@ async function askLocal(task, text, options) {
   const clip = (s) => String(s || "").slice(0, controls.contextChars);
   const user = [instruction && "Instruction: " + instruction, notes && "Research notes (cite as [n]):\n" + clip(notes), context && ["custom", "answer"].includes(task) && context !== text && "Document:\n" + relevant(instruction + " " + text, context, controls.contextChars), "Text:\n" + clip(text)].filter(Boolean).join("\n\n");
   const res = await fetch(localBase() + "/chat/completions", {
-    method: "POST", headers: localHeaders(),
+    method: "POST", headers: localHeaders(), signal,
     body: JSON.stringify({
       ...(controls.model ? { model: controls.model } : {}), temperature: +controls.temperature, max_tokens: maxTokens || +controls.maxTokens, stream: false,
       messages: [
@@ -61,7 +68,7 @@ async function askLocal(task, text, options) {
         { role: "user", content: image ? [{ type: "text", text: user }, { type: "image_url", image_url: { url: image } }] : user },
       ],
     }),
-  }).catch(unreachable);
+  }).catch((e) => (e.name === "AbortError" || e.name === "TimeoutError" ? Promise.reject(e) : unreachable()));
   const data = await res.json().catch(() => ({}));
   // reasoning models wrap their thinking in <think> tags
   const reply = String(data.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
@@ -73,8 +80,8 @@ export const controls = typeof localStorage === "undefined" ? { ...DEFAULTS } : 
 export function setControls(patch) { Object.assign(controls, patch); localStorage.setItem("mosaic-office-tui", JSON.stringify(controls)); }
 
 // Your own AI receives this JSON by POST and replies { "text": "...", "sources": [{title,url}] }.
-export async function askAI(task, text, { instruction = "", context = "", search = false, image = null, maxTokens = 0 } = {}) {
-  if (controls.brain === "local") return askLocal(task, text, { instruction: [instruction, controls.tone !== "natural" && `Use a ${controls.tone} tone.`].filter(Boolean).join(" "), context, search, image, maxTokens });
+export async function askAI(task, text, { instruction = "", context = "", search = false, image = null, maxTokens = 0, signal } = {}) {
+  if (controls.brain === "local") return askLocal(task, text, { instruction: [instruction, controls.tone !== "natural" && `Use a ${controls.tone} tone.`].filter(Boolean).join(" "), context, search, image, maxTokens, signal });
   if (controls.brain === "builtin") {
     if (image) throw new Error("Reading pictures needs a connected AI. Choose one in my controls.");
     return think(task, text, { instruction, context });
@@ -82,7 +89,7 @@ export async function askAI(task, text, { instruction = "", context = "", search
   const own = controls.brain === "own";
   if (own ? !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(controls.url) : !controls.key) throw new Error("Finish setting up the connection in my controls.");
   const res = await fetch(own ? controls.url : "/api/office-ai", {
-    method: "POST",
+    method: "POST", signal,
     headers: { "Content-Type": "application/json", ...(own ? (controls.key ? { Authorization: "Bearer " + controls.key } : {}) : { "X-Access-Code": controls.key }) },
     body: JSON.stringify({ task, text: text.slice(0, 200000), instruction: [instruction, controls.tone !== "natural" && `Use a ${controls.tone} tone.`].filter(Boolean).join(" "), context: context && relevant(instruction + " " + text, context, 6000), search, image, name: controls.name, style: controls.learn ? styleProfile() : null }),
   });

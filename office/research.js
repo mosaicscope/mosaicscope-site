@@ -1,5 +1,5 @@
 // Research from open sources, straight from the browser. Only the search words are sent.
-const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error("Search failed (" + r.status + ")"); return r.json(); };
+const get = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(4000) }); if (!r.ok) throw new Error("Search failed (" + r.status + ")"); return r.json(); };
 const strip = (s) => String(s || "").replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/gi, " ").trim();
 
 export const SOURCES = {
@@ -10,6 +10,11 @@ export const SOURCES = {
   async medicine(q) {
     const d = await get("https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=8&resultType=core&query=" + encodeURIComponent(q));
     return d.resultList.result.map((i) => ({ kind: "paper", title: strip(i.title), authors: (i.authorString || "").replace(/\.$/, "").split(", ").filter(Boolean).map((a) => [a.split(" ")[0], a.split(" ").slice(1).join("")]), year: i.pubYear, venue: i.journalInfo?.journal?.title || "", url: i.doi ? "https://doi.org/" + i.doi : `https://europepmc.org/article/${i.source}/${i.id}`, doi: i.doi, summary: strip(i.abstractText).slice(0, 400), cited: i.citedByCount }));
+  },
+  // your own SearXNG server, which can include Google results. It must allow JSON output and this site.
+  async searx(q, base) {
+    const d = await get(base.replace(/\/+$/, "") + "/search?format=json&q=" + encodeURIComponent(q));
+    return (d.results || []).filter((r) => /^https?:/.test(r.url)).slice(0, 8).map((r) => ({ kind: "web", title: strip(r.title), authors: [], venue: r.engine || "Web", url: r.url, summary: strip(r.content).slice(0, 500) }));
   },
   async encyclopedia(q) {
     const d = await get("https://en.wikipedia.org/w/api.php?origin=*&format=json&action=query&generator=search&gsrlimit=6&prop=extracts|info&exintro&explaintext&exsentences=4&inprop=url&gsrsearch=" + encodeURIComponent(q));

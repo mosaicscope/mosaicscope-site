@@ -244,3 +244,4 @@ body.focus #dock { display: none; }
   .day .num, .star, .colsize, button.link { min-height: 0; }
 }
 @media print { .nudge, #dock { display: none !important; } }
+.meta { font-size: 12px; margin: 8px 0 0; }

@@ -2,7 +2,8 @@
 import { el } from "./ui.js";
 import * as W from "./writing.js";
 import { SOURCES, STYLES, cite, inText } from "./research.js";
-import { askAI, controls, setControls, listModels } from "./ai.js";
+import { askAI, controls, setControls, listModels, detectContext } from "./ai.js";
+import { respond, feedback } from "./mind.js";
 import { esc } from "./ooxml.js";
 
 const pref = (k, d) => (localStorage.getItem("mosaic-office-" + k) ?? d) === "1";
@@ -30,8 +31,10 @@ function rangeOf(block, at, length) {
   return r;
 }
 
-export function assistant({ panel, getApi, getDoc }) {
-  let page = null, problems = [], checkTimer = 0, idle = 0, chip = null, offer = "", tab = "check", lastKey = "", results = [], answer = null, settings = false, styleName = "APA", badge = null, ghostTimer = 0;
+export function assistant({ panel, getApi, getDoc, memory = null, tools = () => [] }) {
+  let page = null, problems = [], checkTimer = 0, idle = 0, chip = null, offer = "", tab = "check", lastKey = "", results = [], answer = null, settings = false, styleName = "APA", badge = null, ghostTimer = 0, draft = "", runId = 0;
+  // only paragraphs that changed are checked again, so long documents do not slow typing
+  let checked = new Map();
   const paint = () => {
     if (!CSS.highlights) return;
     for (const type of ["spelling", "grammar", "style"]) {
@@ -41,7 +44,13 @@ export function assistant({ panel, getApi, getDoc }) {
   };
   const run = () => {
     problems = [];
-    if (page && W.ready()) for (const b of blocks(page)) for (const p of W.check(b.text)) problems.push({ ...p, word: b.text.slice(p.at, p.at + p.length), range: rangeOf(b, p.at, p.length) });
+    const kept = new Map();
+    if (page && W.ready()) for (const b of blocks(page)) {
+      const found = checked.get(b.text) || W.check(b.text);
+      kept.set(b.text, found);
+      for (const p of found) problems.push({ ...p, word: b.text.slice(p.at, p.at + p.length), range: rangeOf(b, p.at, p.length) });
+    }
+    checked = kept;
     paint();
     if (!panel.hidden && tab === "check") draw();
   };
@@ -67,7 +76,7 @@ export function assistant({ panel, getApi, getDoc }) {
     const fixes = p.fix.length ? p.fix : p.type === "spelling" ? W.suggest(p.word) : [];
     const b = (label, fn, cls) => el("button", { className: cls, onmousedown: (ev) => ev.preventDefault(), onclick: fn }, label);
     pop.replaceChildren(el("p", {}, p.message), ...fixes.map((f) => b(f || "Delete it", () => apply(p, f), "primary")),
-      ...(p.type === "spelling" ? [b("Add to my dictionary", () => { W.addWord(p.word); hidePop(); run(); }), b("Ignore", () => { W.ignoreWord(p.word); hidePop(); run(); })] : []));
+      ...(p.type === "spelling" ? [b("Add to my dictionary", () => { W.addWord(p.word); checked = new Map(); hidePop(); run(); }), b("Ignore", () => { W.ignoreWord(p.word); checked = new Map(); hidePop(); run(); })] : []));
     pop.hidden = false;
     pop.style.left = Math.min(e.clientX, innerWidth - 260) + "px";
     pop.style.top = Math.min(e.clientY + 14, innerHeight - pop.offsetHeight - 8) + "px";
@@ -162,6 +171,23 @@ export function assistant({ panel, getApi, getDoc }) {
     el("button", { onclick: () => addSource(s) }, "Cite here"), " ", el("button", { onclick: () => navigator.clipboard.writeText(cite(s, styleName)) }, "Copy reference"));
 
   /* AI */
+  // ask anything: Tui works out what you mean, then looks in your file, its memory and the web
+  async function converse(request) {
+    open("ai");
+    request = request.trim();
+    if (!request) return;
+    draft = request;
+    const mine = ++runId, api = getApi(), picked = api.selection();
+    const step = (s) => { if (mine === runId) { answer = { busy: s }; draw(); } };
+    step("Reading…");
+    await new Promise((ok) => setTimeout(ok));
+    try {
+      const doc = getDoc();
+      const r = await respond(request, { doc, text: api.text(), selection: picked, tools: [...(api.tools || []).map(([group, name]) => ({ group, name })), ...tools()], memory, onStep: step });
+      if (mine === runId) answer = { ...r, picked: r.replaces ? picked : "", request };
+    } catch (e) { if (mine === runId) answer = { error: e.message }; }
+    draw();
+  }
   async function ai(api, task, instruction = "") {
     open("ai");
     const picked = api.selection();
@@ -186,18 +212,19 @@ export function assistant({ panel, getApi, getDoc }) {
       el("p", { className: "dim" }, controls.brain === "local" ? "Your text goes only to the model on your computer. Research searches send a few key words to Wikipedia and Crossref." : controls.brain === "builtin" ? "I run on this device. I can check, tidy, summarise, search and build from what you give me, but I cannot write brand new prose." : "Your text is sent there only when you ask me for something."),
       field("Tone", choose("tone", ["natural", "formal", "friendly", "academic", "persuasive"].map((t) => [t, t]))),
       box(controls.learn, "Learn how I write (stays on this device)", (v) => setControls({ learn: v })),
+      ...memoryControls(field, box),
       box(prefs.predict, "Suggest words and phrases as I type", (v) => setPref("predict", v)),
       box(prefs.underline, "Underline spelling, grammar and style", (v) => { setPref("underline", v); run(); }),
       box(prefs.autocorrect, "Fix common typos automatically", (v) => setPref("autocorrect", v)),
       box(prefs.suggest, "Look up sources while I write", (v) => setPref("suggest", v)),
-      el("button", { onclick: () => { W.forgetAll(); run(); draw(); } }, "Forget what you have learned"), " ",
+      el("button", { onclick: () => { W.forgetAll(); checked = new Map(); run(); draw(); } }, "Forget what you have learned"), " ",
       el("button", { className: "primary", onclick: () => { settings = false; draw(); } }, "Done")];
   }
   function localControls(field, text, box) {
     const picker = el("select", { "aria-label": "Model", onchange: () => setControls({ model: picker.value }) }, el("option", { value: controls.model }, controls.model || "Whatever is loaded"));
     const note = el("p", { className: "dim" }, "Start a server, for example: llama-server -m yourmodel.gguf --port 8080");
     const load = async () => {
-      try { const ids = await listModels(); picker.replaceChildren(...["", ...ids].map((m) => el("option", { value: m, selected: m === controls.model }, m || "Whatever is loaded"))); note.textContent = `Connected. ${ids.length} model${ids.length === 1 ? "" : "s"} available.`; }
+      try { const ids = await listModels(); const n = await detectContext(); picker.replaceChildren(...["", ...ids].map((m) => el("option", { value: m, selected: m === controls.model }, m || "Whatever is loaded"))); note.textContent = `Connected. ${ids.length} model${ids.length === 1 ? "" : "s"} available.` + (n ? ` It can read ${n} tokens at once, and I have set my limit to match.` : ""); }
       catch (e) { note.textContent = e.message; }
     };
     const preset = el("select", { "aria-label": "Server type", onchange: () => { if (preset.value) { setControls({ local: preset.value, model: "" }); draw(); } } }, [["", "Choose…"], ["http://localhost:8080/v1", "llama.cpp (llama-server)"], ["http://localhost:1234/v1", "LM Studio"], ["http://localhost:11434/v1", "Ollama"], ["http://localhost:5001/v1", "KoboldCpp"]].map(([v, t]) => el("option", { value: v }, t)));
@@ -206,19 +233,39 @@ export function assistant({ panel, getApi, getDoc }) {
       field("Creativity (temperature)", number("temperature", 0, 2, 0.1)), field("Longest answer (tokens)", number("maxTokens", 16, 8000, 16)), field("Text sent to the model (characters)", number("contextChars", 1000, 200000, 1000)),
       box(controls.ghost, "Let my model suggest the next sentence when I pause", (v) => setControls({ ghost: v }))];
   }
+  function memoryControls(field, box) {
+    const note = el("p", { className: "dim" }, "Counting…");
+    if (memory) memory.stats().then((s) => (note.textContent = `${s.document} files, ${s.note} notes, ${s.answer} liked answers, ${s.web} saved pages · ${(s.bytes / 1e6).toFixed(1)} MB`)).catch(() => (note.textContent = "Memory is not available in this browser."));
+    const number = (key, min, max) => { const n = el("input", { type: "number", min, max, value: controls[key], onchange: () => setControls({ [key]: Math.min(max, Math.max(min, +n.value || min)) }) }); return n; };
+    const searx = el("input", { type: "url", placeholder: "https://… (optional)", value: controls.searx, onchange: () => setControls({ searx: searx.value.trim() }) });
+    return [el("h3", {}, "Memory and research"),
+      box(controls.memory, "Remember my files and notes on this device", (v) => { setControls({ memory: v }); if (!v) memory?.clear(); }), note,
+      field("Memory size limit (MB)", number("cacheMB", 10, 2000)),
+      el("button", { onclick: async () => { await memory?.clear(); setControls({ memory: false }); draw(); } }, "Erase memory and switch it off"),
+      box(controls.research, "Search the web when my files do not have the answer", (v) => setControls({ research: v })),
+      field("My SearXNG search server", searx),
+      field("Longest wait for an answer (seconds)", number("budget", 2, 120)),
+      box(controls.verify, "Double-check model answers (slower)", (v) => setControls({ verify: v })),
+      controls.brain === "own" || controls.brain === "gemini" ? box(controls.shareMemory, "Let this remote AI see text from my other files and notes", (v) => setControls({ shareMemory: v })) : null];
+  }
   function aiView() {
     if (settings) return controlsView();
-    const q = el("textarea", { rows: 3, placeholder: `Ask ${controls.name} anything, or say what to change`, "aria-label": "Ask " + controls.name });
+    const q = el("textarea", { rows: 3, placeholder: `Ask ${controls.name} anything, or say what to change`, "aria-label": "Ask " + controls.name, oninput: () => (draft = q.value), onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); converse(q.value); } } });
+    q.value = draft;
     const go = (task) => () => ai(getApi(), task, q.value);
-    const out = !answer ? [] : answer.busy ? [el("p", { className: "dim" }, "Thinking…")] : answer.error ? [el("p", { className: "warn" }, answer.error)] : [
+    const rate = (good) => async (e) => { const box = e.target.parentElement; await feedback(memory, answer, good); box.replaceChildren(el("span", { className: "dim" }, good ? "Saved. I will remember this answer." : "Noted. I will trust those sources less.")); };
+    const out = !answer ? [] : answer.busy ? [el("p", { className: "dim" }, typeof answer.busy === "string" ? answer.busy : "Thinking…")] : answer.error ? [el("p", { className: "warn" }, answer.error)] : [
+      answer.understood ? el("p", { className: "dim meta" }, [`Understood as: ${answer.understood}`, answer.looked.length && "looked in " + answer.looked.join(", "), answer.confidence && `confidence ${answer.confidence}`, `${(answer.ms / 1000).toFixed(1)}s`].filter(Boolean).join(" · ")) : null,
       el("div", { className: "answer" }, answer.text),
       answer.sources?.length ? el("ul", {}, answer.sources.map((s) => el("li", {}, el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.title)))) : null,
       el("button", { className: "primary", onclick: () => (answer.picked ? getApi().replace(answer.text) : getApi().insert(answer.text)) }, answer.picked ? "Replace selection" : "Insert"),
-      " ", el("button", { onclick: () => navigator.clipboard.writeText(answer.text) }, "Copy")];
+      " ", el("button", { onclick: () => navigator.clipboard.writeText(answer.text) }, "Copy"),
+      answer.question ? el("div", { className: "chips" }, el("button", { onclick: rate(true) }, "👍 Good answer"), el("button", { onclick: rate(false) }, "👎 Wrong"), el("button", { onclick: () => open_("https://www.google.com/search?q=" + encodeURIComponent(answer.question)) }, "Search Google ↗")) : null];
     return [el("div", { className: "who" }, el("b", {}, controls.name), el("span", { className: "dim" }, { builtin: "built-in brain", local: controls.model || "your model", own: "your AI", gemini: "Gemini" }[controls.brain]), el("button", { onclick: () => { settings = true; draw(); } }, "Controls")),
-      q, el("div", { className: "chips" }, el("button", { className: "primary", onclick: () => (q.value.trim() ? ai({ ...getApi(), selection: () => q.value }, "answer") : ai(getApi(), "answer")) }, "Answer"), el("button", { onclick: go("custom") }, "Do it"),
+      q, el("div", { className: "chips" }, el("button", { className: "primary", onclick: () => converse(q.value) }, "Ask"),
       ...[["improve", "Improve"], ["humanize", "Humanise"], ["shorten", "Shorten"], ["summarize", "Summarise"], ["explain", "Explain this"], ["expand", "Expand"], ["continue", "Continue"], ["critique", "Critique"], ["factcheck", "Find sources"]].map(([t, n]) => el("button", { onclick: go(t) }, n))), ...out];
   }
+
 
   /* panel */
   function checkView() {
@@ -248,7 +295,7 @@ export function assistant({ panel, getApi, getDoc }) {
   function toggle(on = panel.hidden) { panel.hidden = !on; if (on) open(); }
 
   return {
-    ai, open, toggle, recheck: run,
+    converse, ai, open, toggle, recheck: run,
     badge: (b) => (badge = b),
     attach(node) {
       this.detach();

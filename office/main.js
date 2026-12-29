@@ -17,6 +17,8 @@ import { join, roomLink, importKey } from "./collab.js";
 import { inspect } from "./nudge.js";
 import { qrImage, pack, unpack, local, LIMIT } from "./handoff.js";
 import { scrub, scrubNode, hidden } from "./scrub.js";
+import { memoryStore, idbBackend } from "./memory.js";
+import { docText } from "./mind.js";
 
 const APPS = {
   write: { name: "Write", what: "Documents", color: "#6fb1ff", mount: mountWrite, empty: () => ({ html: "<p><br></p>" }) },
@@ -147,7 +149,26 @@ async function arrive(spec) {
   await routeTo(doc);
 }
 
-const companion = assistant({ panel, getApi: () => editor?.api, getDoc: () => current });
+/* ---------- long-term memory: files are read into it while you are idle ---------- */
+const memory = memoryStore(idbBackend(), { capBytes: () => (+controls.cacheMB || 200) * 1e6 });
+const pending = new Map();
+const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 5000 }) : setTimeout(fn, 500));
+function learnDoc(doc, wait = 4000) {
+  clearTimeout(pending.get(doc.id));
+  pending.set(doc.id, setTimeout(() => idle(() => {
+    pending.delete(doc.id);
+    if (!controls.memory) return;
+    memory.add("doc:" + doc.id, "document", doc.title, docText(doc)).catch(() => {});
+  }), wait));
+}
+// read anything new or changed (including files synced from another device) and drop deleted ones
+async function catchUp() {
+  if (!controls.memory) return;
+  const known = await memory.sources(), docs = (await store.all()).filter((d) => !d.deleted && d.data);
+  for (const source of known.keys()) if (source.startsWith("doc:") && !docs.some((d) => "doc:" + d.id === source)) await memory.forget(source);
+  docs.filter((d) => !(known.get("doc:" + d.id) >= d.updated)).forEach((d, i) => learnDoc(d, 1500 + i * 300));
+}
+const companion = assistant({ panel, getApi: () => editor?.api, getDoc: () => current, memory, tools: () => tools });
 companion.badge($("assist"));
 
 /* ---------- saving and versions ---------- */
@@ -180,6 +201,7 @@ async function flush() {
   if (stored) doc.rev = stored.rev; // sync may have moved it
   try {
     await store.put(doc);
+    learnDoc(doc);
     if (!goal) say("Saved on this device");
     scheduleSync(20000);
   } catch (e) { edited = true; say("Could not save: " + e.message); }
@@ -371,6 +393,8 @@ async function home() {
         if (!(await ask(`Delete “${d.title}”?`, [], "Delete"))) return;
         if (d.rev) await store.put({ ...d, deleted: true, dirty: true, data: null, versions: [] });
         else await store.remove(d.id);
+        clearTimeout(pending.get(d.id));
+        await memory.forget("doc:" + d.id).catch(() => {});
         scheduleSync(1000);
         home();
       } }, "Delete")))));
@@ -552,6 +576,7 @@ for (const [group, name, fn] of [
   ["Clean", "Scrub: destroy hidden marks and AI leftovers", scrubDoc],
   ["Clean", "Turn rescue pop-ups on or off", () => { const on = !nudgesOn(); localStorage.setItem("mosaic-office-nudges", on ? "1" : "0"); card.hidden = true; say(on ? "Rescues on" : "Rescues off"); }],
   ["Read", "Explain this document", () => companion.ai(editor.api, "explain")],
+  ["Read", "Search everything I have written", async () => { const v = await ask("Search my memory", [{ name: "q", label: "What are you looking for?" }], "Search"); if (!v?.q) return; const found = await memory.recall(v.q, { limit: 8 }); show("From my memory", found.length ? found.map((f) => el("article", {}, f.source.startsWith("doc:") ? el("a", { href: "#" + f.source.slice(4), onclick: () => $("dialog").close() }, f.title) : el("b", {}, f.title), el("p", {}, f.text.slice(0, 280)))) : "Nothing found."); }],
 ]) tools.unshift({ app: "all", group, name, run: fn });
 const openTools = () => editor && palette(tools, editor.api);
 $("phone").addEventListener("click", () => handoff().catch(fail));
@@ -584,4 +609,4 @@ addEventListener("keydown", (e) => {
 setInterval(() => document.visibilityState === "visible" && (current || Date.now() - lastSync > 300000) && !edited && scheduleSync(0), 60000);
 addEventListener("focus", () => Date.now() - lastSync > 10000 && scheduleSync(300));
 if (localStorage.getItem("mosaic-office-light")) document.body.classList.add("light");
-route().then(() => scheduleSync(500));
+route().then(() => { scheduleSync(500); idle(() => catchUp().catch(() => {})); });
