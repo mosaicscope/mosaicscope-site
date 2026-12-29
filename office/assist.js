@@ -338,7 +338,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
         : el("div", { className: "file" }, el("b", {}, f.title), el("button", { className: "primary", onclick: () => openFile(f.id) }, "Open"), el("button", { onclick: () => downloadFile(f.id) }, f.type === "slides" ? "Download .pptx" : f.type === "write" ? "Download .docx" : "Download .xlsx"))),
       m.sources?.length ? el("ul", {}, m.sources.map((s) => el("li", {}, el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.title)))) : null,
       el("div", { className: "chips" },
-        api && !m.made ? el("button", { onclick: () => (m.picked ? api.replace(m.text) : api.insert(m.text)) }, m.picked ? "Replace selection" : "Insert") : null,
+        api && !m.made && !m.failed ? el("button", { onclick: () => (m.picked ? api.replace(m.text) : api.insert(m.text)) }, m.picked ? "Replace selection" : "Insert") : null,
         el("button", { onclick: () => navigator.clipboard.writeText(m.text) }, "Copy"),
         m.question ? [el("button", { onclick: rate(true) }, "👍 Good answer"), el("button", { onclick: rate(false) }, "👎 Wrong"), el("button", { onclick: () => open_("https://www.google.com/search?q=" + encodeURIComponent(m.question)) }, "Search Google ↗")] : null));
   }

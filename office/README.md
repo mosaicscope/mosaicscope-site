@@ -53,6 +53,13 @@ When a sentence you have just finished could be built better, one quiet line app
 ## Speed
 Underlines are drawn only for text on screen, checks run in short slices, and word counts wait for a pause. With the processor slowed six times, a 17,000-word document full of mistakes took about 43 ms a keystroke.
 
+## Staying sensible
+- Web results are only used when they share the subject words of your request.
+- Earlier figures are only reused when you point back to them ("that", "now a report too").
+- IDs, phone and row numbers are not analysed as amounts; percentages, prices and ages are never added into a "share of the total".
+- Repeated names (sales by region) are grouped first, and the report says so.
+- `node --test evolve/test/office*.test.mjs` includes a junk-input test.
+
 ## Auto-correct
 Off until you turn it on in Controls. Runs in a background worker on this device; Ctrl+Z undoes a correction and it is not repeated. An optional spell server receives `{id, word}` over WebSocket and replies `{id, fix}`.
 

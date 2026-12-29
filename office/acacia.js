@@ -2,7 +2,7 @@
 // something looked up, or something changed, and remembers what you were just talking about.
 import { findTable, sheetRows, analyseTable } from "./data.js";
 import { chartImage } from "./charts.js";
-import { dataReport, dataDeck, dataSheet, textDeck, textReport, groceryDoc } from "./compose.js";
+import { dataReport, dataDeck, dataSheet, textDeck, textReport, groceryDoc, chartParts } from "./compose.js";
 import { looksLikeRecipe } from "./grocery.js";
 import { respond, docText, understand } from "./mind.js";
 import { think } from "./brain.js";
@@ -16,17 +16,19 @@ const KINDS = [
   ["chart", /\b(charts?|graphs?|plot)\b/i],
   ["observe", /\b(observ\w*|analy[sz]\w*|insights?|trends?|what stands out|findings)\b/i],
 ];
-const MAKE = /\b(make|create|build|generate|produce|give me|turn|put|draft|prepare|do|need|want|write|show|chart|graph|plot|analy[sz]e|observe)\b/i;
+const MAKE = /\b(make|create|build|generate|produce|give me|turn|put|draft|prepare|do|need|want|write|show|analy[sz]e|observe)\b|(^|[,.;]\s*|\band )(please |now |can you |could you )?(chart|graph|plot)\b(?! twist| (is|looks|seems)\b)/i;
+// "don't make slides" must not make slides
+const NOT = /\b(don'?t|do not|no need to|without|instead of|not)\s+(?:\w+\s+){0,2}?(a |any |the )?(power ?point|slides?|deck|presentation|report|spread ?sheet|sheet|charts?|graphs?)\b/gi;
 
 export function intent(request) {
-  const t = request.trim();
+  const t = request.trim().replace(NOT, " ").trim();
   const url = /\bhttps:\/\/\S+/.exec(t)?.[0];
   if (url && /^(open|import|pull|load|get|fetch|download)\b/i.test(t)) return { kind: "open", url: url.replace(/[).,]+$/, "") };
   // "how do I make a chart" is a question about the app, not an order
-  if (/^(how|why|what is|what's a|can you explain)\b/i.test(t) && !/\b(stands out|in (this|my) data)\b/i.test(t)) return { kind: "ask" };
+  if (/^(how|why|what is|what's a|can you explain)\b|\b(how (do|can|to)|is wrong|looks wrong)\b/i.test(t) && !/\b(stands out|in (this|my) data)\b/i.test(t)) return { kind: "ask" };
   if (/\b(grocery|groceries|shopping)\b/i.test(t) && /\b(list|make|need|get|from)\b/i.test(t)) return { kind: "grocery", deck: /\b(power ?point|slides?|deck|presentation)\b/i.test(t) };
   const wanted = KINDS.filter(([, re]) => re.test(t)).map(([k]) => k);
-  if (wanted.length && (MAKE.test(t) || findTable(t))) {
+  if (wanted.length && (MAKE.test(t) || findTable(t) || bareOrder(t))) {
     const made = wanted.filter((k) => ["slides", "report", "sheet"].includes(k));
     return { kind: "make", outputs: made.length ? made : [wanted.includes("chart") ? "chart" : "observe"] };
   }
@@ -35,9 +37,14 @@ export function intent(request) {
   return { kind: "ask" };
 }
 
+// words that carry no subject: what is left over says what the request is about
+const FILLER = /\b(please|now|also|too|again|instead|as well|can|could|would|you|i|we|me|us|my|the|a|an|and|or|of|from|with|for|in|on|to|as|this|that|these|those|it|them|same|data|figures|numbers|make|create|build|generate|produce|give|turn|put|draft|prepare|do|need|want|write|show|chart|graph|plot|analyse|analyze|observe|observations?|insights?|trends?|findings|power ?point|presentation|slides?|deck|report|document|docx|pptx|spread ?sheet|sheet|excel|xlsx|word|doc|pie|bar|line|column|some|quick|nice|short|fast|af)\b/gi;
+export const bareOrder = (request) => !request.replace(FILLER, " ").replace(/[^a-z0-9]+/gi, "");
+const refersBack = (request) => /\b(that|it|those|these|this|same|again|also|too|instead|as well)\b/i.test(request) || bareOrder(request);
+
 const titleFrom = (request, fallback) => {
   const m = /\b(?:about|on|for|of|titled|called)\s+(?!(?:this|that|these|those|my|the data|it|them)\b)([^.:\n?!]{3,60})/i.exec(request);
-  const t = (m?.[1] || fallback || "Untitled").replace(/\b(from|using|with|data)\b.*$/i, "").trim() || fallback;
+  const t = (m?.[1] && !/\d|,|^(the )?(figures|data|numbers)\b/i.test(m[1]) ? m[1] : fallback || "Untitled").replace(/\b(from|using|with|data)\b.*$/i, "").trim() || fallback;
   return t[0].toUpperCase() + t.slice(1);
 };
 
@@ -59,11 +66,15 @@ export async function findSource(request, { doc, selection = "", text = "", memo
   }
   if (selection.trim()) return findTable(selection) ? { rows: findTable(selection), name: "your selection" } : { text: selection, name: "your selection" };
   if (/\b(that|it|those|same)\b/i.test(request) && state.source) return state.source;
+  // a list written into the request itself: "slides from Day 1: Tokyo, Day 2: Kyoto, Day 3: Osaka"
+  const listed = /\b(?:from|with|covering|including|about)\b[^:\n]{0,60}?((?:[^,;\n]+[,;]\s*){2,}[^,;\n]+)$/i.exec(request.trim())?.[1];
+  if (listed) return { text: listed.split(/[,;]\s*(?:and\s+)?/).map((x) => x.trim()).join(".\n") + ".", name: "your list" };
   const here = doc && fromDoc(doc, text || docText(doc));
   if (here) return here;
   const pasted = request.split("\n").slice(1).join("\n").trim();
   if (pasted.split(/\s+/).length > 15) return { text: pasted, name: "what you pasted" };
-  return state.source || null;
+  // earlier material is only reused when you point back to it, never for a new subject
+  return refersBack(request) ? state.source || null : null;
 }
 
 // Small models misread figures, so anything that restates a number or a trend is dropped:
@@ -86,8 +97,10 @@ async function make(outputs, request, env, state) {
     source = { text: JSON.parse(r.text).map((s) => s.title + "\n" + s.notes).join("\n"), name: topic, sources: r.sources };
   }
   if (!source) return { text: "Give me something to work from: paste your figures (like “Jan 40, Feb 55, Mar 70”), open a file, name one (“my sales sheet”), or say what it is about." };
+  // ID and phone numbers are not quantities: say so instead of charting nonsense
+  if (source.rows && !analyseTable(source.rows).series.length) return { text: "I found a table, but no amounts in it to chart or analyse. Columns such as ID or phone numbers are labels, not quantities.", understood: "make " + outputs.join(" and ") };
   state.source = source;
-  const title = titleFrom(request, /^(the figures|your|what)/.test(source.name) ? "Data" : source.name);
+  const title = titleFrom(request, /^(the figures|your|what)/.test(source.name) ? (source.rows ? "Data" : "Notes") : source.name);
   const made = [], notes = [];
   for (const out of outputs) {
     env.onStep?.({ slides: "Building slides…", report: "Writing the report…", sheet: "Laying out the sheet…", chart: "Drawing…", observe: "Looking at the numbers…" }[out]);
@@ -95,7 +108,8 @@ async function make(outputs, request, env, state) {
       if (!source.rows) { notes.push("There are no figures to chart or analyse in that."); continue; }
       const a = analyseTable(source.rows);
       notes.push(a.observations.map((o) => "• " + o).join("\n"));
-      made.push({ image: await chartImage({ type: /\bpie\b/i.test(request) ? "pie" : /\bline\b/i.test(request) ? "line" : /\b(bar|column)\b/i.test(request) ? "bar" : a.chart, labels: a.labels.slice(0, 40), series: a.series.slice(0, 4), title }) });
+      const type = /\bpie\b/i.test(request) && a.series[0].values.every((v) => v >= 0) ? "pie" : /\bline\b/i.test(request) ? "line" : /\b(bar|column)\b/i.test(request) ? "bar" : a.chart, part = chartParts({ ...a, chart: type }, a.series.slice(0, 4));
+      made.push({ image: await chartImage({ type, labels: part.labels, series: part.series, title: title + part.note }) });
       continue;
     }
     let built;
@@ -141,18 +155,23 @@ const followUp = (request, history) => {
 };
 
 export async function command(request, env, state) {
+  if (!request.trim()) return { text: "Ask me something, or tell me what to make.", understood: "nothing asked" };
   const what = intent(request), history = state.history || [];
   if (what.kind === "open") { await env.openLink(what.url); return { text: "Opened it here.", understood: "open a link" }; }
   if (what.kind === "grocery") return grocery(request, what, env);
   if (what.kind === "make") return make(what.outputs, request, env, state);
   const last = [...history].reverse().find((m) => m.role === "acacia");
+  if (what.kind === "revise" && last?.made?.length) return { text: "I cannot rewrite a file I made from here. Open it, select the words and ask me again.", understood: "change my last answer" };
   if (what.kind === "revise" && last) {
     const op = /short/i.test(request) ? "shorten" : /long|expand/i.test(request) ? "expand" : /formal/i.test(request) ? "formal" : "humanize";
-    const r = controls.brain === "builtin" ? await think(op, last.text) : await askAI("custom", last.text, { instruction: request, signal: AbortSignal.timeout((+controls.budget || 10) * 1000) });
-    return { text: r.text, understood: "change my last answer" };
+    let r = null, note = "";
+    if (controls.brain !== "builtin") try { r = await askAI("custom", last.text, { instruction: request, signal: AbortSignal.timeout((+controls.budget || 10) * 1000) }); } catch (e) { note = `(${e.message.split(".")[0]}. I used the built-in brain.)\n`; }
+    r ||= await think(op, last.text);
+    return { text: note + r.text, understood: "change my last answer" };
   }
   const u = understand(request);
-  return respond(u.kind === "question" || u.kind === "memory" ? followUp(request, history) : request, env);
+  try { return await respond(u.kind === "question" || u.kind === "memory" ? followUp(request, history) : request, env); }
+  catch (e) { return { text: e.message, failed: true, understood: "could not do that" }; }
 }
 
 /* ---------- the conversation, kept on this device ---------- */

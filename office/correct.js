@@ -5,7 +5,9 @@ ROWS.forEach((row, r) => [...row].forEach((k, c) => (PLACE[k] = [r, c + r * 0.4]
 const near = (a, b) => PLACE[a] && PLACE[b] && Math.hypot(PLACE[a][0] - PLACE[b][0], PLACE[a][1] - PLACE[b][1]) < 1.5;
 const LETTERS = "abcdefghijklmnopqrstuvwxyz'";
 
-export const LEVELS = { gentle: { max: 1, margin: 1.4, min: 4 }, normal: { max: 2, margin: 0.5, min: 3 }, strong: { max: 2, margin: 0, min: 2 } };
+export const LEVELS = { gentle: { max: 1, margin: 1.4, min: 4, limit: 0.75 }, normal: { max: 2, margin: 0.5, min: 3, limit: 1.45 }, strong: { max: 2, margin: 0, min: 3, limit: 2.1 } };
+// words the dictionary does not list but people mean: tech, everyday shorthand and Aotearoa
+const KEEP = new Set("app apps blog blogs vlog vlogs wifi emoji emojis hashtag podcast podcasts selfie smartphone website online offline email emails login logout signup dropdown checkbox metadata dataset backend frontend fullstack devops async await config init repo repos webhook webhooks api apis url urls json html css https http nginx postgres postgresql kubernetes docker redis github gitlab npm yaml sql nosql crypto blockchain bitcoin livestream com org net www lol omg btw asap pls plz thx idk imo tbh fyi brb gonna wanna gotta kinda sorta dunno ya yeah nah ok okay kia ora whanau kai marae hui haere mahi aroha iwi hapu tamariki pakeha aotearoa mana tapu koha korero karakia waka".split(" "));
 // the slips people make most, fixed at once
 const SURE = { teh: "the", adn: "and", nad: "and", hte: "the", taht: "that", thta: "that", waht: "what", wiht: "with", yuo: "you", yoru: "your", recieve: "receive", becuase: "because", dont: "don't", cant: "can't", wont: "won't", im: "I'm", ive: "I've", isnt: "isn't", didnt: "didn't", doesnt: "doesn't", i: "I" };
 
@@ -35,8 +37,10 @@ export function cost(typed, word, max = 2.6) {
 export function corrector(tiers, learned = {}) {
   const rank = new Map(), buckets = new Map();
   tiers.forEach((list, t) => list.forEach((w) => { const k = w.toLowerCase(); if (!rank.has(k)) { rank.set(k, t); const key = k.length; (buckets.get(key) || buckets.set(key, []).get(key)).push(k); } }));
-  const mine = new Set(learned.words || []), never = new Set(learned.never || []), always = { ...(learned.always || {}) }, freq = learned.freq || {};
-  const isWord = (w) => rank.has(w) || mine.has(w);
+  const mine = new Set(learned.words || []), never = new Set(learned.never || []), always = Object.assign(Object.create(null), learned.always), freq = Object.assign(Object.create(null), learned.freq);
+  const known = (w) => rank.has(w) || mine.has(w) || KEEP.has(w);
+  // contractions and possessives of real words are real words
+  const isWord = (w) => known(w) || (/(n't|'(s|re|ve|ll|d|m))$/.test(w) && (known(w.replace(/(n't|'(s|re|ve|ll|d|m))$/, "")) || w === "won't" || w === "can't"));
   const score = (typed, w) => cost(typed, w) + (rank.get(w) ?? 3) * 0.12 - (freq[w] ? 0.3 : 0) - (mine.has(w) ? 0.3 : 0) + (w[0] === typed[0] ? 0 : 0.6);
   // every string one slip away: cheap to make and check
   function* edits(w) {
@@ -53,11 +57,13 @@ export function corrector(tiers, learned = {}) {
     const shape = (out) => (out.startsWith("I") ? out : word.length > 1 && word === word.toUpperCase() ? out.toUpperCase() : word[0] === word[0].toUpperCase() ? out[0].toUpperCase() + out.slice(1) : out);
     if (never.has(w)) return null;
     if (always[w]) return shape(always[w]);
-    if (SURE[w] && word !== SURE[w]) return shape(SURE[w]);
+    if (Object.hasOwn(SURE, w) && word !== SURE[w]) return shape(SURE[w]);
     // leave real words, names, acronyms and anything with digits alone
     if (w.length < rule.min || isWord(w) || /[^a-z']/.test(w) || (/^.+[A-Z]/.test(word) && word !== word.toUpperCase()) || (word.length < 6 && word === word.toUpperCase())) return null;
     const squeezed = w.replace(/(.)\1{2,}/g, "$1$1"); // hellllo
     if (squeezed !== w && isWord(squeezed)) return shape(squeezed);
+    // three letters leave too little to go on: only swap letters that are plainly in the wrong order
+    if (w.length === 3) { for (const i of [1, 0]) { const c = w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2); if ((rank.get(c) ?? 9) <= 1) return shape(c); } return null; }
     const found = new Map();
     for (const c of edits(squeezed)) if (isWord(c) && !found.has(c)) found.set(c, score(w, c));
     if (rule.max > 1 && w.length > 3 && ![...found.keys()].some((c) => (rank.get(c) ?? 0) <= 1)) {
@@ -65,8 +71,10 @@ export function corrector(tiers, learned = {}) {
     }
     const best = [...found].sort((a, b) => a[1] - b[1]);
     // two words run together
-    if (!best.length || best[0][1] > 1) for (let i = 1; i < w.length; i++) { const a = w.slice(0, i), b = w.slice(i); if ((a.length > 1 || a === "a" || a === "i") && b.length > 1 && (rank.get(a) ?? 9) <= 1 && (rank.get(b) ?? 9) <= 1) return shape((a === "i" ? "I" : a) + " " + b); }
-    if (!best.length || best[0][1] > 2.6) return null;
+    if (!best.length || best[0][1] > 1) for (let i = 1; w.length >= 6 && i < w.length; i++) { const a = w.slice(0, i), b = w.slice(i); if ((a.length > 2 || a === "a" || a === "i") && b.length > 2 && (rank.get(a) ?? 9) <= 1 && (rank.get(b) ?? 9) <= 1) return shape((a === "i" ? "I" : a) + " " + b); }
+    // a capital usually means a name, so only an unmistakable slip is changed
+    const capital = word[0] !== w[0] && word !== word.toUpperCase();
+    if (!best.length || best[0][1] > (capital ? Math.min(1, rule.limit) : rule.limit)) return null;
     // only act when one word is clearly the closest
     if (best[1] && best[1][1] - best[0][1] < rule.margin * 0.4) return null;
     return shape(best[0][0]);

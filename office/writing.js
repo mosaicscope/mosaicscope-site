@@ -15,10 +15,15 @@ export const ready = () => !!rank;
 export async function fetchWords() { if (!rank) loadWords(await (await fetch("lang/words.txt")).text()); }
 
 /* ---------- what it has learned about you (kept in localStorage) ---------- */
-const blank = () => ({ words: [], ignored: [], freq: {}, next: {}, sentences: 0, length: 0, hours: Array(24).fill(0), snippets: {} });
+const dict = (from) => Object.assign(Object.create(null), from);
+const blank = () => ({ words: [], ignored: [], freq: dict(), next: dict(), sentences: 0, length: 0, hours: Array(24).fill(0), snippets: dict() });
 export let memory = blank();
 const store = typeof localStorage === "undefined" ? null : localStorage;
-try { memory = { ...blank(), ...JSON.parse(store?.getItem("mosaic-office-memory") || "{}") }; } catch { /* start fresh */ }
+try {
+  memory = { ...blank(), ...JSON.parse(store?.getItem("mosaic-office-memory") || "{}") };
+  memory.freq = dict(memory.freq); memory.snippets = dict(memory.snippets);
+  memory.next = dict(Object.entries(memory.next).map(([k, v]) => [k, dict(v)]).reduce((all, [k, v]) => ((all[k] = v), all), dict()));
+} catch { /* start fresh */ }
 export const remember = () => { try { store?.setItem("mosaic-office-memory", JSON.stringify(memory)); } catch { /* storage full */ } };
 export function forgetAll() { memory = blank(); remember(); }
 export function addWord(w) { w = w.toLowerCase(); if (!memory.words.includes(w)) memory.words.push(w); remember(); }
@@ -37,8 +42,8 @@ export function learn(text) {
     memory.sentences++; memory.length += w.length;
     w.forEach((x, i) => {
       memory.freq[x] = (memory.freq[x] || 0) + 1;
-      if (i) { const n = (memory.next[w[i - 1]] ||= {}); n[x] = (n[x] || 0) + 1; }
-      if (i > 1) { const n = (memory.next[w[i - 2] + " " + w[i - 1]] ||= {}); n[x] = (n[x] || 0) + 1; }
+      if (i) { const n = (memory.next[w[i - 1]] ||= dict()); n[x] = (n[x] || 0) + 1; }
+      if (i > 1) { const n = (memory.next[w[i - 2] + " " + w[i - 1]] ||= dict()); n[x] = (n[x] || 0) + 1; }
     });
   }
   const keys = Object.keys(memory.next);
@@ -190,7 +195,7 @@ export function analyse(text) {
   if (sents.length > 5 && sents.filter((x) => TRANSITIONS.test(x)).length / s < 0.15) flow.push("Few linking words. Add “because”, “however” or “for example” to guide the reader.");
   if (paras.some((p) => wordsOf(p).length > 150)) flow.push("A paragraph runs past 150 words. Break it up.");
   const skip = new Set("the and that with for this have from are was were will would their there they them your about which when what been more than into some also because".split(" "));
-  const counts = {};
+  const counts = dict();
   for (const w of words) { const k = w.toLowerCase(); if (k.length > 3 && !skip.has(k)) counts[k] = (counts[k] || 0) + 1; }
   const overused = Object.entries(counts).filter(([, c]) => c > 3 && c / n > 0.02).sort((a, b) => b[1] - a[1]).slice(0, 6);
   if (overused.length) flow.push("Used a lot: " + overused.map(([w, c]) => `${w} (${c})`).join(", ") + ".");
@@ -202,7 +207,7 @@ export function analyse(text) {
 // Important words, most important first; used to search for sources.
 export function keywords(text, limit = 6) {
   const stop = new Set("about after again against also among because been before being between both could does doing down during each from further have having here into itself just more most myself only other ought over same should some such than that their theirs them then there these they this those through under until very were what when where which while will with would your yours".split(" "));
-  const score = {};
+  const score = dict();
   for (const w of wordsOf(text)) { const k = w.toLowerCase(); if (k.length > 3 && !stop.has(k)) score[k] = (score[k] || 0) + 1 + (rank ? Math.max(0, (rank.get(k) ?? 6) - 1) / 3 : 0); }
   return Object.entries(score).sort((a, b) => b[1] - a[1]).slice(0, limit).map(([w]) => w);
 }

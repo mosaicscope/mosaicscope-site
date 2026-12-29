@@ -1,5 +1,6 @@
 // Acacia's built-in brain: rules, statistics and open sources. No server, no API key, no model.
 // It rearranges, checks and looks things up; it does not invent new writing the way a large model does.
+import { onTopic } from "./research.js";
 import * as W from "./writing.js";
 import { SOURCES } from "./research.js";
 import { answerFrom, digest } from "./read.js";
@@ -89,7 +90,7 @@ export async function think(task, text, { instruction = "", search = SOURCES, co
     if (mine) return out("In your document:\n\n" + mine.map((s) => "• " + s).join("\n"));
     const q = terms(text).slice(-8).join(" ");
     if (!q) throw new Error("Ask me a question first.");
-    const found = (await Promise.all([search.encyclopedia(q).catch(() => []), search.papers(q).catch(() => [])])).flat();
+    const found = onTopic(q, (await Promise.all([search.encyclopedia(q).catch(() => []), search.papers(q).catch(() => [])])).flat());
     const best = bestSentences(text, found);
     if (!best.length) return out("I could not find a clear answer. Try the Research tab with different words.", link(found.slice(0, 5)));
     return out("From what I found:\n\n" + best.map((b) => "• " + b.s).join("\n"), link(best.map((b) => b.p)));
@@ -101,9 +102,9 @@ export async function think(task, text, { instruction = "", search = SOURCES, co
     return out("I can find sources, but I cannot judge truth. Check these yourself:\n\n" + claims.map((c, i) => `• ${c}\n   Related: ${results[i].slice(0, 2).map((r) => r.title).join("; ") || "nothing found"}`).join("\n"), link(results.flatMap((r) => r.slice(0, 2))));
   }
   if (task === "slides") {
-    const found = await search.encyclopedia(text);
+    const found = onTopic(text, await search.encyclopedia(text));
     const source = found.slice(0, 3).map((f) => f.summary).join(" ");
-    if (!source) throw new Error("I found nothing to build slides from.");
+    if (!source) throw new Error("I found nothing on that subject to build slides from. Check the spelling, or paste your own notes or figures.");
     return out(JSON.stringify(slidesFrom(text, source)), link(found.slice(0, 3)));
   }
   if (task === "formula") {

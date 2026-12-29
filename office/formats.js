@@ -19,9 +19,11 @@ export function parseCsv(text, sep = ",") {
   if (cur || rows.at(-1).length) rows.at(-1).push(cur); else rows.pop();
   return rows;
 }
+// far more than the grid shows: nothing is dropped from the file itself
+const MAX_ROWS = 100000, MAX_COLS = 500;
 export function sheetFromRows(rows) {
   const cells = {};
-  rows.slice(0, 2000).forEach((row, r) => row.slice(0, 52).forEach((v, c) => { v = String(v ?? ""); if (v !== "") cells[addr(c, r)] = { v: v.startsWith("=") ? "'" + v : v }; }));
+  rows.slice(0, MAX_ROWS).forEach((row, r) => row.slice(0, MAX_COLS).forEach((v, c) => { v = String(v ?? ""); if (v !== "") cells[addr(c, r)] = { v: v.startsWith("=") ? "'" + v : v }; }));
   return { sheets: [{ name: "Sheet1", cells }], active: 0 };
 }
 export const paragraphs = (t) => t.replace(/\r/g, "").split("\n").map((l) => `<p>${esc(l) || "<br>"}</p>`).join("");
@@ -107,7 +109,7 @@ async function openDocument(files, ext) {
         const line = [];
         for (const c of [...row.children]) for (let k = 0; k < Math.min(+c.getAttribute("table:number-columns-repeated") || 1, 52); k++) line.push(c.getAttribute("office:value") ?? c.textContent);
         rows.push(line);
-        if (rows.length > 2000) break;
+        if (rows.length > 100000) break;
       }
       return { ...sheetFromRows(rows).sheets[0], name: (t.getAttribute("table:name") || "Sheet" + (i + 1)).slice(0, 31) };
     });

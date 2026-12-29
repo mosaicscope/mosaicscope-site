@@ -1,5 +1,6 @@
 // How Acacia understands a request and decides where to look: the app itself, your open file,
 // its memory, then the web. It answers within a time budget and says where the answer came from.
+import { onTopic } from "./research.js";
 import { route, SKILLS } from "./skills.js";
 import { rank, sentences, chunks } from "./read.js";
 import { SOURCES } from "./research.js";
@@ -102,7 +103,12 @@ export async function respond(request, env = {}) {
       const r = await ask("custom", material || request, { instruction: `${skill ? skill.instruction : ""} The user asked: ${request}`.trim(), context: text, signal: AbortSignal.timeout(Math.max(1000, left())) });
       return out(r.text, { sources: r.sources, looked: [selection ? "your selection" : "your document"], replaces: !!selection });
     } catch (e) {
-      if (e.name !== "TimeoutError" && e.name !== "AbortError") throw e;
+      if (e.name !== "TimeoutError" && e.name !== "AbortError") {
+        // model switched off: do what the built-in brain can, and say so
+        if (!skill?.op || !material.trim()) throw e;
+        const r = await think(skill.op, ["slides", "formula", "table"].includes(skill.op) ? request : material, { search, context: text });
+        return out(`(${e.message.split(".")[0]}. I used the built-in brain.)\n${r.text}`, { sources: r.sources, looked: [selection ? "your selection" : "your document"] });
+      }
       return out(`Your model took longer than ${budget / 1000} seconds. Raise the time limit in my controls, use a smaller model, or ask for a shorter answer.`, { slow: true });
     }
   }
@@ -129,7 +135,7 @@ export async function respond(request, env = {}) {
     onStep("Searching…");
     looked.push("the web");
     const query = terms(request).slice(-8).join(" "); // only words from your question leave the device
-    const found = query ? await withTimeout(lookUp(query, search), Math.min(4500, Math.max(500, left())), []) : [];
+    const found = query ? onTopic(query, await withTimeout(lookUp(query, search), Math.min(4500, Math.max(500, left())), [])) : [];
     for (const f of found) notes.push({ from: f.venue || "web", title: f.title, text: f.summary || f.title, url: f.url, web: true });
     if (mem) for (const f of found) if (f.summary) mem.add("web:" + f.url, "web", f.title, f.summary, { url: f.url }).catch(() => {});
   }

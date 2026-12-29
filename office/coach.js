@@ -4,8 +4,7 @@ import { concise } from "./writing.js";
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const STRUCTURE = [
   [/^The reason (?:why )?(.+?) (?:is|was) (?:because|that) (.+)$/, (m) => `${cap(m[1])} because ${m[2]}`, "Say the cause directly."],
-  [/^There (?:is|are|was|were) ((?:a|an|many|some|several|few|a few|a lot of|lots of) [\w' -]{1,40}?) (?:who|that) ((?!is\b|are\b)\w.+)$/, (m) => `${cap(m[1])} ${m[2]}`, "Start with who or what is acting."],
-  [/^What (?:I|we) (want|need) (?:to say )?is (?:that )?(.+)$/, (m) => cap(m[2]), "Get straight to the point."],
+  [/^There (?:is|are|was|were) ((?:a|an|many|some|several|few|a few|a lot of|lots of) [\w' -]{1,40}?) (?:who|that) ((?!(?:is|are|I|we|you|he|she|they|it|the|a|an|my|our|your|their|his|her|its|this|these|those)\b|[A-Z])\w.+)$/, (m) => `${cap(m[1])} ${m[2]}`, "Start with who or what is acting."],
   [/^(?:I|We) (?:just )?(?:wanted|would like) to (?:let you know|say) that (.+)$/i, (m) => cap(m[1]), "Get straight to the point."],
 ];
 

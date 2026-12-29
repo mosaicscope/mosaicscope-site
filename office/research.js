@@ -43,3 +43,13 @@ export function cite(s, style = "APA") {
   return `${apa} (${year}). ${s.title}.${where} ${link}`;
 }
 export const inText = (s) => `(${s.authors?.length ? s.authors[0][0] + (s.authors.length > 2 ? " et al." : s.authors.length === 2 ? " & " + s.authors[1][0] : "") : s.title.slice(0, 30)}, ${s.year || "n.d."})`;
+
+// Nothing from the web is used unless it is plainly about what was asked: at least half
+// of the subject words (and two, when there are that many) must appear in it.
+const ORDER = new Set("make create build give show need want please about slides slide deck presentation power point powerpoint report document chart graph sheet find tell explain what when where which this that with from your have does into some".split(" "));
+export function onTopic(query, found) {
+  const words = [...new Set(String(query).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [])].filter((w) => !ORDER.has(w));
+  if (!words.length) return [];
+  const need = Math.max(Math.ceil(words.length / 2), Math.min(2, words.length));
+  return found.filter((f) => { const text = `${f.title} ${f.summary || ""}`.toLowerCase(); return words.filter((w) => text.includes(w.length > 4 ? w.slice(0, -1) : w)).length >= need; });
+}

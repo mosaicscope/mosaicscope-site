@@ -18,15 +18,16 @@ const amount = (s) => {
   const f = /^(\d*)\s*([½¼¾⅓⅔⅛])$/.exec(s);
   return f ? +(f[1] || 0) + FRACTIONS[f[2]] : +s;
 };
-const single = (name) => name.replace(/\b(tomato|potato)es\b/, "$1").replace(/ies\b/, "y").replace(/([^su])s\b(?!.*\s)/, "$1");
+const single = (name) => name.replace(/\bleaves\b/, "leaf").replace(/\b(tomato|potato)es\b/, "$1").replace(/ies\b/, "y").replace(/([^su])s\b(?!.*\s)/, "$1");
 
 export function parseLine(line) {
   let s = line.replace(/^[\s•\-*☐▢□·]+/, "").replace(/\([^)]*\)/g, " ").trim();
+  s = s.replace(/^(?:the )?(?:juice|zest|rind)(?: and (?:juice|zest))? of /i, "").replace(/^(\d+)\s*[x×]\s*\d+\s*(?:g|ml)\s+(?=(?:tins?|cans?)\b)/i, "$1 ");
   const q = /^((?:\d+\s+)?\d+\s*\/\s*\d+|\d*\s*[½¼¾⅓⅔⅛]|\d+(?:\.\d+)?|an?\b)(?:\s*(?:-|–|to)\s*(\d+(?:\.\d+)?))?\s*/i.exec(s);
   let n = null, unit = "";
   if (q) { n = q[2] ? +q[2] : /^an?$/i.test(q[1]) ? 1 : amount(q[1].trim()); s = s.slice(q[0].length); }
   const u = /^([a-z]+)\b\.?\s*/i.exec(s);
-  if (u && UNITS[u[1].toLowerCase()] && s.length > u[0].length) { unit = UNITS[u[1].toLowerCase()]; s = s.slice(u[0].length); n ??= 1; }
+  if (u && Object.hasOwn(UNITS, u[1].toLowerCase()) && s.length > u[0].length) { unit = UNITS[u[1].toLowerCase()]; s = s.slice(u[0].length); n ??= 1; }
   const name = single(s.toLowerCase().replace(/^of\s+/, "").split(/,| - | for /)[0].replace(DROP, " ").replace(/[.:;]+$/, "").replace(/\s+/g, " ").trim());
   return name && name.length < 45 ? { n, unit, name } : null;
 }

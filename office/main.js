@@ -470,6 +470,11 @@ async function importFiles(files) {
         last = doc;
       }
       if (r.note) notes.push(`${f.name}: ${r.note}`);
+      if (r.type === "sheet") {
+        const tall = r.data.sheets.reduce((n, s) => Math.max(n, ...Object.keys(s.cells).map((a) => +a.replace(/^[A-Z]+/, ""))), 0);
+        if (tall > 100000 - 1) notes.push(`${f.name}: only the first 100,000 rows were read. Keep the original file.`);
+        else if (tall > 2000) notes.push(`${f.name}: ${tall.toLocaleString()} rows. The grid shows the first 2,000; every row is kept for totals, reports and downloads.`);
+      }
     } catch (e) { notes.push(`${f.name}: ${e.message}`); }
   }
   say("");
