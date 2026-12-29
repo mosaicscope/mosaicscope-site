@@ -12,6 +12,11 @@ export function coach(sentence) {
   const s = sentence.trim();
   if (s.split(/\s+/).length < 5) return null;
   for (const [re, fix, why] of STRUCTURE) { const m = re.exec(s); if (m) return { rewrite: fix(m), why }; }
+  // a run-on: one "and then" after another, with nowhere to breathe
+  if (s.split(/\s+/).length > 22 && (s.match(/\band (?:then )?/gi) || []).length >= 3) {
+    const parts = s.split(/,? and then /i);
+    if (parts.length >= 3) return { rewrite: parts.map((p, i) => (i ? "Then " + p : p)).join(". "), why: "This one runs on: try shorter sentences." };
+  }
   if (s.split(/\s+/).length > 30) {
     // split where the idea turns, keeping both halves long enough to stand up
     for (const m of s.matchAll(/(?:, (but|and) |; )(?=\w)/g)) {

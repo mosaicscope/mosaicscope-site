@@ -9,6 +9,7 @@ import { askAI, controls, setControls, listModels, detectContext } from "./ai.js
 import { feedback } from "./mind.js";
 import { command, loadChat, saveChat } from "./acacia.js";
 import { settings as typing, setTyping } from "./typing.js";
+import { smartOn } from "./smart.js";
 import { coach, relevantTo } from "./coach.js";
 import { understandDocument } from "./understand.js";
 import { esc } from "./ooxml.js";
@@ -38,7 +39,7 @@ function rangeOf(block, at, length) {
   return r;
 }
 
-export function assistant({ panel, getApi, getDoc, memory = null, tools = () => [], files, create, openLink, openFile, downloadFile }) {
+export function assistant({ panel, getApi, getDoc, memory = null, tools = () => [], files, create, openLink, openFile, downloadFile, nextWord = async () => "" }) {
   let page = null, problems = [], checkTimer = 0, idle = 0, chip = null, offer = "", tab = "ai", lastKey = "", results = [], answer = null, settings = false, history = loadChat(), busy = "", chat = { source: null }, styleName = "APA", badge = null, ghostTimer = 0, draft = "", runId = 0;
   // only paragraphs that changed are checked again, so long documents do not slow typing
   let checked = new Map();
@@ -123,6 +124,8 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     if (part) { const w = part.length > 2 && W.complete(part, 1)[0]; if (w) offer = w.slice(part.length); }
     else if (/\s$/.test(text)) offer = W.predict(text);
     if (offer) return showGhost();
+    const last = /([\p{L}'’]+)\s$/u.exec(text)?.[1];
+    if (last) nextWord(last).then((w) => { if (w && before() === text && !offer) { offer = w; showGhost(); } });
     if (controls.brain === "local" && controls.ghost && /[.!?,]?\s$/.test(text)) ghostTimer = setTimeout(async () => {
       try {
         const { text: more } = await askAI("continue", text.slice(-1500), { maxTokens: 32 });
@@ -155,7 +158,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     }
   }
   function onInput(e) {
-    hidePop(); recheck(); predict();
+    hidePop(); recheck(); hideChip(); setTimeout(predict); // after auto-correct has put the cursor back
     if (e) sentenceTip(e);
     W.memory.hours[new Date().getHours()]++;
     clearTimeout(idle);
@@ -343,7 +346,13 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     const level = el("select", { "aria-label": "Auto-correct", onchange: () => setTyping({ level: level.value }) }, [["off", "Off"], ["gentle", "Gentle: only clear typos"], ["normal", "Normal"], ["strong", "Strong: for fast, messy typing"]].map(([v, t]) => el("option", { value: v, selected: typing.level === v }, t)));
     const delay = el("input", { type: "number", min: 0, max: 2000, step: 50, value: typing.delay, onchange: () => setTyping({ delay: Math.min(2000, Math.max(0, +delay.value || 0)) }) });
     const socket = el("input", { type: "url", placeholder: "wss://… (optional)", value: typing.socket, onchange: () => setTyping({ socket: /^wss:\/\/|^ws:\/\/(localhost|127\.)/.test(socket.value.trim()) ? socket.value.trim() : "" }) });
-    return [el("h3", {}, "Auto-correct"), field("Strength", level), field("Wait before correcting (milliseconds)", delay),
+    const reader = controls.brain === "builtin"
+      ? el("p", { className: "dim" }, "For very messy typing, choose an AI under Brain above: it can then read each line in context.")
+      : box(smartOn(controls.brain, typing.smart), controls.brain === "gemini" || controls.brain === "own" ? "Let my AI read messy lines (sends each line to it as you type)" : "Let my model read messy lines in context", (v) => setTyping({ smart: v }));
+    const bold = el("select", { "aria-label": "How boldly to re-read", onchange: () => setTyping({ bold: bold.value }) }, [["careful", "Careful"], ["balanced", "Balanced"], ["bold", "Bold"]].map(([v, t]) => el("option", { value: v, selected: typing.bold === v }, t)));
+    const pause = el("input", { type: "number", min: 400, max: 5000, step: 100, value: typing.pause, onchange: () => setTyping({ pause: Math.min(5000, Math.max(400, +pause.value || 1400)) }) });
+    return [el("h3", {}, "Auto-correct"), field("Strength", level), reader,
+      box(typing.lines, "Re-read whole lines", (v) => setTyping({ lines: v })), box(typing.online === true, "Check lines online too, with LanguageTool (sends each line to languagetool.org)", (v) => setTyping({ online: v })), field("How boldly to re-read", bold), field("Re-read after a pause of (milliseconds)", pause), field("Wait before correcting (milliseconds)", delay),
       box(typing.flash, "Flash the word that changed", (v) => setTyping({ flash: v })), field("My own spell server (WebSocket)", socket),
       el("p", { className: "dim" }, "Ctrl+Z undoes a correction, and I will not make that one again."),
       el("button", { onclick: () => { setTyping({ never: [], always: {} }); draw(); } }, `Forget undone corrections (${typing.never.length})`)];
