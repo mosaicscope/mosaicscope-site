@@ -95,7 +95,7 @@ window.StudioHelper = function (api) {
     text = (text || ask.value).trim(); if (!text) return;
     ask.value = '';
     // tidy the words, then do each request in turn
-    const parts = api.brain.split(api.brain.tidy(text)), said = [];
+    const parts = /^\s*(captions?|lines|words)\s*:/i.test(text) ? [text] : api.brain.split(api.brain.tidy(text)), said = [];
     for (const part of parts) {
       let say = /^\s*(find|search|look for|get me)\b|textur|^\s*(tips|editing)|^\s*(edit|cut|trim)\b.*\bvideo|tips for|laptop|quality/i.test(part) ? null : api.brain.run(part);
       if (say === null) { const r = act(part); if (!r.unknown) say = r.say; }

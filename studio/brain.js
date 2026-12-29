@@ -111,6 +111,38 @@ window.StudioBrain = function (api) {
     ['Text on the photo', 'add text to my photo', /add (some )?text/, () => { api.tool('text'); return 'Text tool is open. Press "Add text", then click the photo.'; }],
     ['What can you do', 'help', /^\s*help\b|what can you (do|make)/, () => FEATURES.map(f => f[0] + ': "' + f[1] + '"').join('  ·  ')]
   ];
+  // editing the film by asking: [name, example, pattern, edit, what to hand it]
+  const off = (t) => !/\b(off|no|without|remove|stop)\b/.test(t);
+  const EDITS = [
+    ['Undo an edit', 'undo the edit', /undo (the |that |my )?(edit|cut|film|video)/, 'undo'],
+    ['Speed ramp', 'add a speed ramp', /speed ?ramp/, 'ramp'],
+    ['Freeze frame', 'freeze the ending', /freeze/, 'freeze'],
+    ['Slow-motion replay', 'add an instant replay', /replay|slow.?mo/, 'replay'],
+    ['Seamless loop', 'make it loop', /\bloop/, 'loop'],
+    ['Strong opening', 'start with the best bit', /\bhook\b|(start|open) (with|on) the best|stronger (start|opening)/, 'hook'],
+    ['Tighten', 'tighten it up', /tighten|snappier|punchier/, 'tighten'],
+    ['Let it breathe', 'let the shots breathe', /breathe|hold the shots/, 'breathe'],
+    ['Drop the weakest', 'cut the worst shot', /(cut|drop|remove|delete).*(worst|weakest|boring)/, 'dropWeakest'],
+    ['Reverse', 'reverse the order', /reverse (the )?(order|shots|film|video)/, 'reverse'],
+    ['Shuffle', 'shuffle the shots', /shuffle|mix up the (shots|order)/, 'shuffle'],
+    ['Lines on shots', 'captions: hello | watch this | bye', /^\s*(captions?|lines|words)\s*:/, 'words', (t, text) => text.split(':').slice(1).join(':').split('|').map(x => x.trim()).filter(Boolean)],
+    ['Colour looks', 'teal and orange look', /teal|vintage|neon|black and white|punchy|faded/, 'look', (t) => /teal/.test(t) ? 'Teal and orange' : /vintage/.test(t) ? 'Vintage' : /neon/.test(t) ? 'Neon' : /black and white/.test(t) ? 'Black and white' : /punchy/.test(t) ? 'Punchy' : 'Faded'],
+    ['Flash cuts', 'use flash transitions', /flash/, 'join', () => 'Flash'],
+    ['Glitch cuts', 'glitch transitions', /glitch/, 'join', () => 'Glitch'],
+    ['Cinema bars', 'add cinema bars', /(cinema|black) bars|letter ?box/, 'bars', off],
+    ['Film grain', 'add film grain', /grain/, 'grain', off],
+    ['Dark edges', 'add a vignette', /vignette|dark edges/, 'vignette', off],
+    ['Progress bar', 'add a progress bar', /progress bar/, 'progress', off],
+    ['Bump on the beat', 'bump on the beat', /bump|pulse|on the beat/, 'pulse', off],
+    ['Countdown', 'add a countdown', /count ?down|3.?2.?1/, 'countdown', off],
+    ['End card', 'add follow for more', /end ?card|follow for more/, 'endCard', off],
+    ['Your name', 'watermark @myname', /watermark|my (handle|name in the corner)|@\w+/, 'handle', (t, text) => (text.match(/@[\w.]+/) || [''])[0]],
+    ['Title', 'call the video My Day', /(call|title|name) (it|the (video|film)) /, 'name', (t, text) => text.replace(/^.*?(call|title|name) (it|the (video|film)) /i, '').replace(/["“”]/g, '')],
+    ['Mute clips', 'mute the clips', /\bmute\b|music only/, 'mute', off]
+  ];
+  // lines typed after "captions:" are words to show, so that one is looked at first
+  [...EDITS].sort((a, b) => (b[3] === 'words') - (a[3] === 'words')).reverse().forEach(([label, example, match, name, arg]) => FEATURES.unshift([label, example, match, (t, text) => { api.editor.open(); return api.editor.edit(name, arg ? arg(t, text) : undefined); }]));
+
   // one request: the first feature that takes it
   function run(part) {
     const t = part.toLowerCase();
