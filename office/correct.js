@@ -5,11 +5,12 @@ ROWS.forEach((row, r) => [...row].forEach((k, c) => (PLACE[k] = [r, c + r * 0.4]
 const near = (a, b) => PLACE[a] && PLACE[b] && Math.hypot(PLACE[a][0] - PLACE[b][0], PLACE[a][1] - PLACE[b][1]) < 1.5;
 const LETTERS = "abcdefghijklmnopqrstuvwxyz'";
 
+const PAIR = 0.3;
 export const LEVELS = { gentle: { max: 1, margin: 1.4, min: 4, limit: 0.75 }, normal: { max: 2, margin: 0.5, min: 3, limit: 1.45 }, strong: { max: 2, margin: 0, min: 3, limit: 2.1 } };
 // words the dictionary does not list but people mean: tech, everyday shorthand and Aotearoa
-const KEEP = new Set("app apps blog blogs vlog vlogs wifi emoji emojis hashtag podcast podcasts selfie smartphone website online offline email emails login logout signup dropdown checkbox metadata dataset backend frontend fullstack devops async await config init repo repos webhook webhooks api apis url urls json html css https http nginx postgres postgresql kubernetes docker redis github gitlab npm yaml sql nosql crypto blockchain bitcoin livestream com org net www lol omg btw asap pls plz thx idk imo tbh fyi brb gonna wanna gotta kinda sorta dunno ya yeah nah ok okay kia ora whanau kai marae hui haere mahi aroha iwi hapu tamariki pakeha aotearoa mana tapu koha korero karakia waka".split(" "));
+const KEEP = new Set("app apps blog blogs vlog vlogs wifi emoji emojis hashtag podcast podcasts selfie smartphone website online offline email emails login logout signup dropdown checkbox metadata dataset backend frontend fullstack devops async await config init repo repos webhook webhooks api apis url urls json html css https http nginx postgres postgresql kubernetes docker redis github gitlab npm yaml sql nosql crypto blockchain bitcoin livestream com org net www lol omg btw asap pls plz thx idk imo tbh fyi brb gonna wanna gotta kinda sorta dunno ya yeah nah ok okay kia ora whanau kai marae hui haere mahi aroha iwi hapu tamariki haka chur jandals togs kumara pavlova aws canva xero gguf qwen vite yeet rizz tauranga pakeha aotearoa mana tapu koha korero karakia waka".split(" "));
 // the slips people make most, fixed at once
-const SURE = { teh: "the", adn: "and", nad: "and", hte: "the", taht: "that", thta: "that", waht: "what", wiht: "with", yuo: "you", yoru: "your", recieve: "receive", becuase: "because", dont: "don't", cant: "can't", wont: "won't", im: "I'm", ive: "I've", isnt: "isn't", didnt: "didn't", doesnt: "doesn't", i: "I" };
+const SURE = { teh: "the", definately: "definitely", definitly: "definitely", seperate: "separate", untill: "until", tommorow: "tomorrow", tommorrow: "tomorrow", wich: "which", beleive: "believe", freind: "friend", thier: "their", becasue: "because", occured: "occurred", alot: "a lot", goverment: "government", enviroment: "environment", neccessary: "necessary", accomodate: "accommodate", wierd: "weird", realy: "really", probly: "probably", diffrent: "different", intresting: "interesting", writting: "writing", youre: "you're", theyre: "they're", couldnt: "couldn't", wouldnt: "wouldn't", shouldnt: "shouldn't", wasnt: "wasn't", arent: "aren't", hasnt: "hasn't", havent: "haven't", thats: "that's", whats: "what's", adn: "and", nad: "and", hte: "the", taht: "that", thta: "that", waht: "what", wiht: "with", yuo: "you", yoru: "your", recieve: "receive", becuase: "because", dont: "don't", cant: "can't", wont: "won't", im: "I'm", ive: "I've", isnt: "isn't", didnt: "didn't", doesnt: "doesn't", i: "I" };
 
 export function cost(typed, word, max = 2.6) {
   const n = typed.length, m = word.length;
@@ -22,8 +23,8 @@ export function cost(typed, word, max = 2.6) {
       const a = typed[i - 1], b = word[j - 1];
       let v = Math.min(
         one[j] + (a === typed[i - 2] ? 0.5 : 1), // a key hit twice costs little
-        row[j - 1] + (b === word[j - 2] ? 0.5 : b === "'" ? 0.2 : b === "e" && word[j] === "d" && j === m - 1 ? 0.4 : "aeiou".includes(b) ? 0.85 : 1), // missed double letters, apostrophes and vowels are common
-        one[j - 1] + (a === b ? 0 : a === typed[i - 2] && b === word[j] ? 0.5 : near(a, b) ? 0.6 : "aeiou".includes(a) && "aeiou".includes(b) ? 0.7 : 1.1));
+        row[j - 1] + (b === word[j - 2] ? 0.5 : b === "'" ? 0.2 : b === "e" && word[j] === "d" && j === m - 1 ? 0.4 : "aeiou".includes(b) ? 0.6 : 0.7), // missed double letters, apostrophes and vowels are common
+        one[j - 1] + (a === b ? 0 : a === typed[i - 2] && b === word[j] ? 0.5 : near(a, b) ? 0.6 : "aeiou".includes(a) && "aeiou".includes(b) ? 0.7 : 1.4));
       if (two && j > 1 && a === word[j - 2] && typed[i - 2] === b) v = Math.min(v, two[j - 2] + 0.6);
       row.push(v);
       if (v < best) best = v;
@@ -34,14 +35,20 @@ export function cost(typed, word, max = 2.6) {
   return one[m];
 }
 
-export function corrector(tiers, learned = {}) {
+// common: words from most used to least, so the likelier word wins a close call
+export function corrector(tiers, learned = {}, common = [], pairs = []) {
+  // pairs: "the next" lines, most used first, so the word before helps choose
+  const after = new Map(pairs.map((p, i) => [p, i])), reach = Math.log(pairs.length + 2);
+  const follows = (prev, w) => { const i = prev ? after.get(prev + " " + w) : undefined; return i === undefined ? 0 : PAIR * (1.4 - Math.log(i + 1) / reach); };
+  const used = new Map(common.map((w, i) => [w, i])), span = Math.log(common.length + 2);
+  const often = (w) => (used.has(w) ? 0.55 * (1 - Math.log(used.get(w) + 1) / span) : 0);
   const rank = new Map(), buckets = new Map();
   tiers.forEach((list, t) => list.forEach((w) => { const k = w.toLowerCase(); if (!rank.has(k)) { rank.set(k, t); const key = k.length; (buckets.get(key) || buckets.set(key, []).get(key)).push(k); } }));
   const mine = new Set(learned.words || []), never = new Set(learned.never || []), always = Object.assign(Object.create(null), learned.always), freq = Object.assign(Object.create(null), learned.freq);
   const known = (w) => rank.has(w) || mine.has(w) || KEEP.has(w);
   // contractions and possessives of real words are real words
   const isWord = (w) => known(w) || (/(n't|'(s|re|ve|ll|d|m))$/.test(w) && (known(w.replace(/(n't|'(s|re|ve|ll|d|m))$/, "")) || w === "won't" || w === "can't"));
-  const score = (typed, w) => cost(typed, w) + (rank.get(w) ?? 3) * 0.12 - (freq[w] ? 0.3 : 0) - (mine.has(w) ? 0.3 : 0) + (w[0] === typed[0] ? 0 : 0.6);
+  const score = (typed, w, prev) => cost(typed, w) - follows(prev, w) + (rank.get(w) ?? 3) * 0.12 - (freq[w] ? 0.3 : 0) - (mine.has(w) ? 0.3 : 0) - often(w) - (w.length === typed.length + 1 ? 0.1 : 0) + (w[0] === typed[0] ? 0 : 0.6);
   // every string one slip away: cheap to make and check
   function* edits(w) {
     for (let i = 0; i <= w.length; i++) {
@@ -50,7 +57,8 @@ export function corrector(tiers, learned = {}) {
       for (const c of LETTERS) { if (i < w.length) yield w.slice(0, i) + c + w.slice(i + 1); yield w.slice(0, i) + c + w.slice(i); }
     }
   }
-  function fix(word, level = "normal") {
+  function fix(word, level = "normal", before = "") {
+    const prev = String(before).toLowerCase().replace(/’/g, "'");
     const rule = LEVELS[level];
     if (!rule) return null;
     const w = word.toLowerCase().replace(/’/g, "'");
@@ -63,20 +71,23 @@ export function corrector(tiers, learned = {}) {
     const squeezed = w.replace(/(.)\1{2,}/g, "$1$1"); // hellllo
     if (squeezed !== w && isWord(squeezed)) return shape(squeezed);
     // three letters leave too little to go on: only swap letters that are plainly in the wrong order
-    if (w.length === 3) { for (const i of [1, 0]) { const c = w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2); if ((rank.get(c) ?? 9) <= 1) return shape(c); } return null; }
+    if (w.length === 3) { for (const i of [1, 0]) { const c = w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2); if ((rank.get(c) ?? 9) <= 1) return shape(c); }
+      // one letter missed out of a very common word, when only one such word fits
+      const gaps = [...new Set(edits(w))].filter((c) => c.length === 4 && c[0] === w[0] && (used.get(c) ?? 1e9) < 700 && cost(w, c) <= 1).sort((a, b) => used.get(a) - used.get(b));
+      return gaps.length && (!gaps[1] || used.get(gaps[1]) > used.get(gaps[0]) * 4) ? shape(gaps[0]) : null; }
     const found = new Map();
-    for (const c of edits(squeezed)) if (isWord(c) && !found.has(c)) found.set(c, score(w, c));
+    for (const c of edits(squeezed)) if (isWord(c) && !found.has(c)) found.set(c, score(w, c, prev));
     if (rule.max > 1 && w.length > 3 && ![...found.keys()].some((c) => (rank.get(c) ?? 0) <= 1)) {
-      for (let n = w.length - 2; n <= w.length + 2; n++) for (const c of buckets.get(n) || []) { if ((c[0] !== w[0] && c[1] !== w[1]) || found.has(c)) continue; if (cost(w, c, 2.2) <= 2.2) found.set(c, score(w, c)); }
+      for (let n = w.length - 2; n <= w.length + 2; n++) for (const c of buckets.get(n) || []) { if ((c[0] !== w[0] && c[1] !== w[1]) || found.has(c)) continue; const reach = w.length >= 8 ? 2.8 : 2.2; if (cost(w, c, reach) <= reach) found.set(c, score(w, c, prev)); }
     }
     const best = [...found].sort((a, b) => a[1] - b[1]);
     // two words run together
     if (!best.length || best[0][1] > 1) for (let i = 1; w.length >= 6 && i < w.length; i++) { const a = w.slice(0, i), b = w.slice(i); if ((a.length > 2 || a === "a" || a === "i") && b.length > 2 && (rank.get(a) ?? 9) <= 1 && (rank.get(b) ?? 9) <= 1) return shape((a === "i" ? "I" : a) + " " + b); }
     // a capital usually means a name, so only an unmistakable slip is changed
     const capital = word[0] !== w[0] && word !== word.toUpperCase();
-    if (!best.length || best[0][1] > (capital ? Math.min(1, rule.limit) : rule.limit)) return null;
+    if (!best.length || best[0][1] > (capital ? Math.min(1, rule.limit) : rule.limit + (w.length >= 7 ? 0.4 : 0) + (w.length >= 10 ? 0.2 : 0))) return null;
     // only act when one word is clearly the closest
-    if (best[1] && best[1][1] - best[0][1] < rule.margin * 0.4) return null;
+    if (best[1] && best[1][1] - best[0][1] < rule.margin * (follows(prev, best[0][0]) ? 0.2 : 0.45)) return null;
     return shape(best[0][0]);
   }
   return {

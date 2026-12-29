@@ -110,3 +110,10 @@ The last change to a paragraph, cell or slide wins.
 While you write, the line under the page points out a grammar slip or a better way to build the sentence, with a one-tap fix. It also compares names and figures with the Wikipedia article on that name and speaks up when a figure differs. Only the name is sent; turn it off in the assistant's controls. It cannot prove a sentence true, and rules can be wrong.
 
 After changing any file in `office/`, run `node evolve/office-shell.mjs`. It updates the preload list and the offline copy's version; a test fails if you forget.
+
+## Models and checkers you can plug in
+
+- **Open model in this browser** (assistant controls, Brain): WebLLM runs Qwen or Llama on your device after one download from Hugging Face. Needs WebGPU.
+- **Your own server**: any OpenAI-compatible address (llama.cpp, LM Studio, Ollama).
+- **Second opinion**: the Check tab can send the text to LanguageTool's public server when you press the button.
+- **Auto-correct** ranks guesses by how often each word is used (`lang/common.txt`, from SUBTLEX-US).

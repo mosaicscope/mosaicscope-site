@@ -1,7 +1,7 @@
 // Keeps a copy of the app on the device: it opens at once, and without a connection.
 // VERSION and FILES are written by evolve/office-shell.mjs.
-const VERSION = "377ebbfad3a6";
-const FILES = ["./","office.css","app.webmanifest","lang/words.txt","acacia.js","ai.js","assist.js","autoref.js","brain.js","calendar.js","charts.js","cloud.js","coach.js","collab.js","compose.js","convert.js","correct.js","correct.worker.js","data.js","factcheck.js","formats.js","formula.js","grocery.js","handoff.js","library.js","mail.js","main.js","memory.js","mime.js","mind.js","nudge.js","offline.js","ooxml.js","pdftools.js","phrases.js","plain.js","read.js","research.js","review.js","rules.js","sanitize.js","scrub.js","sheets.js","sheetx.js","skills.js","slides.js","store.js","studio.js","templates.js","tools.js","typing.js","ui.js","understand.js","write.js","writing.js","zip.js"];
+const VERSION = "9e0d0342fc7e";
+const FILES = ["./","office.css","app.webmanifest","lang/words.txt","lang/common.txt","lang/pairs.txt","acacia.js","ai.js","assist.js","autoref.js","brain.js","calendar.js","charts.js","cloud.js","coach.js","collab.js","compose.js","convert.js","correct.js","correct.worker.js","data.js","factcheck.js","formats.js","formula.js","grocery.js","handoff.js","landing.js","languagetool.js","library.js","llm.worker.js","mail.js","main.js","memory.js","mime.js","mind.js","model.js","nudge.js","offline.js","ooxml.js","pdftools.js","phrases.js","plain.js","read.js","research.js","review.js","rules.js","sanitize.js","scrub.js","sheets.js","sheetx.js","skills.js","slides.js","store.js","studio.js","templates.js","tools.js","typing.js","ui.js","understand.js","write.js","writing.js","zip.js"];
 const NAME = "office-" + VERSION;
 
 addEventListener("install", (e) => e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))))));

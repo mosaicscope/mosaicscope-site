@@ -1,4 +1,6 @@
+import { command } from "./acacia.js";
 // Mosaic Office shell: files, templates, opening anything, saving, cloud, sharing and live editing.
+import { hero, showcase } from "./landing.js";
 import { offline } from "./offline.js";
 import { el, ask, chooseFile, download, dataURL, chooseFiles } from "./ui.js";
 import { store } from "./store.js";
@@ -515,7 +517,14 @@ async function home() {
       } }, "Delete")))));
   fill("");
   const card = (label, sub, onclick, color) => { const b = el("button", { onclick }, el("b", {}, label), sub); if (color) b.style.setProperty("--c", color); return b; };
+  const start = (type) => create(type, "Untitled " + { write: "document", sheet: "spreadsheet", slides: "presentation" }[type]).catch(fail);
+  const makeSlides = async (request) => {
+    const r = await command(request, { create: createQuietly, files: [], tools: [], memory, onStep() {}, text: "", doc: null }, {});
+    const deck = r.made?.find((m) => m.id);
+    if (deck) location.hash = deck.id; else say(r.text);
+  };
   view.replaceChildren(el("div", { className: "home" },
+    hero(start),
     el("div", { className: "new" }, Object.entries(APPS).map(([type, a]) => card("+ " + a.name, a.what, () => create(type, "Untitled " + { write: "document", sheet: "spreadsheet", slides: "presentation", cal: "calendar", mail: "mailbox" }[type]).catch(fail), a.color)),
       card("Templates", `${DECKS.length} decks and more`, () => (location.hash = "templates"), "#f6b62c"),
       card("Open anything", "Or drop files here", () => chooseFiles("").then(importFiles).catch(fail)),
@@ -525,7 +534,8 @@ async function home() {
       card("From a link", "Open a file or page on the web", linkPrompt),
       card("Back up all", "Download every file", backup)),
     docs.length ? el("div", {}, el("input", { type: "search", placeholder: "Search names and contents", "aria-label": "Search files", oninput: (e) => fill(e.target.value) }),
-      el("table", { className: "files" }, list)) : el("p", { className: "dim" }, "No files yet. Make one, pick a template, or drop a file anywhere on this page.")));
+      el("table", { className: "files" }, list)) : el("p", { className: "dim" }, "No files yet. Make one, pick a template, or drop a file anywhere on this page."),
+    showcase(makeSlides, DECKS.length + DOCS.length + SHEETS.length)));
 }
 
 function gallery() {

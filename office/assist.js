@@ -1,4 +1,6 @@
 // The quiet companion: underlines, next-word suggestions, and a side panel for checks, research and AI.
+import { deepCheck, LIMIT as DEEP_LIMIT } from "./languagetool.js";
+import { MODELS, load, ready } from "./model.js";
 import { claimOf, factCheck } from "./factcheck.js";
 import { el } from "./ui.js";
 import * as W from "./writing.js";
@@ -293,7 +295,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     if (busy) return;
     busy = "Thinking…"; draw();
     const started = Date.now();
-    try { say({ role: "acacia", ...(await askAI(task, text, { instruction, context: api.text(), search: ["answer", "factcheck"].includes(task), signal: AbortSignal.timeout(Math.max(10, +controls.budget || 10) * 1000) })), understood: task, looked: [picked ? "your selection" : "your document"], picked, ms: Date.now() - started }); }
+    try { say({ role: "acacia", ...(await askAI(task, text, { instruction, context: api.text(), search: ["answer", "factcheck"].includes(task), signal: AbortSignal.timeout(controls.brain === "browser" ? 180000 : Math.max(10, +controls.budget || 10) * 1000) })), understood: task, looked: [picked ? "your selection" : "your document"], picked, ms: Date.now() - started }); }
     catch (e) { say({ role: "acacia", text: e.name === "TimeoutError" ? "That took too long. Try a smaller piece." : e.message, failed: true }); }
     busy = ""; draw();
   }
@@ -305,11 +307,12 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     const box = (checked, label, onchange) => el("label", { className: "check" }, el("input", { type: "checkbox", checked, onchange: (e) => onchange(e.target.checked) }), label);
     return [el("h3", {}, "Controls"),
       field("Name", text("name", "text", "Acacia")),
-      field("Brain", choose("brain", [["builtin", "Built in (private, no key)"], ["local", "My local model (GGUF)"], ["own", "My own AI server"], ["gemini", "Gemini (this site's key)"]])),
+      field("Brain", choose("brain", [["builtin", "Built in (private, no key)"], ["browser", "Open model, runs in this browser"], ["local", "My local model (GGUF)"], ["own", "My own AI server"], ["gemini", "Gemini (this site's key)"]])),
+      ...(controls.brain === "browser" ? browserControls(field) : []),
       ...(controls.brain === "local" ? localControls(field, text, box) : []),
       controls.brain === "own" && field("Server address", text("url", "url", "https://…")),
       (controls.brain === "own" || controls.brain === "gemini") && field(controls.brain === "own" ? "Server key (optional)" : "Access code", text("key", "password", "")),
-      el("p", { className: "dim" }, controls.brain === "local" ? "Your text goes only to the model on your computer. Research searches send a few key words to Wikipedia and Crossref." : controls.brain === "builtin" ? "I run on this device. I can check, tidy, summarise, search and build from what you give me, but I cannot write brand new prose." : "Your text is sent there only when you ask me for something."),
+      el("p", { className: "dim" }, controls.brain === "browser" ? "The model runs on this device and your text is not sent to it over the internet. Research searches still send a few key words to Wikipedia and Crossref." : controls.brain === "local" ? "Your text goes only to the model on your computer. Research searches send a few key words to Wikipedia and Crossref." : controls.brain === "builtin" ? "I run on this device. I can check, tidy, summarise, search and build from what you give me, but I cannot write brand new prose." : "Your text is sent there only when you ask me for something."),
       field("Tone", choose("tone", ["natural", "formal", "friendly", "academic", "persuasive"].map((t) => [t, t]))),
       box(controls.learn, "Learn how I write (stays on this device)", (v) => setControls({ learn: v })),
       ...typingControls(field, box),
@@ -384,7 +387,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     const go = (task) => () => (getApi() ? ai(getApi(), task, q.value) : converse(q.value || task));
     const log = el("div", { className: "log", "aria-live": "polite" }, history.length ? history.map(message) : el("p", { className: "dim" }, `Hello. I can answer questions about your files and the web, and build slides, reports, sheets and charts from your figures.`), busy ? el("p", { className: "dim busy" }, busy) : null);
     queueMicrotask(() => (log.scrollTop = log.scrollHeight));
-    return [el("div", { className: "who" }, el("b", {}, controls.name), el("span", { className: "dim" }, { builtin: "built-in brain", local: controls.model || "your model", own: "your AI", gemini: "Gemini" }[controls.brain]), history.length ? el("button", { onclick: () => { history = []; chat.source = null; saveChat(history); draw(); } }, "New chat") : null, el("button", { onclick: () => { settings = true; draw(); } }, "Controls")),
+    return [el("div", { className: "who" }, el("b", {}, controls.name), el("span", { className: "dim" }, { builtin: "built-in brain", browser: "open model in this browser", local: controls.model || "your model", own: "your AI", gemini: "Gemini" }[controls.brain]), history.length ? el("button", { onclick: () => { history = []; chat.source = null; saveChat(history); draw(); } }, "New chat") : null, el("button", { onclick: () => { settings = true; draw(); } }, "Controls")),
       log,
       el("div", { className: "composer" }, el("div", { className: "chips" }, ...[["improve", "Improve"], ["humanize", "Humanise"], ["shorten", "Shorten"], ["summarize", "Summarise"], ["explain", "Explain this"], ["expand", "Expand"], ["continue", "Continue"], ["critique", "Critique"], ["factcheck", "Find sources"]].map(([t, n]) => el("button", { onclick: go(t) }, n))),
         q, el("button", { className: "primary", onclick: () => converse(q.value) }, "Ask"))];
@@ -392,6 +395,33 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
 
   /* panel */
   const factsOut = el("div", { className: "facts" });
+  // pick an open model; nothing is downloaded until the button is pressed
+  function browserControls(field) {
+    const n = el("select", { onchange: () => { setControls({ browserModel: n.value }); draw(); } }, MODELS.map((m) => el("option", { value: m.id }, `${m.name} (${m.size})`)));
+    n.value = controls.browserModel;
+    const m = MODELS.find((x) => x.id === controls.browserModel) || MODELS[1];
+    const state = el("p", { className: "dim", role: "status" }, ready(m.id) ? "Loaded and ready." : `${m.note} Downloads once, ${m.size}, from Hugging Face.`);
+    const go = el("button", { className: "primary", disabled: ready(m.id), onclick: async () => {
+      go.disabled = true; state.textContent = "Starting…";
+      try { await load(m.id, (part) => (state.textContent = `Getting the model: ${Math.round(part * 100)}%`)); setControls({ browserReady: m.id }); state.textContent = "Loaded and ready."; }
+      catch (e) { state.textContent = e.message; go.disabled = false; }
+    } }, ready(m.id) ? "Ready" : "Download and switch on");
+    return [field("Model", n), go, state];
+  }
+  const deepOut = el("div", { className: "facts" });
+  async function secondOpinion(button) {
+    const text = getApi()?.text() || "";
+    if (!text.trim()) return;
+    button.disabled = true;
+    deepOut.replaceChildren(el("p", { className: "dim" }, "Asking LanguageTool…"));
+    try {
+      const found = await deepCheck(text, /\b(color|organize|center|favorite)\w*/i.test(text) ? "en-US" : "en-GB");
+      deepOut.replaceChildren(el("p", {}, el("b", {}, found.length ? `${found.length} from LanguageTool` : "LanguageTool found nothing.")),
+        ...found.slice(0, 40).map((f) => el("div", { className: "tip" }, el("p", {}, f.message), el("p", { className: "dim" }, f.fix != null ? `“${f.wrong}” → “${f.fix}”` : `“${f.wrong}”`))),
+        ...(text.length > DEEP_LIMIT ? [el("p", { className: "dim" }, "Only the first part of a long file is sent.")] : []));
+    } catch (e) { deepOut.replaceChildren(el("p", { className: "dim" }, e.message)); }
+    button.disabled = false;
+  }
   function checkView() {
     const api = getApi(), a = W.analyse(api?.text() || "");
     const u = understandDocument(api.text());
@@ -399,7 +429,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
       el("p", {}, el("b", {}, `${u.confidence === "sure" ? "" : "Looks like: "}${u.type[0].toUpperCase() + u.type.slice(1)}`), u.subjects.length ? ` · ${u.subjects.join(", ")}` : ""),
       u.missing.length ? el("p", { className: "dim" }, "Still to add: " + u.missing.join(", ") + ".") : el("p", { className: "dim" }, "All the usual parts are there."),
       el("button", { onclick: () => { tab = "research"; lastKey = u.queries[0] || ""; draw(); if (lastKey) search(lastKey, "papers"); } }, "Find sources for this"));
-    return [about, el("button", { onclick: () => checkFacts(factsOut) }, "Check the facts"), factsOut, el("p", {}, el("b", {}, `${a.words} words`), ` · ease ${a.ease} (${a.level}) · grade ${a.grade}`), ...a.flow.map((f) => el("p", { className: "tip" }, f)),
+    return [about, el("button", { onclick: () => checkFacts(factsOut) }, "Check the facts"), " ", el("button", { title: "Sends this text to languagetool.org", onclick: (e) => secondOpinion(e.currentTarget) }, "Second opinion (sends text to LanguageTool)"), factsOut, deepOut, el("p", {}, el("b", {}, `${a.words} words`), ` · ease ${a.ease} (${a.level}) · grade ${a.grade}`), ...a.flow.map((f) => el("p", { className: "tip" }, f)),
       !page ? el("p", { className: "dim" }, "Underlines appear in documents. Use Tools for checks in sheets and slides.") : problems.length ? null : el("p", { className: "dim" }, "No spelling or grammar problems."),
       ...problems.slice(0, 60).map((p) => el("button", { className: "issue " + p.type, onclick: () => { p.block.el.scrollIntoView({ block: "center" }); const r = make(p); if (r) { getSelection().removeAllRanges(); getSelection().addRange(r); } paint(); } }, el("b", {}, p.word.slice(0, 40)), " " + p.message))];
   }
