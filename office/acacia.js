@@ -132,6 +132,9 @@ async function grocery(request, what, env) {
   const add = (title, text) => { const key = text.trim(); if (!seen.has(key) && looksLikeRecipe(text)) { seen.add(key); found.push({ title, text }); } };
   const pasted = request.split("\n").slice(1).join("\n");
   add("what you pasted", pasted);
+  // ingredients typed straight into the message: "from 2 eggs, 1 cup flour and milk"
+  const typed = (/(?:\bfrom\b|\bfor\b|:)(.*)$/i.exec(request.split("\n")[0])?.[1] || "").split(/,|;|\band\b/i).map((x) => x.trim()).filter(Boolean);
+  if (typed.filter((x) => /^(\d|[½¼¾⅓⅔])/.test(x)).length >= 2) add("what you typed", "Ingredients\n" + typed.join("\n"));
   if (env.selection) add("your selection", env.selection);
   if (!found.length) {
     let n = 0;

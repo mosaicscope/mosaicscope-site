@@ -127,3 +127,10 @@ test("a switched-off model does not stop the work", async () => {
     assert.match(r.text, /cannot/);
   } finally { Object.assign(controls, was); }
 });
+
+test("ingredients typed into the request make a list", async () => {
+  const e = env();
+  const r = await command("make me a grocery list from 2 eggs, 1 cup flour, 200ml milk and salt", e, { history: [], source: null });
+  assert.equal(e.made.length, 1);
+  for (const item of ["egg", "flour", "milk", "salt"]) assert.match(r.text, new RegExp(item, "i"));
+});
