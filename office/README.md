@@ -47,6 +47,12 @@ Opens `.eml` and `.mbox`, shows messages as plain text, and writes replies with 
 ## Models tried
 Qwen2.5 0.5B and 1.5B Instruct (Q4) through `llama_cpp.server` on 4 CPU cores: rewrites and document questions answered in 1 to 3 s. The 0.5B model misstated figures, so sentences in model commentary that restate numbers or trends are dropped. The 1.5B model's report commentary did not finish inside the 10 s limit on that machine.
 
+## While you write
+When a sentence you have just finished could be built better, one quiet line appears under the page; click it to compare and accept. Controls can turn it off. Source suggestions are off until you turn them on, and only show results that share words with your subject.
+
+## Speed
+Underlines are drawn only for text on screen, checks run in short slices, and word counts wait for a pause. With the processor slowed six times, a 17,000-word document full of mistakes took about 43 ms a keystroke.
+
 ## Auto-correct
 Off until you turn it on in Controls. Runs in a background worker on this device; Ctrl+Z undoes a correction and it is not repeated. An optional spell server receives `{id, word}` over WebSocket and replies `{id, fix}`.
 

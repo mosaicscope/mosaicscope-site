@@ -17,7 +17,11 @@ export function mountWrite({ doc, view, ribbon, changed }) {
     const here = box?.height ? Math.min(pages, Math.floor((box.top - page.getBoundingClientRect().top) / tall) + 1) : 1;
     count.textContent = `Page ${here} of ${pages} · ${words} words · ${text.length} characters · about ${Math.max(1, Math.round(words / 220))} min read`;
   };
-  const save = () => { doc.data.html = page.innerHTML; stats(); changed(); };
+  // reading the whole page costs time in long documents, so it waits for a pause in typing;
+  // sync() does it at once before anything saves, sends or shares the file
+  let waiting = 0;
+  const sync = () => { if (!waiting) return; clearTimeout(waiting); waiting = 0; doc.data.html = page.innerHTML; stats(); };
+  const save = () => { clearTimeout(waiting); waiting = setTimeout(sync, 300); changed(); };
   // menus and panels take focus; remember where the cursor was in the document
   let last = null;
   const track = () => { const s = getSelection(); if (s.rangeCount && page.contains(s.anchorNode)) last = s.getRangeAt(0).cloneRange(); };
@@ -195,6 +199,6 @@ export function mountWrite({ doc, view, ribbon, changed }) {
   view.append(el("div", { className: "scroll" }, page), el("div", { className: "foot" }, count));
   stats();
   setZoom(1);
-  return { api, destroy: () => { removeEventListener("beforeprint", beforePrint); document.removeEventListener("selectionchange", track); printStyle.remove(); },
+  return { api, sync, destroy: () => { sync(); removeEventListener("beforeprint", beforePrint); document.removeEventListener("selectionchange", track); printStyle.remove(); },
     refresh: () => { page.innerHTML = sanitize(doc.data.html); stats(); } };
 }

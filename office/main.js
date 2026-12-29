@@ -87,6 +87,7 @@ function watch(page) {
 }
 function scrubDoc() {
   if (!current) return;
+  editor.sync?.();
   snapshot(current, true);
   let removed = 0;
   const clean = (s) => { const r = scrub(s); removed += r.removed; return r.text; };
@@ -238,11 +239,31 @@ const companion = assistant({ panel, getApi: () => editor?.api, getDoc: () => cu
 companion.badge($("assist"));
 
 /* ---------- saving and versions ---------- */
+// A closing page cannot wait for the database, so anything not yet saved is also written
+// here at once and put back next time.
+const RESCUE = "mosaic-office-unsaved";
+let edits = 0, savedUpTo = 0;
+function leaving() {
+  if (current && edits !== savedUpTo) {
+    editor?.sync?.();
+    const { versions, ...doc } = current;
+    try { localStorage.setItem(RESCUE, JSON.stringify(doc)); } catch { /* too large for this; the ordinary save still runs */ }
+  }
+  flush();
+}
+async function recover() {
+  const raw = localStorage.getItem(RESCUE);
+  if (!raw) return;
+  const doc = JSON.parse(raw), stored = await store.get(doc.id);
+  if (stored && !stored.deleted && stored.updated < doc.updated) await store.put({ ...stored, title: doc.title, data: doc.data, updated: doc.updated, dirty: true });
+  localStorage.removeItem(RESCUE);
+}
 function changed() {
   if (!current) return;
   current.updated = Date.now();
   current.dirty = true;
   edited = true;
+  edits++;
   say("Saving…");
   clearTimeout(lookTimer);
   lookTimer = setTimeout(look, 1500);
@@ -261,12 +282,16 @@ async function flush() {
   clearTimeout(saveTimer);
   const doc = current;
   if (!doc || !edited) return;
+  editor?.sync?.();
   edited = false;
+  const upTo = edits;
   snapshot(doc);
   const stored = await store.get(doc.id);
   if (stored) doc.rev = stored.rev; // sync may have moved it
   try {
     await store.put(doc);
+    savedUpTo = Math.max(savedUpTo, upTo);
+    if (savedUpTo === edits) localStorage.removeItem(RESCUE);
     learnDoc(doc);
     if (!goal) say("Saved on this device");
     scheduleSync(20000);
@@ -345,7 +370,7 @@ function cloudDialog() {
 }
 
 /* ---------- sharing and live editing ---------- */
-const plain = () => ({ type: current.type, title: current.title, data: current.data });
+const plain = () => (editor?.sync?.(), { type: current.type, title: current.title, data: current.data });
 async function share() {
   if (!savedCode()) return show("Sharing needs the cloud", "Sign in with the ☁ Cloud button first.");
   const link = roomLink(), k = await cloudKeys();
@@ -386,7 +411,7 @@ async function goLive(link, host) {
     ...link, host, status: say,
     session: {
       get: () => {
-        if (current.type === "write") return { ...plain(), data: { ...current.data, blocks: assignIds(editor.api.page) } };
+        if (current.type === "write") return (editor.sync(), { ...plain(), data: { ...current.data, blocks: assignIds(editor.api.page) } });
         return plain();
       },
       set: (doc, whole, patch) => {
@@ -681,11 +706,11 @@ $("cloud").addEventListener("click", cloudDialog);
 $("toolsBtn").addEventListener("click", openTools);
 $("assist").addEventListener("click", () => companion.toggle());
 addEventListener("hashchange", route);
-addEventListener("pagehide", flush);
+addEventListener("pagehide", leaving);
 addEventListener("dragover", (e) => e.dataTransfer?.types.includes("Files") && e.preventDefault());
 addEventListener("drop", (e) => { if (!e.dataTransfer?.files.length) return; e.preventDefault(); importFiles(e.dataTransfer.files); });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") flush();
+  if (document.visibilityState === "hidden") leaving();
   else if (Date.now() - lastSync > 60000) scheduleSync(500);
 });
 addEventListener("keydown", (e) => {
@@ -698,4 +723,4 @@ setInterval(() => document.visibilityState === "visible" && (current || Date.now
 addEventListener("focus", () => Date.now() - lastSync > 10000 && scheduleSync(300));
 // follows the device unless you have chosen
 if ((localStorage.getItem("mosaic-office-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark") document.body.classList.add("dark");
-route().then(() => { scheduleSync(500); idle(() => catchUp().catch(() => {})); });
+recover().catch(() => {}).then(route).then(() => { scheduleSync(500); idle(() => catchUp().catch(() => {})); });

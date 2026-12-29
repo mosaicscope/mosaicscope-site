@@ -48,3 +48,13 @@ test("the chat box makes the list and a deck from every recipe file", async () =
   assert.match(made[0].data.html, /☐ 5 egg/);
   assert.match((await command("grocery list please", { files: async () => [], create: async () => "x" }, { history: [] })).text, /could not find a recipe/);
 });
+
+test("sentence coach only speaks when it has a better sentence", async () => {
+  const { coach, relevantTo } = await import("../../office/coach.js");
+  assert.equal(coach("The reason we left early is that it was raining.").rewrite, "We left early because it was raining.");
+  assert.equal(coach("There are many people who want a longer lunch.").rewrite, "Many people want a longer lunch.");
+  assert.equal(coach("In order to finish on time we need more help.").rewrite, "To finish on time we need more help.");
+  assert.match(coach("We planned the whole event over several long weeks with help from the local school, but the weather turned against us on the morning and we had to move everything indoors at very short notice.").rewrite, /school\. But the weather/);
+  assert.equal(coach("The cat sat on the warm mat."), null);
+  assert.equal(relevantTo(["solar", "battery"], [{ title: "Solar battery storage" }, { title: "Medieval farming" }]).length, 1);
+});

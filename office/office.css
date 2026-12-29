@@ -367,3 +367,5 @@ ins { background: #1a7f3733; } del { background: #cf222e33; }
   #top #title { flex: 1; width: auto; }
   #top:has(#title:not([hidden])) .grow { display: none; }
 }
+.hint { margin-left: auto; background: none; border: 0; color: var(--accent); padding: 0; font: inherit; cursor: pointer; }
+.hint:hover { background: none; text-decoration: underline; }

@@ -6,10 +6,11 @@ import { askAI, controls, setControls, listModels, detectContext } from "./ai.js
 import { feedback } from "./mind.js";
 import { command, loadChat, saveChat } from "./acacia.js";
 import { settings as typing, setTyping } from "./typing.js";
+import { coach, relevantTo } from "./coach.js";
 import { esc } from "./ooxml.js";
 
 const pref = (k, d) => (localStorage.getItem("mosaic-office-" + k) ?? d) === "1";
-export const prefs = { predict: pref("predict", "1"), underline: pref("underline", "1"), autocorrect: pref("autocorrect", "0"), suggest: pref("suggest", "0"), busyOnly: pref("busyOnly", "0") };
+export const prefs = { predict: pref("predict", "1"), underline: pref("underline", "1"), autocorrect: pref("autocorrect", "0"), suggest: pref("suggest", "0"), busyOnly: pref("busyOnly", "0"), coach: pref("coach", "1") };
 export const setPref = (k, v) => { prefs[k] = v; localStorage.setItem("mosaic-office-" + k, v ? "1" : "0"); };
 const TYPOS = { teh: "the", adn: "and", recieve: "receive", seperate: "separate", definately: "definitely", occured: "occurred", wich: "which", thier: "their", becuase: "because", wiht: "with", taht: "that", untill: "until", enviroment: "environment", goverment: "government", i: "I" };
 
@@ -22,7 +23,7 @@ function blocks(page) {
     const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), nodes = [];
     let text = "";
     for (let n = walker.nextNode(); n; n = walker.nextNode()) { nodes.push([text.length, n]); text += n.data; }
-    if (text.trim()) out.push({ text, nodes });
+    if (text.trim()) out.push({ text, nodes, el: b });
   }
   return out;
 }
@@ -37,30 +38,48 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
   let page = null, problems = [], checkTimer = 0, idle = 0, chip = null, offer = "", tab = "ai", lastKey = "", results = [], answer = null, settings = false, history = loadChat(), busy = "", chat = { source: null }, styleName = "APA", badge = null, ghostTimer = 0, draft = "", runId = 0;
   // only paragraphs that changed are checked again, so long documents do not slow typing
   let checked = new Map();
+  // A browser updates every live underline on every keystroke, so only those on screen are drawn.
+  const make = (p) => (p.block.el.isConnected && p.block.nodes.every(([, n]) => n.isConnected && p.block.el.contains(n)) ? rangeOf(p.block, Math.min(p.at, p.block.nodes.at(-1)[0] + p.block.nodes.at(-1)[1].length), p.length) : null);
   const paint = () => {
     if (!CSS.highlights) return;
-    for (const type of ["spelling", "grammar", "style"]) {
-      const ranges = prefs.underline ? problems.filter((p) => p.type === type).map((p) => p.range) : [];
-      if (ranges.length) CSS.highlights.set(type, new Highlight(...ranges)); else CSS.highlights.delete(type);
+    const seen = new Map(), edge = innerHeight + 400;
+    const onScreen = (el) => { if (!seen.has(el)) { const r = el.getBoundingClientRect(); seen.set(el, r.bottom > -400 && r.top < edge); } return seen.get(el); };
+    const ranges = { spelling: [], grammar: [], style: [] };
+    // problems are in page order, so stop once we are past the bottom of the screen
+    if (prefs.underline) for (const p of problems) {
+      if (onScreen(p.block.el)) { try { const r = make(p); if (r) ranges[p.type]?.push(r); } catch { /* the text changed; the next check will catch up */ } }
+      else if (p.block.el.getBoundingClientRect().top >= edge) break;
     }
+    for (const [type, list] of Object.entries(ranges)) if (list.length) CSS.highlights.set(type, new Highlight(...list)); else CSS.highlights.delete(type);
   };
+  let painting = 0;
+  const repaint = () => (painting ||= requestAnimationFrame(() => { painting = 0; paint(); }));
+  // checks in short slices, so a very long document never holds up a keypress
   const run = () => {
-    problems = [];
-    const kept = new Map();
-    if (page && W.ready()) for (const b of blocks(page)) {
-      const found = checked.get(b.text) || W.check(b.text);
-      kept.set(b.text, found);
-      for (const p of found) problems.push({ ...p, word: b.text.slice(p.at, p.at + p.length), range: rangeOf(b, p.at, p.length) });
-    }
-    checked = kept;
-    paint();
-    if (!panel.hidden && tab === "check") draw();
+    const mine = ++runId, list = page && W.ready() ? blocks(page) : [], found = [], kept = new Map();
+    let i = 0;
+    const slice = () => {
+      if (mine !== runId) return;
+      const until = performance.now() + 12;
+      while (i < list.length && performance.now() < until) {
+        const b = list[i++], hits = checked.get(b.text) || W.check(b.text);
+        kept.set(b.text, hits);
+        for (const p of hits) found.push({ ...p, word: b.text.slice(p.at, p.at + p.length), block: b });
+      }
+      if (i < list.length) return setTimeout(slice);
+      problems = found; checked = kept;
+      paint();
+      if (!panel.hidden && tab === "check") draw();
+    };
+    slice();
   };
   const recheck = () => { clearTimeout(checkTimer); checkTimer = setTimeout(run, 500); };
   const apply = (p, text) => {
     page.focus();
     const s = getSelection();
-    s.removeAllRanges(); s.addRange(p.range);
+    const range = make(p);
+    if (!range) return hidePop();
+    s.removeAllRanges(); s.addRange(range);
     document.execCommand(text ? "insertText" : "delete", false, text);
     page.dispatchEvent(new Event("input"));
     hidePop(); run();
@@ -73,7 +92,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
   function onClick(e) {
     const s = getSelection();
     if (!prefs.underline || !s.isCollapsed) return hidePop();
-    const p = problems.find((x) => x.range.isPointInRange(s.anchorNode, s.anchorOffset));
+    const p = problems.find((x) => x.block.el.contains(s.anchorNode) && make(x)?.isPointInRange(s.anchorNode, s.anchorOffset));
     if (!p) return hidePop();
     const fixes = p.fix.length ? p.fix : p.type === "spelling" ? W.suggest(p.word) : [];
     const b = (label, fn, cls) => el("button", { className: cls, onmousedown: (ev) => ev.preventDefault(), onclick: fn }, label);
@@ -131,14 +150,39 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
       document.execCommand("insertText", false, word[0] === word[0].toUpperCase() && !W.memory.snippets[word] ? swap[0].toUpperCase() + swap.slice(1) : swap);
     }
   }
-  function onInput() {
+  function onInput(e) {
     hidePop(); recheck(); predict();
+    if (e) sentenceTip(e);
     W.memory.hours[new Date().getHours()]++;
     clearTimeout(idle);
     idle = setTimeout(() => { if (page && controls.learn) W.learn(lastLine()); autoResearch(); }, 8000);
   }
   // only the paragraph being written, so the same text is not learned again and again
   const lastLine = () => getSelection().anchorNode?.parentElement?.closest(BLOCKS)?.textContent || "";
+
+  /* one quiet line under the page: a better way to say the sentence just finished */
+  const hint = el("button", { className: "hint", hidden: true, onmousedown: (e) => e.preventDefault() });
+  function sentenceTip(e) {
+    if (!prefs.coach || e.inputType !== "insertText" || !/^[.!?]$/.test(e.data || "")) return;
+    const s = getSelection(), node = s.anchorNode, foot = page.closest("main")?.querySelector(".foot");
+    if (!foot || node?.nodeType !== 3) return;
+    const end = s.anchorOffset, start = Math.max(0, ...[...node.data.slice(0, end - 1).matchAll(/[.!?]\s+/g)].map((m) => m.index + m[0].length));
+    const said = node.data.slice(start, end), tip = coach(said);
+    hint.hidden = !tip;
+    if (!tip) return;
+    if (hint.parentElement !== foot) foot.append(hint);
+    hint.textContent = "✦ " + tip.why + " See it";
+    hint.onclick = () => {
+      const at = node.isConnected ? node.data.indexOf(said) : -1;
+      if (at < 0) return (hint.hidden = true);
+      const swap = () => { const r = document.createRange(); r.setStart(node, at); r.setEnd(node, at + said.length); page.focus(); s.removeAllRanges(); s.addRange(r); document.execCommand("insertText", false, tip.rewrite); hidePop(); hint.hidden = true; };
+      pop.replaceChildren(el("p", {}, tip.why), el("div", {}, tip.rewrite), el("button", { className: "primary", onmousedown: (ev) => ev.preventDefault(), onclick: swap }, "Use it"), el("button", { onclick: () => { hidePop(); hint.hidden = true; } }, "Keep mine"));
+      pop.hidden = false;
+      const box = hint.getBoundingClientRect();
+      pop.style.left = Math.max(8, Math.min(box.left, innerWidth - 260)) + "px";
+      pop.style.top = Math.max(8, box.top - pop.offsetHeight - 8) + "px";
+    };
+  }
 
   /* research */
   const busyHour = () => { const top = [...W.memory.hours].sort((a, b) => b - a)[5]; return W.memory.hours[new Date().getHours()] >= Math.max(1, top); };
@@ -154,7 +198,10 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     const keys = W.keywords(api.text().slice(-1500), 4).join(" ");
     if (!keys || keys === lastKey || W.wordsOf(api.text()).length < 30) return;
     lastKey = keys;
-    try { results = await SOURCES.papers(keys); } catch { return; }
+    let found;
+    try { found = relevantTo(keys.split(" "), await SOURCES.papers(keys)); } catch { return; }
+    if (!found.length) return; // nothing on your subject: stay quiet
+    results = found;
     if (panel.hidden) badge?.classList.add("new"); else draw();
   }
   const addSource = (s) => {
@@ -235,6 +282,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
       ...typingControls(field, box),
       ...memoryControls(field, box),
       box(prefs.predict, "Suggest words and phrases as I type", (v) => setPref("predict", v)),
+      box(prefs.coach, "Offer a better way to build a sentence (one quiet line under the page)", (v) => { setPref("coach", v); hint.hidden = true; }),
       box(prefs.underline, "Underline spelling, grammar and style", (v) => { setPref("underline", v); run(); }),
       box(prefs.autocorrect, "Fix common typos automatically", (v) => setPref("autocorrect", v)),
       box(prefs.suggest, "Look up sources while I write", (v) => setPref("suggest", v)),
@@ -313,7 +361,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     const api = getApi(), a = W.analyse(api?.text() || "");
     return [el("p", {}, el("b", {}, `${a.words} words`), ` · ease ${a.ease} (${a.level}) · grade ${a.grade}`), ...a.flow.map((f) => el("p", { className: "tip" }, f)),
       !page ? el("p", { className: "dim" }, "Underlines appear in documents. Use Tools for checks in sheets and slides.") : problems.length ? null : el("p", { className: "dim" }, "No spelling or grammar problems."),
-      ...problems.slice(0, 60).map((p) => el("button", { className: "issue " + p.type, onclick: () => { const r = p.range.getBoundingClientRect(); p.range.startContainer.parentElement.scrollIntoView({ block: "center" }); getSelection().removeAllRanges(); getSelection().addRange(p.range); void r; } }, el("b", {}, p.word.slice(0, 40)), " " + p.message))];
+      ...problems.slice(0, 60).map((p) => el("button", { className: "issue " + p.type, onclick: () => { p.block.el.scrollIntoView({ block: "center" }); const r = make(p); if (r) { getSelection().removeAllRanges(); getSelection().addRange(r); } paint(); } }, el("b", {}, p.word.slice(0, 40)), " " + p.message))];
   }
   function researchView() {
     const api = getApi();
@@ -347,6 +395,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
       page.addEventListener("input", onInput);
       page.addEventListener("click", onClick);
       page.parentElement.addEventListener("scroll", hideChip);
+      page.parentElement.addEventListener("scroll", repaint, { passive: true });
       W.fetchWords().then(run).catch(() => {});
     },
     detach() {
@@ -354,7 +403,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
       page?.removeEventListener("input", onInput);
       page?.removeEventListener("click", onClick);
       clearTimeout(idle); clearTimeout(checkTimer);
-      page = null; problems = []; results = []; lastKey = "";
+      hint.hidden = true; hint.remove(); runId++; page = null; problems = []; results = []; lastKey = "";
       hideChip(); hidePop(); paint();
       draw();
     },
