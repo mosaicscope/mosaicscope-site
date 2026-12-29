@@ -45,7 +45,7 @@ window.StudioHelper = function (api) {
     const o = editWords(text), E = api.editor; o.creativity = creative; E.set(o); E.open();
     const chosen = Object.entries(o).filter(([k]) => k !== 'creativity').map(([k, v]) => k + ' ' + v).join(', ');
     if (E.count()) { E.auto(); return { say: 'Cutting your film now' + (chosen ? ' (' + chosen + ')' : '') + '.' }; }
-    return { say: 'Editor is ready' + (chosen ? ' with ' + chosen : '') + '. Press "Add videos, photos or music" and I cut it for you.' };
+    return { say: 'Editor is ready' + (chosen ? ' with ' + chosen : '') + '. Press "Add videos or photos" and I cut it for you.' };
   }
 
   // understands what you typed; returns what it did, in words

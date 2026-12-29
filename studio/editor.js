@@ -17,24 +17,65 @@ window.StudioEditor = function (api) {
     Dramatic: { pace: 2.5, joins: ['Black', 'Zoom', 'Cut'], colour: 'Night' },
     Retro: { pace: 2.5, joins: ['Wipe', 'Slide'], colour: 'Faded' }
   };
-  const SET = { shape: 'Wide 16:9', length: 30, style: 'Let the AI choose', pace: 0, speed: 'Auto', join: 'Auto', joinTime: 0.5, colour: 'Auto', bright: 100, contrast: 100, saturation: 100, order: 'Auto', captions: true, title: '', ending: '', volume: 100, music: 40, zoom: true, fill: 'Fill the frame', creativity: 40 };
-  const clips = []; let cuts = [], music = null, audio = null, run = null;
+  const SET = { shape: 'Wide 16:9', length: 30, style: 'Let the AI choose', pace: 0, speed: 'Auto', join: 'Auto', joinTime: 0.5, colour: 'Auto', bright: 100, contrast: 100, saturation: 100, order: 'Auto', captions: true, title: '', ending: '', volume: 100, music: 40, fade: true, zoom: true, fill: 'Fill the frame', creativity: 40 };
+  const clips = [], songs = []; let cuts = [], audio = null, run = null;
 
   /* ---------------------------------------------------------------- CLIPS */
   const once = (node, name, bad) => new Promise((ok, no) => { node.addEventListener(name, () => ok(), { once: true }); if (bad) node.addEventListener('error', () => no(new Error(bad)), { once: true }); });
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const seek = async (v, t) => { if (Math.abs(v.currentTime - t) < 0.02) return; const got = once(v, 'seeked'); v.currentTime = t; await Promise.race([got, wait(1500)]); };
-  async function addFile(file) {
-    const url = URL.createObjectURL(file), name = file.name || 'clip';
-    if (/^image\//.test(file.type)) { const img = new Image(); img.src = url; await img.decode(); clips.push({ name, img, dur: 0, looks: [] }); }
-    else if (/^video\//.test(file.type)) {
+  /* ---------------------------------------------------------------- MUSIC, ANY FORMAT */
+  const SOUND = /\.(mp3|wav|m4a|m4b|aac|ogg|oga|opus|flac|weba|aif|aiff|aifc|wma|amr|ac3|eac3|dts|ape|wv|tta|mka|caf|au|snd|ra|mp2|mpc|spx|gsm|voc|3ga|alac|dsf|dff)$/i;
+  const VIDEO = /\.(mp4|m4v|mov|webm|mkv|avi|wmv|flv|mpg|mpeg|3gp|ts|mts|m2ts|ogv)$/i, PICTURE = /\.(jpe?g|png|gif|webp|bmp|avif|svg)$/i;
+  const kindOf = (f) => /^image\//.test(f.type) || PICTURE.test(f.name) ? 'picture' : /^audio\//.test(f.type) || SOUND.test(f.name) ? 'sound' : /^video\//.test(f.type) || VIDEO.test(f.name) ? 'video' : 'other';
+  // can this browser play it as it is?
+  const tryPlay = (url) => new Promise((ok) => { const a = document.createElement('audio'); a.preload = 'auto'; a.addEventListener('loadeddata', () => ok(a), { once: true }); a.addEventListener('error', () => ok(null), { once: true }); setTimeout(() => ok(null), 8000); a.src = url; });
+  let ff = null;
+  async function converter(say) {
+    if (ff) return ff;
+    say('Getting the converter, about 31 MB, only the first time…');
+    const base = 'https://cdn.jsdelivr.net/npm/@ffmpeg/';
+    const { FFmpeg } = await import(base + 'ffmpeg@0.12.10/dist/esm/index.js');
+    const blob = async (url, type) => { const r = await fetch(url); if (!r.ok) throw new Error('The converter could not be downloaded.'); return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type })); };
+    const worker = URL.createObjectURL(new Blob(['import "' + base + 'ffmpeg@0.12.10/dist/esm/worker.js";'], { type: 'text/javascript' }));
+    const f = new FFmpeg();
+    await f.load({ classWorkerURL: worker, coreURL: await blob(base + 'core@0.12.6/dist/esm/ffmpeg-core.js', 'text/javascript'), wasmURL: await blob(base + 'core@0.12.6/dist/esm/ffmpeg-core.wasm', 'application/wasm') });
+    return (ff = f);
+  }
+  // anything else is turned into a WAV here on this computer; the file is not sent anywhere
+  async function convert(file, say) {
+    const f = await converter(say), from = 'in' + ((file.name.match(/\.\w{1,5}$/) || [''])[0]);
+    say('Converting ' + file.name + '…');
+    await f.writeFile(from, new Uint8Array(await file.arrayBuffer()));
+    const code = await f.exec(['-i', from, '-vn', '-ac', '2', '-ar', '44100', 'out.wav']);
+    let data = null; if (code === 0) data = await f.readFile('out.wav');
+    await f.deleteFile(from).catch(() => {}); await f.deleteFile('out.wav').catch(() => {});
+    if (!data || data.length < 100) throw new Error('No sound could be read from ' + file.name + '.');
+    return new Blob([data.buffer], { type: 'audio/wav' });
+  }
+  async function addMusic(file, say) {
+    say = say || (() => {});
+    let a = await tryPlay(URL.createObjectURL(file)), converted = false;
+    if (!a) { a = await tryPlay(URL.createObjectURL(await convert(file, say))); converted = true; }
+    if (!a) throw new Error(file.name + ' could not be played.');
+    songs.push({ name: file.name || 'music', a, from: 0, converted });
+    showSongs();
+    say('Music added: ' + file.name + (converted ? ' (converted so it plays here).' : '.'));
+    return converted;
+  }
+
+  async function addFile(file, say) {
+    const kind = kindOf(file), name = file.name || 'clip';
+    if (kind === 'sound' || kind === 'other') { await addMusic(file, say || (() => {})); return 'music'; }
+    const url = URL.createObjectURL(file);
+    if (kind === 'picture') { const img = new Image(); img.src = url; await img.decode(); clips.push({ name, img, dur: 0, looks: [] }); }
+    else {
       const v = document.createElement('video'); v.preload = 'auto'; v.playsInline = true; v.src = url;
       await once(v, 'loadeddata', name + ' could not be read.');
       // recordings made in a browser often have no length until you jump to the end
       if (!isFinite(v.duration)) { const got = once(v, 'durationchange'); v.currentTime = 1e7; await Promise.race([got, wait(3000)]); await seek(v, 0); }
       clips.push({ name, v, dur: isFinite(v.duration) ? v.duration : 5, looks: null });
-    } else if (/^audio\//.test(file.type)) { const a = document.createElement('audio'); a.src = url; a.loop = true; music = a; return 'music'; }
-    else throw new Error(name + ' is not a video, picture or sound.');
+    }
     return 'clip';
   }
   // watch a clip the quick way: a few small frames, how much moves, how much detail
@@ -123,7 +164,7 @@ window.StudioEditor = function (api) {
   function wire() {
     if (!audio) { const ac = new AudioContext(); audio = { ac, tape: ac.createMediaStreamDestination(), clip: ac.createGain(), song: ac.createGain(), done: new WeakSet() }; [audio.clip, audio.song].forEach(g => { g.connect(ac.destination); g.connect(audio.tape); }); }
     const hook = (m, to) => { if (m && !audio.done.has(m)) { audio.done.add(m); audio.ac.createMediaElementSource(m).connect(to); } };
-    cuts.forEach(q => hook(q.clip.v, audio.clip)); hook(music, audio.song);
+    cuts.forEach(q => hook(q.clip.v, audio.clip)); songs.forEach(q => hook(q.a, audio.song));
     audio.clip.gain.value = SET.volume / 100; audio.song.gain.value = SET.music / 100;
     return audio;
   }
@@ -132,7 +173,13 @@ window.StudioEditor = function (api) {
   async function play(say, saving) {
     if (!cuts.length) throw new Error('Press "Make my film" first.');
     stop(); const me = run = { stop: false }; size(); const a = wire(); if (a.ac.state === 'suspended') await Promise.race([a.ac.resume(), wait(500)]);
-    if (music) { music.currentTime = 0; music.play().catch(() => {}); }
+    const total = cuts.reduce((n, q) => n + (q.to - q.from) / q.speed, 0), gain = a.song.gain, now = a.ac.currentTime, loud = SET.music / 100;
+    gain.cancelScheduledValues(now); gain.setValueAtTime(SET.fade ? 0 : loud, now);
+    if (SET.fade) { gain.linearRampToValueAtTime(loud, now + 1); gain.setValueAtTime(loud, now + Math.max(1, total - 2)); gain.linearRampToValueAtTime(0, now + Math.max(1.1, total)); }
+    let on = null;
+    // one song after another, round again if the film is longer
+    const sing = (i) => { if (me.stop || !songs.length) return; const q = songs[i % songs.length]; on = q.a; on.currentTime = Math.min(q.from, Math.max(0, (on.duration || 1e9) - 0.5)); on.onended = () => sing(i + 1); on.play().catch(() => {}); };
+    sing(0);
     for (let i = 0; i < cuts.length && !me.stop; i++) {
       const q = cuts[i], v = q.clip.v, len = (q.to - q.from) / q.speed;
       lx.drawImage(view, 0, 0);
@@ -142,7 +189,7 @@ window.StudioEditor = function (api) {
       for (let at = 0; at < len && !me.stop; at = (performance.now() - began) / 1000) { frame(q, at); await wait(1000 / FPS); }
       if (v) v.pause();
     }
-    if (music) music.pause();
+    if (on) { on.onended = null; on.pause(); }
     if (run === me) run = null;
     return !me.stop;
   }
@@ -170,14 +217,26 @@ window.StudioEditor = function (api) {
   status.setAttribute('role', 'status');
   const say = (t) => { status.textContent = t; };
   const tryIt = (fn) => async () => { try { await fn(); } catch (e) { say(e.message); } };
-  const picker = el('input'); picker.type = 'file'; picker.accept = 'video/*,image/*,audio/*'; picker.multiple = true; picker.hidden = true;
+  const picker = el('input'); picker.type = 'file'; picker.multiple = true; picker.hidden = true;
   async function make() { await auto(say); showCuts(); if (cuts.length) { size(); frame(cuts[0], SET.joinTime); } }
   // the AI gets to work by itself as soon as there is something to cut
   async function take(files) {
-    for (const f of files) { try { say('Opening ' + f.name + '…'); if (await addFile(f) === 'music') say('Music added.'); } catch (e) { say(e.message); } }
-    if (clips.length) await make();
+    let added = 0;
+    for (const f of files) { try { say('Opening ' + f.name + '…'); if (await addFile(f, say) !== 'music') added++; } catch (e) { say(e.message); } }
+    if (added) await make();
   }
   picker.addEventListener('change', () => { take([...picker.files]).catch(e => say(e.message)); picker.value = ''; });
+  const tunes = el('div', 'stack'), musicPick = el('input'); musicPick.type = 'file'; musicPick.multiple = true; musicPick.hidden = true;
+  musicPick.addEventListener('change', async () => { const files = [...musicPick.files]; musicPick.value = ''; for (const f of files) { try { say('Opening ' + f.name + '…'); await addMusic(f, say); } catch (e) { say(e.message || 'That file could not be read.'); } } });
+  function showSongs() {
+    tunes.textContent = '';
+    songs.forEach((q, i) => {
+      const row = el('div', 'grid2'), start = el('input', 'field'), l = el('label', 'fld', (i + 1) + '. ' + q.name.slice(0, 26) + ': start at (s)');
+      start.type = 'number'; start.min = '0'; start.step = '1'; start.value = q.from; start.setAttribute('aria-label', 'Start ' + q.name + ' at, seconds'); start.addEventListener('change', () => { q.from = Math.max(0, +start.value || 0); }); l.append(start);
+      row.append(l, button('Remove song', () => { q.a.pause(); songs.splice(i, 1); showSongs(); }, 'btn block'));
+      tunes.append(row);
+    });
+  }
   function control(key, label, options, range) {
     const w = el('label', 'fld', label); let i;
     if (options) { i = el('select', 'field'); options.forEach(v => { const o = el('option', '', String(v)); o.value = v; i.append(o); }); }
@@ -207,9 +266,10 @@ window.StudioEditor = function (api) {
         grid(button('Move earlier', () => move(-1), 'btn block'), button('Move later', () => move(1), 'btn block'), button('Remove', () => { cuts.splice(i, 1); showCuts(); }, 'btn block'))));
     });
   }
-  function clear() { stop(); clips.length = 0; cuts = []; music = null; showCuts(); vx.clearRect(0, 0, view.width, view.height); say(''); }
+  function clear() { stop(); clips.length = 0; cuts = []; songs.length = 0; showSongs(); showCuts(); vx.clearRect(0, 0, view.width, view.height); say(''); }
   box.body.append(
-    button('Add videos, photos or music', () => picker.click(), 'btn primary block'), picker,
+    button('Add videos or photos', () => picker.click(), 'btn primary block'), picker,
+    button('Add music (any format)', () => musicPick.click(), 'btn block'), musicPick, tunes,
     grid(control('shape', 'Shape', Object.keys(SHAPES)), control('length', 'Length (s)', [10, 15, 30, 45, 60, 90, 180]), control('style', 'Style', Object.keys(STYLES)), control('title', 'Title')),
     button('Make my film', tryIt(make), 'btn primary block'),
     view, grid(button('Watch', tryIt(() => play(say)), 'btn block'), button('Stop', stop, 'btn block')),
@@ -222,12 +282,12 @@ window.StudioEditor = function (api) {
       control('saturation', 'Colour strength', null, [0, 200, 1]), control('creativity', 'How creative', null, [0, 100, 1]),
       control('volume', 'Clip sound', null, [0, 100, 1]), control('music', 'Music sound', null, [0, 100, 1]),
       control('fill', 'Framing', ['Fill the frame', 'Show all of it']), control('ending', 'Ending words'),
-      control('captions', 'Show words'), control('zoom', 'Slow zoom on photos'))),
+      control('captions', 'Show words'), control('fade', 'Fade music in and out'), control('zoom', 'Slow zoom on photos'))),
     fold('Change shots by hand', list), button('Start over', clear, 'btn block'));
   const open = () => { if (!box.d.open) box.d.showModal(); };
   box.d.addEventListener('close', stop);
   const host = document.getElementById('panel3D'), b = button('Video editor', open, 'btn block'); if (host) host.prepend(b);
   // setting things from outside: the Ask box and other AIs use this
   function set(o) { Object.keys(o).forEach(k => { if (k in SET) SET[k] = typeof SET[k] === 'number' ? (isFinite(+o[k]) ? +o[k] : SET[k]) : typeof SET[k] === 'boolean' ? !!o[k] : String(o[k]); }); if (!SHAPES[SET.shape]) SET.shape = 'Wide 16:9'; if (!(SET.style in STYLES)) SET.style = 'Let the AI choose'; if (SET.colour !== 'Auto' && !(SET.colour in COLOURS)) SET.colour = 'Auto'; if (SET.join !== 'Auto' && !JOINS.includes(SET.join)) SET.join = 'Auto'; SET.length = clamp(SET.length, 3, 600); controls.forEach(f => f()); }
-  return { open, set, settings: () => ({ ...SET }), add: take, addFile, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, cuts: () => cuts, status: () => status.textContent };
+  return { open, set, settings: () => ({ ...SET }), add: take, addFile, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, cuts: () => cuts, status: () => status.textContent };
 };
