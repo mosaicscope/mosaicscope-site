@@ -11,19 +11,19 @@ const FIGURES = "Jan 40, Feb 55, Mar 70, Apr 62";
 // the same auto-correct the editor uses, on its own thread
 let worker = null, asked = 0;
 const jobs = new Map();
-function fixWord(word) {
+function fixWord(word, prev) {
   if (!worker) {
     worker = new Worker(new URL("./correct.worker.js", import.meta.url), { type: "module" });
     worker.onmessage = ({ data }) => { jobs.get(data.id)?.(data.fix); jobs.delete(data.id); };
     worker.postMessage({ type: "load", learned: {} });
   }
-  return new Promise((done) => { jobs.set(++asked, done); worker.postMessage({ id: asked, word, level: "normal" }); });
+  return new Promise((done) => { jobs.set(++asked, done); worker.postMessage({ id: asked, word, level: "normal", prev }); });
 }
 
 async function tidy(text) {
   await W.fetchWords();
   const parts = text.split(/([A-Za-z’']+)/);
-  const words = await Promise.all(parts.map((p, i) => (i % 2 ? fixWord(p) : null)));
+  const words = await Promise.all(parts.map((p, i) => (i % 2 ? fixWord(p, /^ +$/.test(parts[i - 1]) ? parts[i - 2] : "") : null)));
   const spelled = parts.map((p, i) => {
     let out = words[i] || p;
     if (i % 2 && startsSentence(parts.slice(0, i).join(""))) out = capitalised(out);

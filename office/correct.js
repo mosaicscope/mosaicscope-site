@@ -5,6 +5,7 @@ ROWS.forEach((row, r) => [...row].forEach((k, c) => (PLACE[k] = [r, c + r * 0.4]
 const near = (a, b) => PLACE[a] && PLACE[b] && Math.hypot(PLACE[a][0] - PLACE[b][0], PLACE[a][1] - PLACE[b][1]) < 1.5;
 const LETTERS = "abcdefghijklmnopqrstuvwxyz'";
 
+const PAIR = 0.3;
 export const LEVELS = { gentle: { max: 1, margin: 1.4, min: 4, limit: 0.75 }, normal: { max: 2, margin: 0.5, min: 3, limit: 1.45 }, strong: { max: 2, margin: 0, min: 3, limit: 2.1 } };
 // words the dictionary does not list but people mean: tech, everyday shorthand and Aotearoa
 const KEEP = new Set("app apps blog blogs vlog vlogs wifi emoji emojis hashtag podcast podcasts selfie smartphone website online offline email emails login logout signup dropdown checkbox metadata dataset backend frontend fullstack devops async await config init repo repos webhook webhooks api apis url urls json html css https http nginx postgres postgresql kubernetes docker redis github gitlab npm yaml sql nosql crypto blockchain bitcoin livestream com org net www lol omg btw asap pls plz thx idk imo tbh fyi brb gonna wanna gotta kinda sorta dunno ya yeah nah ok okay kia ora whanau kai marae hui haere mahi aroha iwi hapu tamariki haka chur jandals togs kumara pavlova aws canva xero gguf qwen vite yeet rizz tauranga pakeha aotearoa mana tapu koha korero karakia waka".split(" "));
@@ -35,7 +36,10 @@ export function cost(typed, word, max = 2.6) {
 }
 
 // common: words from most used to least, so the likelier word wins a close call
-export function corrector(tiers, learned = {}, common = []) {
+export function corrector(tiers, learned = {}, common = [], pairs = []) {
+  // pairs: "the next" lines, most used first, so the word before helps choose
+  const after = new Map(pairs.map((p, i) => [p, i])), reach = Math.log(pairs.length + 2);
+  const follows = (prev, w) => { const i = prev ? after.get(prev + " " + w) : undefined; return i === undefined ? 0 : PAIR * (1.4 - Math.log(i + 1) / reach); };
   const used = new Map(common.map((w, i) => [w, i])), span = Math.log(common.length + 2);
   const often = (w) => (used.has(w) ? 0.55 * (1 - Math.log(used.get(w) + 1) / span) : 0);
   const rank = new Map(), buckets = new Map();
@@ -44,7 +48,7 @@ export function corrector(tiers, learned = {}, common = []) {
   const known = (w) => rank.has(w) || mine.has(w) || KEEP.has(w);
   // contractions and possessives of real words are real words
   const isWord = (w) => known(w) || (/(n't|'(s|re|ve|ll|d|m))$/.test(w) && (known(w.replace(/(n't|'(s|re|ve|ll|d|m))$/, "")) || w === "won't" || w === "can't"));
-  const score = (typed, w) => cost(typed, w) + (rank.get(w) ?? 3) * 0.12 - (freq[w] ? 0.3 : 0) - (mine.has(w) ? 0.3 : 0) - often(w) - (w.length === typed.length + 1 ? 0.1 : 0) + (w[0] === typed[0] ? 0 : 0.6);
+  const score = (typed, w, prev) => cost(typed, w) - follows(prev, w) + (rank.get(w) ?? 3) * 0.12 - (freq[w] ? 0.3 : 0) - (mine.has(w) ? 0.3 : 0) - often(w) - (w.length === typed.length + 1 ? 0.1 : 0) + (w[0] === typed[0] ? 0 : 0.6);
   // every string one slip away: cheap to make and check
   function* edits(w) {
     for (let i = 0; i <= w.length; i++) {
@@ -53,7 +57,8 @@ export function corrector(tiers, learned = {}, common = []) {
       for (const c of LETTERS) { if (i < w.length) yield w.slice(0, i) + c + w.slice(i + 1); yield w.slice(0, i) + c + w.slice(i); }
     }
   }
-  function fix(word, level = "normal") {
+  function fix(word, level = "normal", before = "") {
+    const prev = String(before).toLowerCase().replace(/’/g, "'");
     const rule = LEVELS[level];
     if (!rule) return null;
     const w = word.toLowerCase().replace(/’/g, "'");
@@ -71,18 +76,18 @@ export function corrector(tiers, learned = {}, common = []) {
       const gaps = [...new Set(edits(w))].filter((c) => c.length === 4 && c[0] === w[0] && (used.get(c) ?? 1e9) < 700 && cost(w, c) <= 1).sort((a, b) => used.get(a) - used.get(b));
       return gaps.length && (!gaps[1] || used.get(gaps[1]) > used.get(gaps[0]) * 4) ? shape(gaps[0]) : null; }
     const found = new Map();
-    for (const c of edits(squeezed)) if (isWord(c) && !found.has(c)) found.set(c, score(w, c));
+    for (const c of edits(squeezed)) if (isWord(c) && !found.has(c)) found.set(c, score(w, c, prev));
     if (rule.max > 1 && w.length > 3 && ![...found.keys()].some((c) => (rank.get(c) ?? 0) <= 1)) {
-      for (let n = w.length - 2; n <= w.length + 2; n++) for (const c of buckets.get(n) || []) { if ((c[0] !== w[0] && c[1] !== w[1]) || found.has(c)) continue; if (cost(w, c, 2.2) <= 2.2) found.set(c, score(w, c)); }
+      for (let n = w.length - 2; n <= w.length + 2; n++) for (const c of buckets.get(n) || []) { if ((c[0] !== w[0] && c[1] !== w[1]) || found.has(c)) continue; const reach = w.length >= 8 ? 2.8 : 2.2; if (cost(w, c, reach) <= reach) found.set(c, score(w, c, prev)); }
     }
     const best = [...found].sort((a, b) => a[1] - b[1]);
     // two words run together
     if (!best.length || best[0][1] > 1) for (let i = 1; w.length >= 6 && i < w.length; i++) { const a = w.slice(0, i), b = w.slice(i); if ((a.length > 2 || a === "a" || a === "i") && b.length > 2 && (rank.get(a) ?? 9) <= 1 && (rank.get(b) ?? 9) <= 1) return shape((a === "i" ? "I" : a) + " " + b); }
     // a capital usually means a name, so only an unmistakable slip is changed
     const capital = word[0] !== w[0] && word !== word.toUpperCase();
-    if (!best.length || best[0][1] > (capital ? Math.min(1, rule.limit) : rule.limit)) return null;
+    if (!best.length || best[0][1] > (capital ? Math.min(1, rule.limit) : rule.limit + (w.length >= 7 ? 0.4 : 0) + (w.length >= 10 ? 0.2 : 0))) return null;
     // only act when one word is clearly the closest
-    if (best[1] && best[1][1] - best[0][1] < rule.margin * 0.2) return null;
+    if (best[1] && best[1][1] - best[0][1] < rule.margin * (follows(prev, best[0][0]) ? 0.2 : 0.45)) return null;
     return shape(best[0][0]);
   }
   return {

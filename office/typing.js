@@ -65,10 +65,12 @@ export function autocorrect(learned = () => ({})) {
     const m = /(?:^|[\s("“])([A-Za-z'’]+)$/.exec(node.data.slice(0, end));
     if (!m) return;
     const start = end - m[1].length;
-    const job = { node, start, word: m[1], cap: (start > 0 || !node.previousSibling) && startsSentence(node.data.slice(0, start)) };
+    // the word before, within the same sentence, helps choose between close guesses
+    const prev = /([A-Za-z'’]+) +$/.exec(node.data.slice(0, start))?.[1] || "";
+    const job = { node, start, word: m[1], prev, cap: (start > 0 || !node.previousSibling) && startsSentence(node.data.slice(0, start)) };
     waiting.set(++id, job);
     if (waiting.size > 50) waiting.delete(waiting.keys().next().value);
-    boot().postMessage({ id, word: job.word, level: settings.level });
+    boot().postMessage({ id, word: job.word, level: settings.level, prev: job.prev });
   }
   return {
     attach(el) { this.detach(); page = el; page.addEventListener("input", onInput); if (settings.level !== "off") boot(); },
