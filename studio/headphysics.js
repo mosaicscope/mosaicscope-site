@@ -177,6 +177,8 @@ window.StudioHeadPhysics = function (api) {
     const dt = s === s0 ? Math.max(0, Math.min(0.35, s.t - t0)) : 0;
     e.root.updateMatrixWorld(true);
     s.energy = Math.max(s.energy, BODY.step(R, dt, s.t, e.body.soft) * 0.4);
+    const inks = window.StudioMaker && JSON.stringify(e.body.tattoos || []);
+    if (inks && (R.inked || '[]') !== inks) { window.StudioMaker.ink(R, e.body.tattoos); R.inked = inks; }
     if (e.handTrack) { let k = null; for (const q of e.handTrack) { if (q.f > state.anim.frame) break; k = q; } if (k) { R.B.handL = k.L; R.B.handR = k.R; } }
     BODY.update(R, false, state.anim.frame ? 0.5 - 0.5 * Math.cos(s.t * Math.PI * 2 / 3.8) : 0);
     if (e.headRig.neckMoved && e.headRig.neckMoved()) api.pose(e);

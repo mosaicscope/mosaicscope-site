@@ -933,6 +933,7 @@
   <script src="expressions.js"></script>
   <script src="gameexport.js"></script>
   <script src="catalog.js"></script>
+  <script src="maker.js"></script>
   <script src="presets.js"></script>
   <script src="creatures.js"></script>
   <script src="weapons.js"></script>
@@ -5230,6 +5231,12 @@
       XP = window.StudioExpressions({ target: () => FP.target(), values: (e) => FP.values(e), pose: (e) => FP.pose(e), done: () => FP.done() });
       window.StudioPresets.panel({ start: (I) => CS.start(I), last: () => MV.lastStart(), showToast: (m) => showToast(m) });
       window.StudioCreatures.panel({ start: (I) => CS.start(I) });
+      { const who = () => { const s = state.objs3D.find(q => q.id === state.sel3D); return s && s.bodyRig ? s : state.objs3D.find(q => q.bodyRig && !q.hide); };
+        const inked = (e) => { state.obj3DDirty = true; render(); };
+        window.maker = window.StudioMaker.panel({ ready: () => threeReady(), build: (n) => SE.build(n), addProp: (n) => SE.add(n), toast: (m) => showToast(m),
+          beard: (n) => (FP.beard(n) ? n + ' added.' : 'Pick a character first.'),
+          tattoo: (spot, name) => { const e = who(); if (!e) return 'Pick a character with a body first.'; e.body.tattoos = (e.body.tattoos || []).filter(t => t.spot !== spot).concat({ spot, name }).slice(-4); inked(e); return name + ' on ' + spot.toLowerCase() + '.'; },
+          clearTattoos: () => { const e = who(); if (!e) return 'Pick a character first.'; e.body.tattoos = []; inked(e); return 'Tattoos removed.'; } }); }
       window.StudioCatalog.panel({ add: (n) => SE.add(n), build: (n) => SE.build(n), ready: () => threeReady() });
       window.weapons = window.StudioWeapons({ state, render, showToast: (m) => showToast(m), rayAt: (p) => S3.rayAt(p), viewport: viewportContainer, active: () => activeTool === 'three' || activeTool === 'animate', scene: () => ensureRenderer3D().scene, give: (n) => FP.give(n), addPerson: () => FP.addHead('Man'), show: (f) => CS.showFrame(f), play: (on) => CS.play(on), save: () => CS.saveMovie() });
       window.worldShare = window.StudioWorldShare({ state, set: () => SE, ready: () => threeReady(), showToast: (m) => showToast(m), commit: () => commitSoon(), download: (b, n) => downloadBlob(b, n), lastVideo: () => lastVideo,

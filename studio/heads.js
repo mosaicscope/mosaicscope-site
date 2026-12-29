@@ -418,12 +418,14 @@ window.StudioHeads = function (api) {
   function grow(tris, half, kind, style, size, extra = {}) {
     const T = three(), O = kind === 'fuzz' ? { n: Math.round(9000 * size), len: 0.035, r: 0.0011, lie: 0.75, down: 0.6, curl: 0 } : { ...((kind === 'beard' ? BEARD : HAIR)[style] || HAIR.Short) }, strands = [], P = [], NR = [], I = [], C = [], TRI = [], U = Math.min(half.x, half.y);
     if (kind === 'fuzz') size = 1;
+    if (kind === 'beard' && !BEARD[style] && window.StudioMaker) Object.assign(O, window.StudioMaker.BEARDS[style] || {});
     O.r *= extra.thick || 1; O.curl += extra.curl || 0;
     // Each lock can be split into finer hairs
     const fine = O.rope || O.r < 0.006 ? 1 : extra.fine || 1; O.n = Math.round(O.n * fine); O.r *= Math.pow(fine, -0.62);
     const where = (x, y, z) => {
       const X = Math.abs(x);
       if (kind === 'fuzz') return z > -0.1 && y > -1.05 && y < 0.62 && Math.hypot((X - 0.39) / 0.27, (y - 0.08) / 0.16) > 1 && !(X < 0.4 && y > -0.68 && y < -0.44 && z > 0.5);
+      if (O.zone) return O.zone(X, y, z);
       if (O.chops) return X > 0.42 && y > -0.92 && y < mix(-0.36, -0.05, sm(0.55, 0.9, X)) && z > -0.05 && z < 0.72;
       if (O.burns) return X > 0.78 && y > -0.42 && y < 0.18 && z > -0.02 && z < 0.34;
       if (O.soul) return X < 0.1 && y < -0.645 && y > -0.77 && z > 0.5;
@@ -523,5 +525,5 @@ window.StudioHeads = function (api) {
     return () => { const s = h.geo.attributes.position.array, p = mesh.geometry.attributes.position; for (let i = 0; i < v.length; i++) { const a = i * 3, b = v[i] * 3; p.array[a] = s[b] + off[a]; p.array[a + 1] = s[b + 1] + off[a + 1]; p.array[a + 2] = s[b + 2] + off[a + 2]; } p.needsUpdate = true; };
   }
   const surface = (look) => { const L = Object.assign({}, BASE, look); return dress(sculpt(L), L).pos; };
-  return { BONES, SKULLS, skullOf, FORM, GROUPS, surface, pores, scatter, TEETH, follow, TYPES, SLIDERS, BASE, EYE, HAIR: Object.keys(HAIR), BEARD: Object.keys(BEARD), make, shape, dispose, grow };
+  return { BONES, SKULLS, skullOf, FORM, GROUPS, surface, pores, scatter, TEETH, follow, TYPES, SLIDERS, BASE, EYE, HAIR: Object.keys(HAIR), BEARD: Object.keys(BEARD).concat(window.StudioMaker ? Object.keys(window.StudioMaker.BEARDS) : []), make, shape, dispose, grow };
 };
