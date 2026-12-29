@@ -230,16 +230,15 @@ window.StudioBody = (function () {
   /* ---------------------------------------------------------------- MAKE */
   function dressFingers(T3, fingers, at, mesh, mat, head, grip) {
     const flesh = mat.clone(); flesh.vertexColors = false; flesh.normalMap = null; flesh.color = new T3.Color(head.skin).lerp(new T3.Color('#b5432f'), 0.05);
-    const knuckle = flesh.clone(); knuckle.color = new T3.Color(head.skin).lerp(new T3.Color('#b5432f'), 0.17);
     const nail = new T3.MeshPhysicalMaterial({ color: new T3.Color(head.skin).lerp(new T3.Color('#ffc9c2'), 0.45), roughness: 0.25, clearcoat: 0.6 });
     const ball = new T3.SphereGeometry(1, 16, 12), up = new T3.Vector3(0, 1, 0);
     fingers.forEach(f => {
       if (grip[f.side]) return;
       const d = new T3.Vector3(f.q[0] - f.p[0], f.q[1] - f.p[1], f.q[2] - f.p[2]), len = d.length(); d.normalize();
-      const thumb = f.name === 'Thumb', r0 = f.r * [1.08, 0.94, 0.82][f.k], r1 = f.r * (thumb ? [0.9, 0.78][f.k] : [0.92, 0.8, 0.66][f.k]), turn = new T3.Quaternion().setFromUnitVectors(up, d);
+      const thumb = f.name === 'Thumb', r0 = f.r * (thumb ? [1, 0.88][f.k] : [1, 0.91, 0.82][f.k]), r1 = f.r * (thumb ? [0.88, 0.74][f.k] : [0.91, 0.82, 0.7][f.k]), turn = new T3.Quaternion().setFromUnitVectors(up, d);
       const add = (geo, m, x, y, z, sx, sy, sz, q, name) => { const o = new T3.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); if (q) o.quaternion.copy(q); o.castShadow = o.receiveShadow = true; o.name = name; o.userData = { decal: true, part: 'body' }; f.bone.add(o); return o; };
       add(new T3.CylinderGeometry(r1, r0, len, 16, 1, true), flesh, d.x * len / 2, d.y * len / 2, d.z * len / 2, 1, 1, 1, turn, 'finger');
-      f.knuckle = add(ball, f.k ? flesh : knuckle, 0, 0, 0, r0 * 1.03, r0 * 1.03, r0 * 1.03, null, 'knuckle'); f.size = r0 * 1.03;
+      f.knuckle = add(ball, flesh, 0, 0, 0, r0, r0, r0, null, 'knuckle'); f.size = r0;
       if (f.last) {
         add(ball, flesh, d.x * len, d.y * len, d.z * len, r1, r1, r1, null, 'tip');
         const back = new T3.Vector3(...f.back); back.addScaledVector(d, -back.dot(d)).normalize();
@@ -264,6 +263,19 @@ window.StudioBody = (function () {
   // how far each finger is closed: thumb, index, middle, ring, little (0 open, 1 tight; below 0 straighter than rest)
   const HANDS = { 'Open': [-0.2, -0.25, -0.25, -0.25, -0.25], 'Relaxed': [0, 0, 0, 0, 0], 'Fist': [0.8, 1, 1, 1, 1], 'Point': [0.7, -0.2, 1, 1, 1], 'Peace': [0.8, -0.2, -0.2, 1, 1], 'Thumbs up': [-0.3, 1, 1, 1, 1], 'OK': [0.55, 0.6, -0.2, -0.15, -0.1], 'Rock on': [0.6, -0.2, 1, 1, -0.2], 'Pinch': [0.55, 0.55, 0.35, 0.4, 0.45], 'Claw': [0.35, 0.55, 0.55, 0.55, 0.55], 'Call me': [-0.3, 1, 1, 1, -0.2], 'Gun fingers': [-0.3, -0.2, -0.15, 1, 1] };
   const ORDER = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+
+  // loose cloth is pushed by the wind and trails behind the body's own movement
+  function blows(mat, cloth) {
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, cloth);
+      shader.vertexShader = 'attribute float aFree;\nuniform float uClock;\nuniform vec3 uBlow;\nuniform vec3 uSway;\n' + shader.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        float gust = 0.65 + 0.35 * sin(uClock * 2.3 + position.x * 1.7) * sin(uClock * 1.1 + position.y);
+        float ripple = sin(uClock * 9.0 + position.y * 6.0 + position.x * 4.0);
+        transformed += aFree * (uSway + uBlow * (gust + 0.3 * ripple));
+        transformed += normalize(position * vec3(1.0, 0.0, 1.0) + 0.001) * aFree * length(uBlow) * 0.3 * ripple;`);
+    };
+    mat.customProgramCacheKey = () => 'cloth';
+  }
 
   function make(look, head, grip = {}) {
     const T3 = three(), B = Object.assign({}, BASE, look), P = plan(B), nk = 0.43 + (head.neck || 0) * 0.07, form = field(B, P, nk, grip.L, grip.R), M = skin(form, P), n = M.pos.length / 3, fig = new T3.Group();
@@ -294,6 +306,9 @@ window.StudioBody = (function () {
     fig.updateMatrixWorld(true);
     const wear = (geo, mat, name) => { const m = new T3.SkinnedMesh(geo, mat); m.name = name; m.frustumCulled = false; m.userData = { decal: true, part: 'body' }; fig.add(m); m.updateMatrixWorld(true); m.bind(skeleton); return m; };
     const list = garments(B, P), hide = new Uint8Array(n);
+    const shade = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let shut = 0; const o = i * 3; [[0.1, 1], [0.22, 0.75], [0.42, 0.5]].forEach(([d, w]) => { shut += w * clamp((d - form(M.pos[o] + M.nor[o] * d, M.pos[o + 1] + M.nor[o + 1] * d, M.pos[o + 2] + M.nor[o + 2] * d)) / d, 0, 1); }); shade[i] = 1 - clamp(shut * 0.36, 0, 0.52); }
+    const cloth = { uClock: { value: 0 }, uBlow: { value: new T3.Vector3() }, uSway: { value: new T3.Vector3() } };
     list.forEach(g => {
       const K = cut(M, g.f), m = K.v.length, pos = new Float32Array(m * 3), si = new Uint16Array(m * 4), sw = new Float32Array(m * 4), out = new Float32Array(m), u = new Float32Array(m * 2);
       K.v.forEach(([a, b, t], i) => { const p = [0, 1, 2].map(q => mix(M.pos[a * 3 + q], M.pos[b * 3 + q], t)), near = t < 0.5 ? a : b; out[i] = g.out(...p); for (let q = 0; q < 4; q++) { si[i * 4 + q] = SI[near * 4 + q]; sw[i * 4 + q] = SW[near * 4 + q]; } u[i * 2] = uv[near * 2]; u[i * 2 + 1] = uv[near * 2 + 1]; });
@@ -301,9 +316,15 @@ window.StudioBody = (function () {
       if (!K.I.length) return;
       const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T3.BufferAttribute(new Float32Array(m * 3), 3)); geo.setAttribute('uv', new T3.BufferAttribute(u, 2)); geo.setAttribute('skinIndex', new T3.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new T3.BufferAttribute(sw, 4)); geo.setIndex(K.I);
       const cc = new T3.Color(g.color), mat = new T3.MeshPhysicalMaterial({ color: g.color, side: T3.DoubleSide, roughness: g.shiny ? 0.68 : g.shoe ? 0.5 : 0.9, clearcoat: g.shoe ? 0.3 : 0, sheen: g.shoe ? 0 : 0.5, sheenRoughness: 0.6, sheenColor: cc.clone().lerp(new T3.Color('#ffffff'), 0.4) });
+      const tone = new Float32Array(m * 3), free = new Float32Array(m);
+      K.v.forEach(([a, b, t], i) => { const s = mix(shade[a], shade[b], t), x = Math.abs(pos[i * 3] = mix(M.pos[a * 3], M.pos[b * 3], t)), y = pos[i * 3 + 1] = mix(M.pos[a * 3 + 1], M.pos[b * 3 + 1], t); tone.set([s, s, s], i * 3);
+        // cloth is held at the shoulders and the waist, and moves more the further it hangs from there
+        free[i] = g.shoe ? 0 : x > P.S[0] * 0.9 && y > P.hip[1] - 1 ? clamp((x - P.S[0]) / (P.W[0] - P.S[0]), 0, 1) * 0.22 : y > P.hip[1] ? clamp((P.T(-3.3) - y) / (P.T(-3.3) - P.T(-6)), 0, 1) * 0.55 : clamp((P.hip[1] - y) / (P.hip[1] - P.ank[1]), 0, 1) * 0.45; });
+      geo.setAttribute('color', new T3.BufferAttribute(tone, 3)); geo.setAttribute('aFree', new T3.BufferAttribute(free, 1)); mat.vertexColors = true; if (!g.shoe) blows(mat, cloth);
       parts.push({ mesh: wear(geo, mat, 'wear-' + g.name), v: K.v, out });
     });
-    if (/skirt/i.test(B.bottom)) parts.push(skirt(B, P, names, wear, form));
+    if (/skirt/i.test(B.bottom)) { const s = skirt(B, P, names, wear, form), p = s.mesh.geometry.attributes.position, free = new Float32Array(p.count); let hi = -1e9, lo = 1e9; for (let i = 0; i < p.count; i++) { hi = Math.max(hi, p.getY(i)); lo = Math.min(lo, p.getY(i)); } for (let i = 0; i < p.count; i++) free[i] = Math.pow((hi - p.getY(i)) / (hi - lo || 1), 1.4) * 1.5; s.mesh.geometry.setAttribute('aFree', new T3.BufferAttribute(free, 1)); blows(s.mesh.material, cloth); parts.push(s); }
+    for (let i = 0; i < n; i++) { col[i * 3] *= shade[i]; col[i * 3 + 1] *= shade[i]; col[i * 3 + 2] *= shade[i]; }
     const geo = new T3.BufferGeometry(), I = []; for (let i = 0; i < M.idx.length; i += 3) if (!(hide[M.idx[i]] && hide[M.idx[i + 1]] && hide[M.idx[i + 2]])) I.push(M.idx[i], M.idx[i + 1], M.idx[i + 2]);
     geo.setAttribute('position', new T3.BufferAttribute(M.pos.slice(), 3)); geo.setAttribute('normal', new T3.BufferAttribute(M.nor.slice(), 3)); geo.setAttribute('uv', new T3.BufferAttribute(uv, 2)); geo.setAttribute('color', new T3.BufferAttribute(col, 3)); geo.setAttribute('skinIndex', new T3.BufferAttribute(SI, 4)); geo.setAttribute('skinWeight', new T3.BufferAttribute(SW, 4)); geo.setIndex(I);
     const mat = (head.scatter || (m => m))(new T3.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, normalMap: head.slopes || null, normalScale: new T3.Vector2(0.32, 0.32), sheen: 0.3, sheenRoughness: 0.55, sheenColor: sk.clone().lerp(new T3.Color('#ff9a80'), 0.5), specularIntensity: 0.5 })), mesh = wear(geo, mat, 'bodySkin');
@@ -311,7 +332,7 @@ window.StudioBody = (function () {
     // Fields of muscles and soft points
     const reach = (p, r) => { const id = [], w = []; for (let i = 0; i < n; i++) { const d = Math.hypot(M.pos[i * 3] - p[0], M.pos[i * 3 + 1] - p[1], M.pos[i * 3 + 2] - p[2]) / r; if (d < 1.9) { id.push(i); w.push(Math.exp(-d * d)); } } return { id, w }; };
     const mus = muscles(P, B).flatMap(([name, p, r, rise, drive]) => [1, -1].map(s => ({ name, s: s > 0 ? 'L' : 'R', drive, rise, on: 0, ...reach([p[0] * s, p[1], p[2]], r) }))), soft = softs(P, B).map(q => ({ ...q, bone: by[q.b], rest: at[q.b], ...reach(q.p, q.r), d: [0, 0, 0], x: null, v: null }));
-    const R = { B, P, fingers, form, fig, by, bones, names, at, skeleton, mesh, mat, parts, M, mus, soft, tall: 1.24 - P.floor, breath: [reach([0, P.T(-3.4), 0.3], 1.1), reach([0, P.T(-5.0), 0.5], 0.8)], last: '' };
+    const R = { cloth, B, P, fingers, form, fig, by, bones, names, at, skeleton, mesh, mat, parts, M, mus, soft, tall: 1.24 - P.floor, breath: [reach([0, P.T(-3.4), 0.3], 1.1), reach([0, P.T(-5.0), 0.5], 0.8)], last: '' };
     // Fine hair on the arms and legs, one by one
     if (B.hair > 0) R.fuzz = fuzz(R, SI, SW, hide, wear, head);
     update(R, true);
@@ -357,7 +378,7 @@ window.StudioBody = (function () {
       f.bone.quaternion.setFromAxisAngle(f.axis, turn); if (rest) f.bone.quaternion.premultiply(rest);
       hands += turn.toFixed(2);
       const squeeze = Math.max(0, f.now);
-      if (f.knuckle) f.knuckle.scale.setScalar(f.size * (1 + (f.k ? 0.07 : 0.2) * squeeze));
+      if (f.knuckle) f.knuckle.scale.setScalar(f.size * (1 + (f.k ? 0 : 0.06) * squeeze));
       if (f.pad) f.pad.scale.set(f.padSize.x * (1 + 0.28 * squeeze), f.padSize.y, f.padSize.z * (1 + 0.28 * squeeze));
       gripped[f.side] = Math.max(gripped[f.side], squeeze);
     });
@@ -381,6 +402,19 @@ window.StudioBody = (function () {
   function step(R, dt, t, amount) {
     const T3 = three(), v = new T3.Vector3(), inv = new T3.Matrix4(), k = (amount === undefined ? R.B.soft : amount) / 100;
     let energy = 0;
+    if (R.cloth) {
+      R.cloth.uClock.value = t;
+      R.fig.updateMatrixWorld(true);
+      const back = new T3.Matrix3().setFromMatrix4(inv.copy(R.fig.matrixWorld).invert()), size = R.fig.matrixWorld.getMaxScaleOnAxis() || 1;
+      R.cloth.uBlow.value.set(1, 0.08, 0.25).applyMatrix3(back).normalize().multiplyScalar((window.StudioWind || 0) * 0.55);
+      // the cloth follows the hips a moment late, so walking and turning swing it
+      const hip = R.by.hips.getWorldPosition(new T3.Vector3());
+      if (!R.lag || R.lag.distanceTo(hip) > size * 6) { R.lag = hip.clone(); R.lagV = new T3.Vector3(); }
+      if (dt) { const N2 = Math.max(1, Math.ceil(dt * 60)), h2 = dt / N2; for (let i = 0; i < N2; i++) { R.lagV.addScaledVector(hip.clone().sub(R.lag), 60 * h2).multiplyScalar(Math.max(0, 1 - 7 * h2)); R.lag.addScaledVector(R.lagV, h2); } }
+      const trail = R.lag.clone().sub(hip).applyMatrix3(back);
+      R.cloth.uSway.value.copy(trail.clampLength(0, 0.4));
+      energy = Math.max(energy, R.cloth.uSway.value.length() * size * 0.2);
+    }
     R.soft.forEach(s => {
       v.set(s.p[0] - s.rest[0], s.p[1] - s.rest[1], s.p[2] - s.rest[2]).applyMatrix4(s.bone.matrixWorld);
       const go = [v.x, v.y, v.z], size = s.bone.matrixWorld.getMaxScaleOnAxis();

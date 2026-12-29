@@ -29,8 +29,10 @@ window.StudioPortraits = function (api) {
   const hands = el('div', 'grid2');
   [['L', 'Left hand'], ['R', 'Right hand']].forEach(([side, label]) => { const w = el('label', 'fld', label), s = el('select', 'field'); ['Moves by itself', ...Object.keys(window.StudioBody.HANDS)].forEach(n => { const o = el('option', '', n); o.value = n; s.append(o); }); s.setAttribute('aria-label', label);
     s.addEventListener('change', () => { const e = current(); if (!e || !e.bodyRig) return say('This one is a head only. Characters from a movie scene have hands.'); e.bodyRig.B['hand' + side] = e.body['hand' + side] = s.value; window.StudioBody.update(e.bodyRig, true); api.redraw(); say(label + ': ' + s.value.toLowerCase() + '.'); }); w.append(s); hands.append(w); });
+  const windy = el('label', 'fld', 'Wind on clothes'), wind = el('select', 'field'); [['0', 'Still air'], ['0.25', 'Light breeze'], ['0.6', 'Windy'], ['1', 'Storm']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; wind.append(o); }); wind.setAttribute('aria-label', 'Wind on clothes');
+  wind.addEventListener('change', () => { window.StudioWind = +wind.value; say(wind.value === '0' ? 'Still air.' : 'Wind set. Press play on the timeline to see it move.'); }); windy.append(wind);
   who.addEventListener('change', () => { api.state.sel3D = who.value; draw(); });
-  box.body.append(news, who, view, looks, more, hands,
+  box.body.append(news, who, view, looks, more, hands, windy,
     grid(button('Change the face', need(e => { box.d.close(); api.faces().open(e); }), 'btn block'), button('Shape the face by hand', need(() => { box.d.close(); api.tool('three'); document.getElementById('btnPull').click(); }), 'btn block')),
     el('h4', '', 'Put them in'),
     grid(button('My show', need(e => say(api.show.hire())), 'btn block'), button('The video', need(async (e) => { const blob = await (await fetch(view.src)).blob(); api.editor.open(); await api.editor.add([new File([blob], e.name + '.jpg', { type: 'image/jpeg' })]); box.d.close(); }), 'btn block'),
