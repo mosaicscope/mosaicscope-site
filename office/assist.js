@@ -7,6 +7,7 @@ import { feedback } from "./mind.js";
 import { command, loadChat, saveChat } from "./acacia.js";
 import { settings as typing, setTyping } from "./typing.js";
 import { coach, relevantTo } from "./coach.js";
+import { understandDocument } from "./understand.js";
 import { esc } from "./ooxml.js";
 
 const pref = (k, d) => (localStorage.getItem("mosaic-office-" + k) ?? d) === "1";
@@ -359,7 +360,12 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
   /* panel */
   function checkView() {
     const api = getApi(), a = W.analyse(api?.text() || "");
-    return [el("p", {}, el("b", {}, `${a.words} words`), ` · ease ${a.ease} (${a.level}) · grade ${a.grade}`), ...a.flow.map((f) => el("p", { className: "tip" }, f)),
+    const u = understandDocument(api.text());
+    const about = u.type && el("div", { className: "reading" },
+      el("p", {}, el("b", {}, `${u.confidence === "sure" ? "" : "Looks like: "}${u.type[0].toUpperCase() + u.type.slice(1)}`), u.subjects.length ? ` · ${u.subjects.join(", ")}` : ""),
+      u.missing.length ? el("p", { className: "dim" }, "Still to add: " + u.missing.join(", ") + ".") : el("p", { className: "dim" }, "All the usual parts are there."),
+      el("button", { onclick: () => { tab = "research"; lastKey = u.queries[0] || ""; draw(); if (lastKey) search(lastKey, "papers"); } }, "Find sources for this"));
+    return [about, el("p", {}, el("b", {}, `${a.words} words`), ` · ease ${a.ease} (${a.level}) · grade ${a.grade}`), ...a.flow.map((f) => el("p", { className: "tip" }, f)),
       !page ? el("p", { className: "dim" }, "Underlines appear in documents. Use Tools for checks in sheets and slides.") : problems.length ? null : el("p", { className: "dim" }, "No spelling or grammar problems."),
       ...problems.slice(0, 60).map((p) => el("button", { className: "issue " + p.type, onclick: () => { p.block.el.scrollIntoView({ block: "center" }); const r = make(p); if (r) { getSelection().removeAllRanges(); getSelection().addRange(r); } paint(); } }, el("b", {}, p.word.slice(0, 40)), " " + p.message))];
   }

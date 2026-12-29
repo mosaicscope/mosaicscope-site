@@ -4,6 +4,9 @@ import { findTable, sheetRows, analyseTable } from "./data.js";
 import { chartImage } from "./charts.js";
 import { dataReport, dataDeck, dataSheet, textDeck, textReport, groceryDoc, chartParts } from "./compose.js";
 import { looksLikeRecipe } from "./grocery.js";
+import { describe } from "./understand.js";
+import { SOURCES, onTopic } from "./research.js";
+import { check } from "./writing.js";
 import { respond, docText, understand } from "./mind.js";
 import { think } from "./brain.js";
 import { askAI, controls } from "./ai.js";
@@ -25,6 +28,8 @@ export function intent(request) {
   const url = /\bhttps:\/\/\S+/.exec(t)?.[0];
   if (url && /^(open|import|pull|load|get|fetch|download)\b/i.test(t)) return { kind: "open", url: url.replace(/[).,]+$/, "") };
   // "how do I make a chart" is a question about the app, not an order
+  if (/\b(what (am i|i('m| am)) (writing|working on)|what (is|'s) missing|what am i missing|what (should|do) i (add|write next)|(read|review|check) (my|this) (writing|document|draft|work)|feedback on (my|this)|how is my (writing|document|draft))\b/i.test(t)) return { kind: "read" };
+  if (/\b(bring|find|get|show) me (some )?(stuff|sources|references|research|reading|information|info)\b(?! (from|in) (my|this))/i.test(t) && !/\b(on|about)\b/i.test(t)) return { kind: "bring" };
   if (/^(how|why|what is|what's a|can you explain)\b|\b(how (do|can|to)|is wrong|looks wrong)\b/i.test(t) && !/\b(stands out|in (this|my) data)\b/i.test(t)) return { kind: "ask" };
   if (/\b(grocery|groceries|shopping)\b/i.test(t) && /\b(list|make|need|get|from)\b/i.test(t)) return { kind: "grocery", deck: /\b(power ?point|slides?|deck|presentation)\b/i.test(t) };
   const wanted = KINDS.filter(([, re]) => re.test(t)).map(([k]) => k);
@@ -125,6 +130,27 @@ async function make(outputs, request, env, state) {
   return { text: [files.length && `Done. I made ${files.map((f) => `${{ slides: "a presentation", write: "a report", sheet: "a spreadsheet" }[f.type]} “${f.title}”`).join(" and ")} from ${source.name}.`, ...notes].filter(Boolean).join("\n\n"), made, sources: source.sources || [], understood: "make " + outputs.join(" and ") };
 }
 
+// what you are writing, what it still needs, and (if asked) sources for it
+async function read(kind, env) {
+  const text = env.selection || env.text || (env.doc ? docText(env.doc) : "");
+  const d = describe(text);
+  if (kind === "read") {
+    const found = text ? check(text, { spelling: false }) : [];
+    const notes = found.slice(0, 6).map((p) => `• “${text.slice(p.at, p.at + p.length)}”: ${p.message}${p.fix[0] ? ` Try “${p.fix[0]}”.` : ""}`);
+    return { text: d.text + (notes.length ? `\n\nWording to look at (${found.length}):\n${notes.join("\n")}` : "") + (d.queries.length ? "\n\nSay “bring me sources” and I will look up reading for it." : ""), understood: "read my writing" };
+  }
+  if (!d.queries.length) return { text: d.text, understood: "find sources" };
+  env.onStep?.("Looking things up…");
+  const search = env.search || SOURCES, looked = [];
+  for (const q of d.queries) {
+    const hits = await Promise.all([search.encyclopedia, search.papers].map((f) => Promise.resolve(f?.(q)).then((r) => r || [], () => [])));
+    looked.push(...onTopic(q, hits.flat()));
+  }
+  const sources = [...new Map(looked.filter((s) => s.url).map((s) => [s.url, { title: s.title, url: s.url }])).values()].slice(0, 6);
+  if (!sources.length) return { text: `I searched for “${d.queries[0]}” and found nothing clearly about your subject, so I am not going to pad it with loose matches.`, understood: "find sources" };
+  return { text: `Reading that matches what you are writing (searched “${d.queries[0]}”). Check each one before you rely on it.`, sources, understood: "find sources" };
+}
+
 // every recipe you have: typed, selected, open, and in your files
 async function grocery(request, what, env) {
   env.onStep?.("Reading your recipes…");
@@ -161,6 +187,7 @@ export async function command(request, env, state) {
   if (!request.trim()) return { text: "Ask me something, or tell me what to make.", understood: "nothing asked" };
   const what = intent(request), history = state.history || [];
   if (what.kind === "open") { await env.openLink(what.url); return { text: "Opened it here.", understood: "open a link" }; }
+  if (what.kind === "read" || what.kind === "bring") return read(what.kind, env);
   if (what.kind === "grocery") return grocery(request, what, env);
   if (what.kind === "make") return make(what.outputs, request, env, state);
   const last = [...history].reverse().find((m) => m.role === "acacia");

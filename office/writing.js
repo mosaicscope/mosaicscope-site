@@ -1,4 +1,5 @@
 // The writing engine: spelling, grammar, flow, rewriting and prediction. Runs entirely on this device.
+import { REDUNDANT, LONGWINDED, MISHEARD, CLICHES, UNSUPPORTED, IN_CONTEXT } from "./phrases.js";
 import { catches } from "./rules.js";
 let tiers = null, rank = null, byLength = null;
 
@@ -142,6 +143,10 @@ const CONFUSED = [
 ];
 const phraseRegex = (map) => new RegExp("\\b(" + Object.keys(map).sort((a, b) => b.length - a.length).join("|").replace(/'/g, "['’]") + ")\\b", "gi");
 const WORDY_RE = phraseRegex(WORDY), STIFF_RE = phraseRegex(STIFF);
+// thousands of characters of patterns, built once
+const REDUNDANT_MAP = Object.fromEntries(REDUNDANT), LONG_MAP = Object.fromEntries(LONGWINDED), HEARD_MAP = Object.fromEntries(MISHEARD);
+const REDUNDANT_RE = phraseRegex(REDUNDANT_MAP), LONG_RE = phraseRegex(LONG_MAP), HEARD_RE = phraseRegex(HEARD_MAP);
+const CLICHE_RE = phraseRegex(Object.fromEntries(CLICHES.map((c) => [c, ""]))), CLAIM_RE = phraseRegex(Object.fromEntries(UNSUPPORTED.map((c) => [c, ""])));
 const LOOKALIKE = { а: "a", е: "e", о: "o", р: "p", с: "c", х: "x", у: "y", і: "i", ј: "j", ѕ: "s", А: "A", В: "B", Е: "E", К: "K", М: "M", Н: "H", О: "O", Р: "P", С: "C", Т: "T", Х: "X", ο: "o", α: "a", ν: "v", Α: "A", Ο: "O" };
 const fromMap = (map, m) => { const r = map[m.toLowerCase().replace(/’/g, "'")]; return r ? matchCase(m, r) : ""; };
 
@@ -159,6 +164,16 @@ export function check(text, { spelling = true, grammar = true, style = true } = 
     scan(/([!?,;:])\1+|(?<!\.)\.\.(?!\.)/g, (m) => add(m.index, m[0].length, "grammar", "Doubled punctuation.", [m[0][0]]));
   }
   if (style) scan(/[^.!?\n]+[.!?]?/g, (m) => { if ((m[0].match(/,/g) || []).length >= 4 && wordsOf(m[0]).length > 25) add(m.index + m[0].search(/\S/), m[0].trim().length, "style", "Muddled: this sentence is doing too much. Split it where the idea changes."); });
+  // the wrong word or phrase: these carry a ready fix, so they go ahead of the dictionary
+  if (grammar) {
+    scan(new RegExp(HEARD_RE), (m) => add(m.index, m[0].length, "grammar", "This phrase is usually written differently.", [fromMap(HEARD_MAP, m[0])]));
+    for (const [re, from, to, why] of IN_CONTEXT) scan(new RegExp(re.source, "gi"), (m) => {
+      const at = m[0].toLowerCase().indexOf(from);
+      if (at < 0) return;
+      const lead = from.length - from.trimStart().length, word = from.trim();
+      add(m.index + at + lead, word.length, "grammar", why, [matchCase(text.slice(m.index + at + lead, m.index + at + lead + word.length), to.trim())]);
+    });
+  }
   if (spelling) scan(new RegExp(WORD), (m) => { if (!/[\d@\/\\]/.test(text[m.index - 1] || "") && !known(m[0])) add(m.index, m[0].length, "spelling", "Not in the dictionary."); });
   if (grammar) {
     scan(/\b([\p{L}]+)(\s+)\1\b/giu, (m) => { if (!["had", "that", "very"].includes(m[1].toLowerCase())) add(m.index, m[0].length, "grammar", "Repeated word.", [m[1]]); });
@@ -171,6 +186,11 @@ export function check(text, { spelling = true, grammar = true, style = true } = 
     for (const [re, fix, message] of CONFUSED) scan(new RegExp(re.source, re.flags), (m) => add(m.index, m[0].length, "grammar", message, [matchCase(m[0], fix(m[0]))]));
   }
   if (style) {
+    // a claim with a source or a figure in the same sentence is left alone
+    scan(new RegExp(CLAIM_RE), (m) => { const rest = text.slice(m.index).split(/[.!?](\s|$)/)[0]; if (!/\d|\(|\[|according to|https?:/i.test(rest)) add(m.index, m[0].length, "style", "Says who? Name the source, or give the figure."); });
+    scan(new RegExp(REDUNDANT_RE), (m) => add(m.index, m[0].length, "style", "Says the same thing twice.", [fromMap(REDUNDANT_MAP, m[0])]));
+    scan(new RegExp(LONG_RE), (m) => add(m.index, m[0].length, "style", "This can be shorter.", [fromMap(LONG_MAP, m[0])]));
+    scan(new RegExp(CLICHE_RE), (m) => add(m.index, m[0].length, "style", "A tired phrase. Say the plain thing you mean."));
     scan(new RegExp(WORDY_RE), (m) => add(m.index, m[0].length, "style", "This can be shorter.", [fromMap(WORDY, m[0])]));
     scan(/\b(is|are|was|were|be|been|being)\s+(\w+ed|given|taken|made|done|seen|known|written|shown)\b(\s+by\b)/gi, (m) => add(m.index, m[0].length, "style", "Passive voice: say who does it first."));
     scan(/[^.!?\n]+[.!?]?/g, (m) => { if (wordsOf(m[0]).length > 35) add(m.index + m[0].search(/\S/), m[0].trim().length, "style", "Long sentence. Consider splitting it."); });
