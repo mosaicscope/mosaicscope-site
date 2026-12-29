@@ -1,6 +1,5 @@
 // Move to your phone: a QR code to scan. Small files travel inside the code itself; with the cloud,
 // the phone signs in and both devices stay in step.
-import qrcode from "./vendor/qrcode.mjs";
 import { el } from "./ui.js";
 
 const b64 = (bytes) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -10,7 +9,8 @@ export const pack = async (doc) => b64(await through(new TextEncoder().encode(JS
 export const unpack = async (s) => JSON.parse(new TextDecoder().decode(await through(unb64(s), new DecompressionStream("gzip"))));
 export const LIMIT = 2200; // more than this and a phone struggles to read the code
 
-export function qrImage(text) {
+export async function qrImage(text) {
+  const { default: qrcode } = await import("./vendor/qrcode.mjs");
   const qr = qrcode(0, "L");
   qr.addData(text);
   qr.make();

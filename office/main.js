@@ -1,4 +1,5 @@
 // Mosaic Office shell: files, templates, opening anything, saving, cloud, sharing and live editing.
+import { offline } from "./offline.js";
 import { el, ask, chooseFile, download, dataURL, chooseFiles } from "./ui.js";
 import { store } from "./store.js";
 import { newCode, cleanCode, keys, api, sync, seal, unseal } from "./cloud.js";
@@ -113,8 +114,8 @@ async function connectCloud(c) {
   localStorage.setItem("mosaic-office-code", c);
   try { await doSync(); return true; } catch (e) { localStorage.removeItem("mosaic-office-code"); throw e; }
 }
-function sendLink(url, note) {
-  show("Scan to open on your other device", [qrImage(url), el("p", {}, note),
+async function sendLink(url, note) {
+  show("Scan to open on your other device", [await qrImage(url), el("p", {}, note),
     local() && el("p", { className: "warn" }, "This page is running on your computer only, so another device cannot open the address. Use the published site."),
     el("div", { className: "chips" }, el("button", { className: "primary", onclick: () => navigator.clipboard.writeText(url) }, "Copy link"),
       navigator.share && el("button", { onclick: () => navigator.share({ title: current?.title, url }).catch(() => {}) }, "Send (AirDrop, Nearby, messages…)"))]);
@@ -742,3 +743,4 @@ addEventListener("focus", () => Date.now() - lastSync > 10000 && scheduleSync(30
 // follows the device unless you have chosen
 if ((localStorage.getItem("mosaic-office-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark") document.body.classList.add("dark");
 recover().catch(() => {}).then(route).then(() => { scheduleSync(500); idle(() => catchUp().catch(() => {})); });
+offline();

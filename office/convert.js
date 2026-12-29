@@ -2,7 +2,6 @@
 import { toDocx, toXlsx, toPptx, esc } from "./ooxml.js";
 import { zip } from "./zip.js";
 import { sanitize } from "./sanitize.js";
-import { textToPdf } from "./pdftools.js";
 import { evaluator } from "./formula.js";
 
 export const TARGETS = {
@@ -91,6 +90,7 @@ export async function convert(doc, to) {
   if (to === "epub") return done(toEpub(blocks, name), to);
   if (to === "odt") return done(toOdt(blocks), to);
   if (to === "pdf") {
+    const { textToPdf } = await import("./pdftools.js");
     const { bytes, lost } = await textToPdf(blocks, { title: name });
     return done(bytes, to, "application/pdf", lost ? `${lost} characters are not in the PDF's built-in font and show as “?”. For those, open the file and use Print → Save as PDF.` : "Text and tables only. To keep the layout and pictures, open the file and use Print → Save as PDF.");
   }

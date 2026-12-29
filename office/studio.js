@@ -7,7 +7,8 @@ import { sanitize } from "./sanitize.js";
 import { SOURCES } from "./research.js";
 import { askAI, controls } from "./ai.js";
 import { createLibrary, quote, questionsFor, research, researchHtml } from "./library.js";
-import * as P from "./pdftools.js";
+// the PDF library is large, so it is fetched when the first PDF is opened
+let P;
 import { TARGETS, convert } from "./convert.js";
 
 const stripped = (name) => name.replace(/\.[^.]+$/, "");
@@ -214,6 +215,7 @@ function pdfView({ view, create, say }) {
     const pictures = files.filter((f) => /^image\/(png|jpeg)$/.test(f.type)), pdfs = files.filter((f) => /\.pdf$/i.test(f.name));
     if (!pictures.length && !pdfs.length) throw new Error("Choose PDF files, or PNG and JPEG pictures.");
     const read = async (f) => new Uint8Array(await f.arrayBuffer());
+    P ||= await import("./pdftools.js");
     const parts = [...(bytes ? [bytes] : []), ...(await Promise.all(pdfs.map(read)))];
     if (pictures.length) parts.push(await P.imagesToPdf(await Promise.all(pictures.map(read))));
     if (!bytes) name = stripped(files[0].name);
