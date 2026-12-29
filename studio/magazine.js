@@ -506,6 +506,9 @@ window.StudioMagazine = function (api) {
     }
     if (it.type === 'text') {
       box.append(select('Font', [['head', 'Headline font'], ['body', 'Reading font'], ...Object.keys(D.FONTS).map(f => [f, f])], () => it.font, v => { it.font = v; }));
+      const more = document.createElement('button'); more.type = 'button'; more.className = 'btn block'; more.textContent = 'More fonts (public library)';
+      more.addEventListener('click', () => window.fonts.pick((f) => { if (!D.FONTS[f]) D.FONTS[f] = { css: 'sans-serif', w: [400, 700] }; it.font = f; rebuildAll(); done(); }));
+      box.append(more);
       const al = el('div', 'chips'); al.setAttribute('role', 'group'); al.setAttribute('aria-label', 'Line up');
       [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']].forEach(([v, t]) => { const b = btn(t, () => { it.align = v; done(); }); b.setAttribute('aria-pressed', (it.align || 'left') === v); al.append(b); });
       [['caps', 'Capitals'], ['italic', 'Italic'], ['fit', 'Fill the width'], ['drop', 'Big first letter']].forEach(([k, t]) => { if (k === 'drop' && !it.h) return; const b = btn(t, () => { it[k] = !it[k]; done(); }); b.setAttribute('aria-pressed', !!it[k]); al.append(b); });

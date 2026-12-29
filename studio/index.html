@@ -303,6 +303,7 @@
         <details class="sec">
           <summary><h3>Font</h3></summary>
           <div class="sec-body">
+            <button type="button" id="txtFontMore" class="btn block">More fonts (public library)</button>
             <label class="fld">Search fonts <input type="search" id="txtFontSearch" class="field" autocomplete="off" /></label>
             <div id="txtFontList" class="scroll"></div>
             <p class="hint">Faded fonts are not on this computer.</p>
@@ -945,6 +946,8 @@
   <script src="textures.js"></script>
   <script src="editor.js"></script>
   <script src="online.js"></script>
+  <script src="fonts.js"></script>
+  <script src="brain.js"></script>
   <script src="helper.js"></script>
   <script src="worldshare.js"></script>
   <script src="setkit.js"></script>
@@ -3881,6 +3884,9 @@
         });
       }
 
+      // the public font library, for the text tool
+      window.textTool = { font: (f) => { if (!TEXT_FONTS.includes(f)) TEXT_FONTS.unshift(f); delete txInstalledCache[f]; const t = selectedText(); if (t) { t.font = f; refreshTexts(); } buildFontList(); return !!t; } };
+
       function updateTextPanel() {
         const t = selectedText();
         txId('txtPanel').classList.toggle('hidden', !t);
@@ -3961,6 +3967,7 @@
       txId('param-txtWarp').addEventListener('input', (e) => withSelectedText(t => { t.warpAmt = parseFloat(e.target.value); }));
       txId('btnTextDelete').addEventListener('click', deleteSelectedText);
       txId('txtFontSearch').addEventListener('input', buildFontList);
+      txId('txtFontMore').addEventListener('click', () => window.fonts.pick((f) => { if (!window.textTool.font(f)) showToast(f + ' is in the list. Add text, then pick it.'); }));
       txId('txtWords').addEventListener('input', (e) => withSelectedText(t => { t.text = e.target.value; t.styles.length = [...t.text].length; }));
       txId('txtBold').addEventListener('click', () => withSelectedText(t => { t.bold = !t.bold; }));
       txId('txtItalic').addEventListener('click', () => withSelectedText(t => { t.italic = !t.italic; }));
@@ -5226,9 +5233,11 @@
       window.cars = window.StudioCars({ state, ready: () => threeReady(), toast: (m) => showToast(m), make: make3DEntry, add: addEntry3D, scene: () => ensureRenderer3D().scene, unit: () => ({ x: CAM_HALF_H * (state.imgWidth / state.imgHeight || 1.5), y: CAM_HALF_H, z: CAM_HALF_H }), render: () => { state.obj3DDirty = true; render(); }, changed: () => { refresh3DPanel(); commitSoon(); }, play: (on) => CS.play(on), show: (f) => CS.showFrame(f), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, shake: (j) => window.director.handheld(j) });
       window.media = window.StudioMedia({});
       window.textures = window.StudioTextures({ state, ready: () => threeReady(), scene: () => ensureRenderer3D().scene, render: () => { state.obj3DDirty = true; render(); }, toast: (m) => showToast(m) });
-      window.editor = window.StudioEditor({ download: (b, n) => downloadBlob(b, n) });
+      window.fonts = window.StudioFonts();
+      window.editor = window.StudioEditor({ fonts: window.fonts, download: (b, n) => downloadBlob(b, n) });
       window.online = window.StudioOnline({ texture: (f) => window.textures.use(f), video: async (f) => { window.editor.open(); await window.editor.add([f]); } });
-      window.helper = window.StudioHelper({ state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });
+      window.brain = window.StudioBrain({ state, cars: window.cars, editor: window.editor, fonts: window.fonts, render: () => { state.obj3DDirty = true; render(); }, tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, scene: (i) => window.engine.scene(i), count: () => window.engine.COUNT, movie: (p) => window.engine.movie(p, {}), places: [].concat(Array.isArray(window.director.PLACES) ? window.director.PLACES : Object.keys(window.director.PLACES)), kinds: Object.keys(window.director.KINDS), render4k: () => CS.saveMovie(), say: (t) => window.helper.say(t), addProp: (name, i) => { const e = SE.add(name); if (e) { e.px = (i % 2 ? 1 : -1) * (0.5 + Math.random() * 0.5); e.pz = -(0.4 + Math.random() * 1.6) / CAM_HALF_H; state.obj3DDirty = true; render(); } } });
+      window.helper = window.StudioHelper({ brain: window.brain, state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 
       FA = window.StudioFaces({

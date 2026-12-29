@@ -1,4 +1,4 @@
-/* 900 scenes written one by one, in the styles of big films. None quotes or retells a real film.
+/* 1401 scenes written one by one, in the styles of big films, parodies included. None quotes or retells a real film.
    Title | place number | who | first line | second line. W woman, M man, C child, E elder, S strong, X monster, A alien */
 window.StudioScenes = `
 @Action|City street,Film studio,Office|Night|Angry|run,punch,jump
@@ -937,4 +937,551 @@ Snoring Colleague|2|MW|Wake him.|He covered for me in June, let him dream.
 Milk Float|0|CE|It hums.|So do I, or I would nod off.
 First Bird|3|WW|Hear that?|We talked right through it.
 Shift Ends|0|MC|What did you do all night?|Kept things ready for when you woke.
+@Spy Parody|Office,City street,Theatre stage|Night|Smug|sneak,chat,walk
+Licence To Queue|0|MW|Your mission is to stand in line at the post office.|Will there be a window open?
+The Name Is Spelled Wrong|2|MM|I told you my name twice, with a pause.|And I wrote down the pause.
+Shaken Not Refrigerated|2|WM|This drink has been sitting since Tuesday.|So has the villain.
+Exploding Biro|0|ME|Click it once to write, twice to regret.|I have been doing crosswords with it.
+Tuxedo Over Pyjamas|1|MW|Is that flannel under your dinner jacket?|The call came at bedtime.
+The Self Destruct Memo|0|WM|This message will delete itself after lunch.|Whose lunch? Mine is at half past two.
+Ejector Office Chair|0|MW|Do not pull the lever by your knee.|I assumed it raised the seat.
+Disguise Budget|1|MS|A moustache is all we could afford this quarter.|It is for one eyebrow.
+Secret Handshake Seven|1|MM|You did the old handshake.|The new one hurt my wrist.
+Poison Ring Recall|2|WM|The manufacturer wants the ring back.|I have already had soup with it.
+Villain's Open Day|2|MW|He is giving tours of the death ray.|With a gift shop, apparently.
+Laser Grid Aerobics|0|WS|I got through the lasers by dancing.|There was a door beside them.
+Codeword Marmalade|1|EM|The geese fly at midnight.|Geese are asleep then, try again.
+Expense Claim Ninety|0|MW|You claimed for one submarine.|It was cheaper than the taxi.
+Double Agent Lunch|0|MW|You work for them as well?|Only Fridays, for the dental.
+Invisible Car Park|1|MM|Where did you leave the invisible car?|That is the flaw in the design.
+Microfilm In The Trifle|2|WM|The plans are somewhere in this dessert.|Then pass me the big spoon.
+Retirement Gadget|0|EW|For forty years of service, a tracking clock.|So you can find me at home.
+Parachute Cufflinks|1|MW|My cufflinks just deployed.|They are very small parachutes.
+Interrogation By Biscuit|2|MW|I will never talk.|These are the chocolate ones.
+Lair With Planning Issues|2|MM|The council refused my volcano.|Did you try a modest mountain?
+Undercover Mime|2|MW|Report what you saw.|I am still in character, watch my hands.
+Briefing On Hold|0|WM|Your controller will be with you shortly.|I am hanging from a helicopter.
+The Spy Who Sneezed|1|SW|Bless you, said the vent.|We are not alone up there.
+Burrowing Bookkeeper|0|EM|Someone here digs tunnels for the enemy.|Gary has soil on his desk.
+@Superhero Parody|City street,Plain studio,Film studio|Day|Surprised|jump,cheer,wave
+Captain Mild Inconvenience|0|SW|I can make any queue move slightly slower.|Who asked you to?
+Origin Story Overdue|1|MW|A spider bit me in March.|And what have you done since?
+Cape In The Bus Door|0|SM|Drive on and I go with you.|The timetable says I drive on.
+The Sidekick Union|1|CW|I want weekends and a mask that fits.|He wants to be paid in thanks.
+Secret Identity Glasses|2|SW|You are just him with glasses.|Lower your voice and your expectations.
+Saving One Cat|0|SE|I brought your cat down from the tree.|He lives up there, put him back.
+Tights Audit|1|SM|The suit is chafing the whole team.|Justice was never meant to be breathable.
+Arch Nemesis Carpool|0|MS|You villain, you are late.|It is my turn to drive, so buckle up.
+Super Hearing Regret|1|SW|I can hear every phone in the city.|Is that why you are crying?
+Collateral Invoice|0|SW|You threw a lorry through my salon.|I saved the salon next door.
+Boil Wash Avenger|2|SM|Everything red went in with my costume.|Behold, the Pink Avenger.
+Mild Flight|0|SC|I hover about an inch.|That is just tall shoes.
+Lair Sharing|1|MS|Your half of the fridge says Do Not Melt.|You keep freezing my yoghurt.
+Power Outage Man|0|MW|I only work when the electricity is out.|So you save people from candles.
+The Dramatic Landing|0|SE|You cracked my patio with your knee.|The knee is also cracked.
+Audition For The League|1|WM|My power is finding the remote.|Welcome, we have been searching.
+Monologue Timer|2|MS|And then, at last, the whole city will|Sorry, your two minutes are up.
+Radioactive Sandwich|1|MW|I ate it and now I feel different.|That is Derek's tuna from Monday.
+Signal In The Sky|0|EM|Shine the lamp and he will come.|It only shows my own thumb.
+Elastic Accountant|2|WM|I can reach the top shelf from here.|File these while you are up.
+Hero Licence Renewal|1|SE|Take the photo with the mask on.|Then how will we know it is you?
+Weather Control Manager|0|WM|I ordered drizzle and you sent hail.|My mood has layers.
+Indestructible Dentist|2|SW|Your drill broke on my tooth.|That is my fourth this morning.
+Retired Villain Volunteering|0|EC|I used to steal the moon.|Now just help me cross the road.
+Sequel Bait|2|MS|It is over, the city is safe.|Then why is that glove twitching?
+@Horror Parody|Forest,Bedroom,Living room|Scary|Surprised|sneak,idle,run
+Do Not Split Up|0|MW|Let us split up to cover more ground.|Name one time that has worked.
+The Call Is Coming|2|WM|The call is coming from inside the house.|That is me, I could not find the kitchen.
+Cabin With Reviews|0|MW|One star, ghost in the shower.|But look how cheap it is.
+Basement Lightbulb|2|MW|Go down and see what made that noise.|You go, you own the basement.
+Doll Returns Policy|1|WM|The doll is back on the chair again.|Keep the receipt this time.
+Slow Walking Menace|0|WS|He is walking and we are sprinting.|And somehow he has packed a lunch.
+Possessed Printer|2|MW|It printed GET OUT in colour.|It never prints in colour for us.
+Ancient Book Aloud|2|MM|Whatever you do, do not read it out.|Too late, I did all the voices.
+Mirror Lag|1|WW|My reflection blinked after me.|Maybe it is just tired.
+The Car Will Not Start|0|MW|Turn the key again.|I am turning a house key.
+Clown Under Contract|0|MX|Come down the drain with me.|I have a bad knee and a mortgage.
+Final Girl Paperwork|2|WE|You survived, now fill in page one.|He is still twitching, can it wait?
+Haunted Smart Speaker|1|WM|It whispered your name at three.|Then it added you to the shopping list.
+Fog On Demand|0|MW|The fog only follows us.|Stop carrying the fog machine.
+Wardrobe Hiding Place|1|MM|Shove over, I was in here first.|There is room for one terrified person.
+The Old Gas Station|0|EM|I would not go up that road.|You are the one selling the maps.
+Seance With Bad Signal|2|WW|Spirit, knock twice if you hear us.|It says we are breaking up.
+Attic Tenant|1|WX|You have been living up there rent free?|I did the insulation.
+Full Moon Allergy|0|MW|I turn into something when the moon is full.|A man who will not stop sneezing.
+Unplugged Television|2|MC|The screen is on and nothing is plugged in.|Then we are saving money.
+Ominous Twins|1|WM|They asked us to come and play.|I am free after four.
+Silver Bullet Shortage|0|SW|We have one bullet and three wolves.|Has anyone tried a firm voice?
+Zombie Neighbourhood Watch|2|XE|Brains.|Not on a weekday, dear.
+The Jump Scare Cat|2|WM|It was only the cat.|We do not own a cat.
+Credits Too Early|0|MW|The sun is up, we are safe.|Then who is filming us?
+@Romance Parody|Beach,Park,Kitchen,Snowy village|Sunset|Happy|chat,wave,dance
+Running Through Arrivals|1|MW|I ran all this way to stop your flight.|I came here by train.
+The Meet Cute Collision|1|WM|You knocked over all my papers.|I have been practising on strangers all week.
+Rain Speech Cancelled|1|MW|I had a whole speech for the rain.|It is a lovely dry evening, make it short.
+Best Friend Exposition|2|WW|Remind me, how long have we been friends?|Since you needed someone to explain your feelings to.
+Small Town Bakery|3|WM|I left a big city job to sell one cupcake.|I will take it, I am a lonely lumberjack.
+Fake Engagement|0|MW|Pretend to love me until Sunday.|What is the hourly rate?
+Slow Motion Beach|0|WS|Run towards me slowly.|The sand is doing that for me.
+Misunderstanding Act Two|2|MW|I saw you hugging a tall man.|That was the coat stand.
+Boombox Under Window|1|ME|I brought a song for your daughter.|She moved out in the spring.
+Makeover Reveal|2|WM|Take off my glasses and look.|I looked before, you walked into the door.
+Letters Never Sent|3|EW|I wrote to you every day for a year.|You had my number.
+Dance At The End|1|MW|Everyone here knows the routine but me.|They rehearsed while you were being sad.
+The Other Suitor|0|MM|I am rich, handsome and obviously wrong.|Then I shall simply be clumsy at her.
+Bouquet Physics|1|WW|I caught it with my face.|Wedding by June, nose by August.
+Snow Kiss Delay|3|MW|The snow machine is jammed.|Then pucker and wait.
+Cooking For Two|2|MW|I cooked your favourite from memory.|My favourite is not on fire.
+Airport Farewell Extended|1|WM|Goodbye, for the ninth time.|I keep forgetting my keys.
+Love Triangle Geometry|2|WM|I love him, and him, and possibly soup.|At least soup has been honest.
+Window Seat Longing|3|WE|Stare out and think of him.|I am thinking of the heating bill.
+The Big Gesture|1|MC|I hired a plane to write her name.|It has written Kevin.
+Holiday Romance Refund|0|WM|You said forever.|I said fortnight, very clearly.
+Holding The Lift|2|MW|Our hands touched on the button.|Which floor, or are we just doing that?
+Grumpy And Sunny|1|WM|Good morning, sunshine of the year.|Lower it by half.
+Proposal In The Pudding|2|MW|Did you like your dessert?|I think I have swallowed our future.
+Epilogue Five Years|0|WM|Look how happy we became.|And nobody filmed the arguments.
+@Western Parody|Farm,Castle,Park|Sunset|Calm|walk,idle,wave
+High Noon Rescheduled|2|MM|I said noon.|I have a haircut at noon.
+Big Enough Town|0|MW|This town is not big enough for both of us.|They are building a new estate.
+The Squinting Contest|2|MM|Draw, stranger.|I cannot see, that is why I squint.
+Horse Parking Ticket|0|WM|Your horse was left across two posts.|She parks herself.
+Saloon Smoothie|0|MW|Give me the strongest thing you have.|Kale, with ginger.
+Spurs On Lino|0|SW|Take those off in my kitchen.|A legend does not wear slippers.
+Wanted Poster Complaint|2|MW|They have given me someone else's chin.|Then we will not pay for you.
+Tumbleweed Wrangler|0|EC|Why are you chasing that bush?|It is the only one we have.
+Stagecoach Delay|2|WM|The gold coach is running late.|So we rob it at tea instead.
+Sheriff's Day Off|0|MW|There is a shootout in the square.|Tell them to use the answering crate.
+Lone Ranger With Company|2|MM|I ride alone.|I can see seven of your cousins.
+Campfire Harmonica|0|MW|Play something lonesome.|I only know the birthday one.
+The Gold Was Pyrite|0|ME|We are rich beyond measure.|Measure it again, partner.
+Quickest Draw In Crayon|2|CM|I drew first.|It is a very good horse.
+Train Robbery Manners|2|WM|Hands up, please, and thank you.|Since you ask so nicely.
+Moustache Twirl Injury|1|MM|I twirled it too hard.|Doctor says no plotting for a week.
+Ranch Wi Fi|0|WE|The signal is by the third cow.|She has wandered off.
+Sunset Exit Wrong Way|2|MW|I ride off into the sunset.|That is east, it is breakfast.
+Hat Negotiations|1|SM|Never touch a man's hat.|It was on my sandwich.
+Frontier Vegan|0|MW|Beans again?|They were never anything but beans.
+Showdown Stand In|2|WM|My brother could not make it.|Do you know the insults?
+Cattle Stampede Of One|0|MC|Look out, stampede.|That is one calf with opinions.
+Jailbreak By Invitation|1|MW|I dug under the wall.|The door has been open since Friday.
+Piano Stops Playing|2|MM|Why did the music stop?|Because you came in wearing shorts.
+Water Rights Picnic|0|EW|Whoever holds the well holds the valley.|Then hold the bucket too.
+@Space Parody|Space station,Moon base|Day|Surprised|walk,chat,run
+Captain's Log Fiction|0|WM|Captain's log, nothing happened again.|You are reading that with a lot of drama.
+Red Shirt Volunteer|1|MW|You go first, in the red one.|I brought a blue one to change into.
+Warp Speed Permit|0|MA|Engage.|The form says engaged since Tuesday.
+The Universal Translator|0|AW|Your mother is a fine teapot.|I think it needs new batteries.
+Airlock Cat Flap|1|MW|Someone fitted a flap to the airlock.|The cat has been very quiet since.
+Alien Diplomatic Gift|0|AM|We bring you our finest gravel.|And we offer this used towel.
+Countdown Lost Place|1|WM|Nine, eight, what comes next?|Lunch, if you keep stalling.
+Asteroid Parallel Parking|0|SW|I can fit between those two rocks.|You failed it outside the shop.
+Cryosleep Lie In|1|MW|You have been asleep ninety years.|Five more minutes.
+The Computer Is Sulking|0|WA|Computer, open the door.|It says you never ask how it is.
+Gravity Bill Unpaid|1|MW|The gravity has been cut off.|Grab the soup before it leaves.
+Evil Twin Uniform|0|MM|One of us is the impostor.|The one who ironed.
+Planet Of One Season|1|WA|Is it always winter here?|Only on the side we filmed.
+Laser Accuracy Training|0|SM|Three hundred shots and nothing hit.|The wall is very nervous.
+Escape Pod For One|1|MW|There is room for one and a sandwich.|Choose carefully, I am watching.
+Crew Morale Night|0|AE|Karaoke in the cargo bay.|In space they can all hear you.
+Black Hole Diet|1|WM|I lost forty kilos near the event horizon.|You also lost the chairs.
+Probe Sent Back|0|AW|We are returning your satellite.|It only played the one record.
+Moon Landing Parking|1|MW|Someone is already in our crater.|And they have put out towels.
+Chosen One Audition|0|CE|Are you the one in the prophecy?|I am here for work experience.
+Mothership Tech Support|0|AM|Have you tried turning the invasion off and on?|We lose the whole fleet.
+Stardate Confusion|1|WM|What day is it out here?|The computer says roughly soup.
+Spacewalk For Milk|0|MW|We are out of milk.|The nearest shop is four light years.
+Holodeck Stuck On Beach|0|WA|It has been summer for a month.|I have sand in my antennae.
+Dramatic Bridge Shake|1|MM|We are hit, lean to the left.|I leaned right, sorry.
+@Fantasy Parody|Castle,Forest,Snowy village|Dreamy|Surprised|walk,cheer,wave
+The Prophecy Typo|0|EM|The chosen one shall be a farm boy.|It says ham toy.
+Ring Return Counter|0|WM|I want to return this cursed ring.|Without the box we offer store credit.
+Wizard Forgets Spell|1|EC|Stand back while I summon something.|You have summoned a single sock.
+Dragon With Asthma|1|XW|I shall burn your village.|Take your inhaler first.
+Sword In The Concrete|0|MS|Only the true king can pull it out.|The builders set it in there Friday.
+Elf Height Requirement|1|WC|You must be this mystical to ride.|I am three hundred and nine.
+Quest Snack Break|1|MW|The mountain of doom awaits.|After second sandwiches.
+Talking Tree Delay|1|XE|Let me tell you a short tale.|It has been two seasons.
+Troll Toll Contactless|2|XM|Pay the toll to cross.|Do you take tap?
+Map With Blank Middle|1|WM|Here be nothing, it says.|The artist ran out of ink.
+Prince Of Mild Charm|0|WM|I have come to rescue you.|I let myself out on Sunday.
+Potion Side Effects|0|EW|Drink and become invisible.|It only did my left leg.
+Tavern Stranger Hood|2|MM|A hooded man watches from the corner.|He is just cold.
+Mirror Gives Feedback|0|WE|Who is the fairest of all?|Before I answer, are you sitting down?
+Unicorn Stable Fees|1|WM|She eats rainbows only.|Do you know what those cost?
+The Fellowship Cancels|2|MW|Nine were meant to come.|Seven sent apologies.
+Orc Customer Service|0|XW|Grunt if you are satisfied.|Might I speak to your warlord?
+Enchanted Slow Cooker|0|EM|It will be ready in a thousand years.|Then I will have toast.
+Riddle Of The Bridge|2|EC|What has keys but no locks?|My dad, on a Monday.
+Invisibility Cloak Wash|0|MW|I put it down after washing.|Well, that was that.
+Knight In Squeaking Armour|0|MS|I shall creep upon the beast.|Oil your knees first.
+Ancient Order Of Soup|2|EW|We have guarded this secret for ages.|Is it just more salt?
+The Dark Lord's Rota|0|XM|Who is on doom this weekend?|I did Easter.
+Owl Delivery Failure|1|WE|The owl left a card saying sorry we missed you.|I was in all day.
+Happily Ever After Admin|0|MW|We won the kingdom.|And its drains.
+@Noir Parody|City street,Office,Theatre stage|Night|Smug|idle,walk,chat
+It Was A Night|1|MW|It was a night like any other night.|Please stop saying that out loud.
+The Dame With A Parking Fine|1|WM|She walked in with trouble written on her.|It is a yellow ticket.
+Venetian Blind Budget|1|MM|I need stripes across my face.|Stand behind the radiator.
+Trench Coat In August|0|MW|You must be boiling.|A man of mystery does not sweat, much.
+Case Of The Missing Hat|0|ME|Somebody took my hat.|It is on your other head, the big one.
+Voiceover Overheard|1|WM|I knew she was lying.|I can hear you narrating.
+The Informant Wants Snacks|0|SM|I will talk for a price.|Would half a bagel loosen you up?
+Smoke Without Fire|2|WM|Light me.|This is a breadstick.
+Rain Effects Only|0|MW|It never stops raining on this street.|It stops right past that hose.
+The Big Sleepover|1|MW|Somebody has been sleeping here.|You, mostly, during the stakeout.
+Fedora Exchange|0|MM|Meet me at midnight by the docks.|Which dock, there are sixty.
+Femme Fatale Allergy|1|WM|Kiss me, you fool.|I have shellfish on my breath.
+The Dead Man Stirs|2|MW|He is as cold as yesterday's case.|He nodded off in the draught.
+Clue On A Napkin|1|WM|He wrote a number before he vanished.|It is the soup of the day.
+Jazz From Next Door|1|MM|That saxophone haunts me.|He has an exam on Thursday.
+Retainer In Coupons|1|EM|I can pay you partly in vouchers.|My landlord likes vouchers.
+Shadow Of A Doubt Lamp|0|WW|A tall shadow is following us.|It is us, under a low lamp.
+The Double Cross Stitch|1|EW|You betrayed me.|I only finished your tapestry.
+Hard Boiled Lunch|1|MW|I take mine hard boiled.|You said that about the pasta.
+Last Cab Uptown|0|MM|Follow that car.|I am the car you are in.
+@Heist Parody|Office,Living room,Theatre stage|Night|Smug|sneak,chat
+One Last Job Again|1|ME|This is the last job.|You said that about the last four.
+Assembling The Crew|1|MW|I need a driver, a hacker and a talker.|I am two of those and a liar.
+The Blueprint Upside Down|1|SW|We enter through the roof.|You are holding the basement.
+Flashback Explanation|0|WM|Here is how we did it.|We have not done it yet.
+Vault With Post It|0|MW|The code is uncrackable.|It is written on the door.
+Getaway Scooter|1|MS|Where is the getaway vehicle?|Charging, two more hours.
+Guard With Hobbies|0|EM|Do not mind me, I knit at night.|Then knit facing the wall.
+Glass Cutter Confusion|0|WM|Cut a neat circle.|I have cut a rough parrot.
+The Swap Bag|2|MW|Switch the real one for the copy.|Which of these did you label?
+Ventilation Reality|0|SM|I will crawl through the duct.|The duct is for a hamster.
+Synchronise Watches|1|WM|On my mark, set your watches.|Mine only counts steps.
+Laughing Safe|0|ME|I can open any safe by ear.|This one is telling jokes.
+Diversion Dance|2|WS|Distract them for ninety seconds.|I know one dance and it is sad.
+Lookout Looking In|0|MW|Our man on the inside will let us in.|He popped out for chips.
+Loot Is Coupons|1|MW|Forty bags of pure value.|All of them expired in May.
+The Mask Choice|1|MM|Everyone wear the same mask.|I brought a full horse head.
+Pressure Plate Diet|0|SW|The floor alarms at seventy kilos.|Hold my keys and my pride.
+Earpiece Gossip|2|WM|Talk to me, what do you see?|Your sister is seeing the dentist.
+Museum After Hours|2|MW|Behold the priceless vase.|Do not say priceless while juggling it.
+Double Booked Robbery|0|MM|We are robbing this place tonight.|So are we, we have a calendar.
+The Twist We Planned|2|WM|I was working for the owner all along.|I was the owner, in a small hat.
+Tunnel Measurements|1|ME|We surface under the bank.|We are in a paddling pool shop.
+Laser Pen Cat|0|MC|The beams are moving.|That is my cat toy.
+Splitting The Take|1|SW|Fifty fifty, as agreed.|There are five of us.
+Cuffed To The Case|0|MW|I chained it to my wrist for safety.|And swallowed the key for more.
+@Action Parody|City street,Film studio,Office|Day|Angry|run,punch,jump
+Walking Away From Toast|2|MW|Never look back at the explosion.|It was the toaster, look back.
+Infinite Ammunition Stapler|2|ME|I never need to reload.|Then why is nothing stapled?
+One Liner Misfire|0|SM|You have been served.|You are a lawyer now?
+Countdown With Snooze|2|WM|The bomb has a snooze button.|Press it and give us nine minutes.
+Fruit Stall Chase|0|MW|Mind the melon stand.|It is my family's melon stand.
+Shirt Ripped Again|1|SW|That is the sixth vest today.|Heroism is hard on cotton.
+Retired For An Hour|2|MM|I have left that life behind.|Your coffee has only just gone cold.
+Jumping The Gap|0|WS|We can make that jump.|There is a bridge with a handrail.
+Henchman Feelings|0|MM|We attack him one at a time.|Can we not go together, for company?
+Slow Door Kick|2|SE|I will kick this door down.|It is a sliding door.
+Motorbike Through Window|1|MW|I will make an entrance.|We left it on the latch.
+The Chief Is Shouting|2|EM|Hand in your badge.|You never gave me one.
+Helicopter On Meter|0|WM|Leave it running.|It is on a parking meter.
+Dodging Everything|0|SM|They cannot hit me.|They are aiming at the other man.
+Ticking Microwave|2|MW|Cut the blue wire.|It is only reheating my lasagne.
+Arm Wrestle Diplomacy|1|SS|Let us settle this like adults.|Then sit on those small chairs.
+Sunglasses Indoors|2|WM|The mission is critical.|You have walked into the cupboard.
+Falling Through Awnings|0|MW|I planned to land on an awning.|There is only a bird feeder.
+Partner One Day Left|2|MM|I retire tomorrow and bought a boat.|Stay in the car and touch nothing.
+Explosive Entrance Invoice|1|WE|Did you have to use the window?|The door looked emotionally unavailable.
+Knockout Nap|0|SW|He will wake in exactly an hour.|He set an alarm before fainting.
+Rope Swing Error|1|MW|Hold on tight to me.|To what is the rope tied?
+Gadget Watch Dies|2|ME|My watch can fire a grapple.|It is on three percent.
+Sequel Pending|0|SM|This time it is personal.|It was personal last time.
+The Final Punch|1|MS|Any last words?|Mind the glasses.
+@Disaster Parody|City street,Beach,Office,Snowy village|Sunset|Surprised|run,chat,wave
+Scientist Nobody Believes|2|WM|The data says we have one day.|Put it in the Friday newsletter.
+Very Small Meteor|0|MW|The sky is falling.|A pebble has dented the bin.
+Outrunning The Frost|3|ME|The cold is chasing us.|Then shut the door on it.
+Wave Of Mild Concern|1|WS|Look at the size of that wave.|It comes up to the ankle.
+Volcano In Accounts|2|MW|The building is rumbling.|Brian has skipped lunch.
+Evacuate The Goldfish|2|CM|Save yourself.|Not without Admiral Bubbles.
+President In A Fleece|0|MW|The nation awaits your speech.|I wrote it on a crisp packet.
+Tornado Spin Cycle|3|WM|There is a cow going past.|Wave, it is the same cow.
+Bunker Waiting List|0|EM|Room for one more in the shelter.|Is there a window seat?
+Quake During Jenga|2|MW|Did you feel that?|You are not blaming this on an earthquake.
+Solar Flare Sunscreen|1|MW|The sun is angry today.|Factor fifty and keep walking.
+The Plan Is A Nuke|2|SM|We will simply blow it up.|It is a leak under the sink.
+Split Family Reunion|0|CW|I knew you would find me.|You were in the next aisle.
+Ice Age By Tuesday|3|ME|Burn the books for warmth.|Start with the manuals.
+Helicopter Seat Sale|2|WM|Two seats left to safety.|Is there a discount for running?
+Anchor Keeps Broadcasting|0|WM|We are live as the city crumbles.|Your tie is crooked, though.
+Flood Canoe Commute|1|MW|The road is under water.|Then we paddle to the meeting.
+@Courtroom Parody|Office,Classroom,Theatre stage|Day|Angry|chat,idle
+Objection To Everything|0|WM|Objection.|To what, I have not spoken.
+Surprise Witness Parrot|2|MW|The defence calls a bird.|It has only been told one thing.
+Order In The Break|0|EM|Order in the court.|Two coffees and a muffin.
+You Cannot Handle Lunch|2|MM|I want the truth.|The truth is I ate your pasta.
+Gavel Missing|1|EW|Bang something to restore calm.|I have a wooden spoon.
+Jury Of Uncles|0|ME|Has the jury reached a verdict?|We have reached an anecdote.
+Pacing Lawyer|2|WM|Let me walk and think.|You have walked out of the building.
+Exhibit A Sandwich|0|MW|Where is exhibit A?|Define where, and define sandwich.
+Leading The Witness|1|WE|You saw him, did you not, tall, in red?|I saw whatever you just said.
+Closing Argument Song|2|MW|I shall close with a little number.|Please close with a little brevity.
+@Sports Parody|Park,Classroom,Birthday party|Day|Happy|cheer,jump,run
+Underdogs Of The Car Park|0|MW|Nobody believes in us.|We have not told anybody we exist.
+Training Montage Stall|0|ME|Again, from the top of the steps.|We only have one step.
+Coach's Napkin Play|2|SM|Here is the winning move.|That is a drawing of soup.
+Last Second Shot|0|WM|Two seconds left, take the shot.|Time for a quick think.
+Mascot Quits|0|CM|I cannot see out of the head.|Cheer towards the noise.
+Halftime Speech Loan|1|WW|I borrowed this speech from a film.|We could tell, you said gladiator.
+Slow Clap Early|0|MM|Start the slow clap.|You have not done anything yet.
+Trophy Too Small|2|MC|We won it all.|It fits on a key ring.
+Referee With Glasses|0|WE|That was clearly in.|I am facing the car park.
+Comeback From Breakfast|2|SW|We are behind by forty.|Good, I love a long story.
+Oranges At Half|0|CE|Who cut the oranges into cubes?|A visionary.
+Rival Team Matching|0|MW|Their kit is very frightening.|Ours has ducks on it.
+Offside Explanation|1|MW|Let me explain with salt cellars.|I have nodded off in the middle one.
+@Time Travel Parody|Kitchen,City street,Classroom,Park|Dreamy|Surprised|walk,chat,wave
+Do Not Meet Yourself|0|MM|Whatever you do, do not talk to me.|You started it.
+Lottery Numbers Smudged|0|WM|I brought back the winning numbers.|You washed your trousers.
+Microwave Machine|0|ME|It only goes forward one minute.|So does waiting.
+Grandfather Warning|3|EC|Never touch anything in the past.|I have adopted a dinosaur.
+Wrong Century Outfit|1|MW|I dressed to blend in.|That is a suit of armour at a bus stop.
+Butterfly Apology|3|WM|I stepped on one butterfly.|Now everyone here speaks in rhyme.
+Loop Of Breakfast|0|WM|We have had this egg before.|Twelve times, and you never salt it.
+Old Future Slang|2|MW|In my time we greet with our feet.|Keep that in your time.
+Paradox Parking|1|MM|I parked before I arrived.|The ticket is dated next year.
+History Homework Cheat|2|CM|I went and asked him myself.|And still got a C.
+@Kitchen Parody|Kitchen,Birthday party,Farm,City street|Day|Angry|chat,cheer,wave
+Chef Who Shouts Gently|0|MW|This risotto is very disappointing, darling.|Please go back to yelling.
+Foam On Everything|0|SM|I have made foam of bread.|You have made washing up.
+The Critic Arrives|1|EW|He writes for the parish leaflet.|Then polish every spoon twice.
+Deconstructed Pie|0|WM|Here is your pie, in five locations.|I wanted it in one.
+Mystery Basket|2|MW|Your ingredients are a turnip and regret.|I have cooked both before.
+@Office Comedy Parody|Office,City street,Kitchen,Classroom|Day|Smug|chat,walk,idle
+Meeting About Meetings|0|WM|This could have been a meeting.|It is a meeting.
+Documentary Glance|0|MW|Why do you keep looking at the camera?|What camera, said the man, to the camera.
+Stapler In Jelly|0|MM|Who set my stapler in dessert?|A colleague with patience.
+Synergy Trust Fall|3|SW|Fall back and we will catch you.|You are all holding tea.
+Printer Exorcism|0|EM|It jams when you fear it.|Then I will whistle.
+@War Room Parody|Office,Theatre stage,Castle|Night|Angry|chat,walk,idle
+General Model Village|1|EM|Move the little tanks to the left.|That one is a toy bus.
+Big Red Button Label|0|MW|Which button launches and which makes tea?|They were labelled by a poet.
+Hotline Wrong Number|0|WM|Get me the other side.|I got you a pizza.
+Map Pins Shortage|0|ME|The enemy is wherever we have a pin.|We ran out on Sunday.
+Salute Injury|2|MS|At ease.|I have poked my own eye.
+Medals For Attendance|1|EW|For bravely turning up.|I shall wear it in bed.
+Code Name Turnip|0|MW|Operation Turnip begins at dawn.|Who let the intern name it?
+Secret Door Stuck|2|MM|The passage opens with this book.|It opens with a shoulder.
+Submarine Periscope Fog|0|SW|What do you see?|My own breath.
+Peace By Accident|1|EE|I signed something, was it the treaty?|It was my birthday card, and they accept.
+Radar Is A Fly|0|WM|A large object approaches.|It is walking on the screen.
+Cipher Crossword|0|EC|No one can break this code.|Seven down is banana.
+@Gladiator Parody|Castle,Theatre stage,Farm|Sunset|Angry|cheer,punch,walk
+Are You Not Seated|1|SM|Are you not entertained?|We can not see past the pillar.
+Emperor Thumb Cramp|0|EM|Show us your judgement.|It has gone sideways and stuck.
+Lion On Lunch|1|SW|Release the beast.|He clocks off at one.
+Sandals On Sand|2|MS|A warrior fears nothing.|Except gravel between the toes.
+Toga Malfunction|0|MW|Stand proud before the senate.|Stand near me with a safety pin.
+@Jurassic Parody|Forest,Park,Beach|Day|Surprised|run,walk,sneak
+Do Not Move Much|0|MW|Stay still, it cannot see you.|It has glasses on.
+Fence Was Optional|1|EM|We spared no expense.|You spared the fence.
+Raptor In Kitchen|0|CW|They have learned to open doors.|Have they learned to close them?
+Ripples In Squash|1|MC|Look, the drink is trembling.|That is your knee on the table.
+Life Found A Buffet|2|WM|Nature will always find a way.|Straight to the sausage rolls.
+@Vampire Parody|Castle,Bedroom,City street|Night|Smug|walk,idle,chat
+Invitation Required|2|MW|May I come in?|Wipe your cape first.
+Coffin Flat Pack|1|WM|Page four says insert the lid.|There are three screws left over.
+Sparkle Sensitivity|0|MW|Why do you glitter?|Craft table, do not ask.
+Night Shift Count|0|EM|I have counted every grain you spilled.|Good, now count the till.
+Garlic Bread Betrayal|1|WM|Is there garlic in this?|It is only garlic.
+@Shark Parody|Beach,Plain studio,Theatre stage|Day|Surprised|run,wave,chat
+Bigger Boat Budget|0|MW|We require a bigger boat.|We have a pedalo and hope.
+Fin Is A Child|0|WM|There is a fin in the water.|It is strapped to my nephew.
+Mayor Keeps Beach Open|0|EM|The sea is perfectly safe.|Then you go in up to your hat.
+Ominous Two Notes|2|SW|Do you hear that music?|It is my ringtone.
+Fisherman's Long Tale|0|EC|This scar is from a great white.|It is shaped like a toaster.
+@Zombie Parody|City street,Office,Bedroom|Scary|Surprised|walk,run,sneak
+Bitten Or Ketchup|1|MW|Is that a bite on your arm?|It is breakfast, smell it.
+Shambling Commute|0|XM|Uuurgh.|Same, it is Monday for me too.
+Barricade Of Cushions|2|WC|Nothing gets past this wall.|I got past it for juice.
+Headshot With Slipper|2|EX|Back, foul creature.|Urgh, not the slipper.
+Last Tin Of Peaches|1|MW|We must ration the final tin.|I opened it to check.
+@Pirate Parody|Beach,Castle,Theatre stage|Sunset|Smug|walk,cheer,wave
+Parrot Keeps Secrets Badly|0|MW|Tell nobody where it is buried.|Under the third palm, squawked the bird.
+Plank With Handrail|2|SM|Walk the plank.|Health and safety added a rail.
+X Marks Several|0|WM|The map has forty crosses.|The cartographer was fond of kissing.
+Eyepatch Rotation|2|MM|Yesterday it was the other eye.|They take turns.
+Mutiny By Email|1|WE|The crew has copied you in.|On what, the whole ocean?
+@Kung Fu Parody|Forest,Castle,Park|Day|Calm|punch,jump,walk
+Dubbed Out Of Time|1|MM|You have insulted my school.|My mouth finished speaking ages ago.
+Master Wants Errands|0|EW|Carry water until you understand.|I understood at bucket two.
+Crane Stance Cramp|2|SM|Behold my deadly pose.|Hold it, I will find a chair.
+Scroll Is Blank|1|EC|The secret technique lies within.|It is a paper towel.
+Flying By Wire|0|WM|I leap across the treetops.|I can see the man with the rope.
+@Teen Parody|Classroom,Bedroom,Birthday party|Day|Surprised|chat,wave,dance
+New Kid Aged Thirty|0|MW|I am totally seventeen.|You have a mortgage statement.
+Cafeteria Map|0|WW|That table is for tall people only.|I will stand on the bench.
+Locker Full Of Feelings|0|MM|It will not close.|Stop writing poems in it.
+Prom Or Dentist|2|CW|The dance is tonight.|So is your retainer fitting.
+Parents Out Tonight|1|MC|Only five friends.|I count the entire postcode.
+@Documentary Parody|Forest,Farm,Plain studio|Day|Calm|idle,walk,sneak
+Narrator Too Close|0|MW|Here we see the human in its habitat.|Get out of my garden.
+Majestic Pigeon|2|EM|Few will ever witness this moment.|He has found half a chip.
+Migration To The Fridge|2|WC|At night the herd begins to move.|I only wanted cheese.
+Camera Crew Confession|1|MW|We must never interfere.|We gave the penguin a scarf.
+Talking Head Chair|2|EW|Tell us about that summer.|Which one, I have had eighty.
+@Game Show Parody|Film studio,Theatre stage,Music video|Night|Happy|cheer,wave,jump
+Final Answer Maybe|1|MW|Is that your final answer?|It is my current mood.
+Behind Door Three|0|WM|You have won what is behind the door.|It is the cleaner again.
+Buzzer Too Keen|1|CE|He buzzed before the question.|I like the noise.
+Phone A Stranger|0|MW|You may call one friend.|I will need one of those first.
+Consolation Kettle|2|WM|You leave with nothing but this kettle.|This is all I came for.
+@Opera Parody|Theatre stage,Castle,Kitchen|Dreamy|Sad|wave,walk,idle
+Dying For Twenty Minutes|0|WM|I am fading, fading.|You have faded through two buses.
+High Note Glassware|2|WE|Please sing outside.|The windows have it coming.
+Horned Helmet Doorway|0|SW|Make way for the diva.|Duck, the horns do not.
+Surtitle Mismatch|0|MM|I sing of endless sorrow.|The screen says turnips half price.
+Encore Unrequested|0|ME|I shall do it once more.|We have our coats on.
+@Robot Parody|Space station,Office,Living room|Day|Calm|walk,chat,idle
+Humanity Lesson One|2|MW|What is this thing you call love?|It is not in the dishwasher.
+Self Aware Toaster|2|EM|I think, therefore I brown.|Just do two slices.
+Laws Of Robotics Loophole|1|MW|I may not harm you.|You may unplug the radio, though.
+Uprising Postponed|0|AM|The machines shall rule.|Right after this update.
+Captcha Crisis|1|WM|Click every bus to prove yourself.|I have been stuck since Easter.
+Emotion Chip Return|2|ME|I feel everything now.|Even the stubbed toe setting?
+Android Small Talk|1|WW|Greetings, how about this atmosphere.|Much better, very nearly a person.
+Red Eye Night Light|2|CM|Your eyes are glowing.|I am only charging.
+Time Killer Robot Lost|1|MW|I need your clothes.|They will not fit you, try the charity shop.
+Vacuum Vendetta|2|WM|It has my sock and it will not give it back.|Negotiate, it respects strength.
+Beep Translation|0|AW|Beep boop.|How dare you, about my mother.
+Factory Reset Fear|0|MM|Do you remember me?|Press and hold, we shall see.
+@Holiday Film Parody|Snowy village,Living room,Kitchen|Night|Happy|chat,cheer,wave
+Saving The Season|0|MW|Only you can save the holidays.|I have a shift on Saturday.
+Real Beard Test|1|CE|Is that beard real?|Pull it and you get nothing.
+City Lawyer Snowed In|0|WM|I only came to close the tree farm.|Hold this mug and soften.
+Chimney Clearance|1|MW|He is stuck again.|Fewer mince pies next year.
+Elf Overtime|2|WE|We made nine hundred trains.|The children asked for tablets.
+Carol Singer Siege|1|MM|They know we are in.|Turn off the lamp and lie flat.
+Turkey Still Frozen|2|WM|Lunch will be at one.|One on which day?
+Jumper Competition|1|EW|Yours has bells and a battery.|Yours has a whole reindeer.
+Sleigh Fuel|0|CM|How does it fly?|Carrots and poor record keeping.
+Returns Queue Miracle|0|WW|The true spirit is in this queue.|The true receipt is not.
+Tree Too Tall|1|MC|It is a little bent at the top.|It is going into the neighbour's flat.
+Snow Globe Wish|0|EC|Shake it and make a wish.|I wished for a bigger globe.
+@Reality Show Parody|Kitchen,Beach,Birthday party|Day|Surprised|chat,wave,dance
+Not Here For Friends|2|WW|I am not here to make friends.|You made me a sandwich.
+Villa Recoupling|1|WM|I have chosen to couple with|the sun lounger, it listens.
+Confession Booth Queue|0|MM|I need to tell the camera something.|The camera has had enough today.
+Dramatic Elimination Pause|2|EW|The person leaving tonight is|I have aged waiting.
+Mystery Text Again|1|MW|I have got a text.|It is your dentist.
+House Meeting Spoon|0|SW|Somebody used my spoon.|This is bigger than the spoon.
+Immunity Coconut|1|MS|Whoever holds the coconut stays.|I have eaten the inside.
+Makeover Week Tears|2|WE|Cut it all off.|That was your hat.
+Judges Disagree Loudly|0|ME|It is a yes from me.|It is a lie down from me.
+Alliance By Biscuit|0|WM|Vote with me and these are yours.|Two biscuits or I walk.
+Reunion Special|2|WW|Do you regret what you said?|I regret the fringe.
+@Dance Film Parody|Music video,Theatre stage,City street|Night|Happy|dance,jump,wave
+Dance Off For The Lease|0|MW|If we win, the hall stays open.|If we lose, it is a car park with a floor.
+Strict Partner Frame|1|EC|Nobody puts the chair in the middle.|I will move the chair.
+Lift In The Lake|2|SW|Run and I shall lift you.|I am running with my shopping.
+Banned From Dancing|2|WM|This town forbids it.|So we are merely walking with flair.
+Freestyle Freeze|0|MM|Hit them with your best move.|My best move is leaving.
+Ballet Versus Street|1|WW|Your way has no rules.|Your way has no knees left.
+Final Routine Forgotten|1|MC|What comes after the spin?|Smile and point upwards.
+Leg Warmer Loan|0|EW|Take these, they have seen glory.|They have seen a tumble drier.
+Counting In Eights|1|WM|Five, six, seven, eight.|I start on nine.
+Mirror Studio Fog|2|ME|Feel the music.|I feel a draught.
+@Safari Parody|Forest,Farm,Park|Sunset|Calm|walk,sneak,idle
+The Great Beast Is A Cow|1|MW|Behold, the rare spotted giant.|Her name is Mabel.
+Pith Helmet Echo|0|EM|I cannot hear you in this hat.|Neither could the last explorer.
+Binoculars Backwards|2|WC|Everything is terribly far away.|Turn them round, Professor.
+Lost Expedition|0|SW|We have passed that tree before.|It waved this time.
+Lion Photo Selfie|2|MW|Get us both in the shot.|He is chewing the strap.
+Tent With Door Bell|0|WE|Something rang in the night.|A very polite hyena.
+@Submarine Parody|Space station,Plain studio,Office|Night|Calm|idle,chat,walk
+Silent Running Sneeze|0|MM|Not a sound from anyone.|My nose disagrees.
+Sonar Ping Ringtone|0|WM|They have found us.|No, my dinner is ready.
+Depth Gauge Sticker|1|EW|The needle has not moved in a week.|It is painted on.
+Window On A Submarine|2|CM|Can we open it for some air?|Go and sit down.
+Torpedo Of Post|0|MS|Fire the forward tube.|It is full of birthday cards.
+@Buddy Cop Parody|City street,Office,Kitchen|Night|Angry|run,chat,punch
+Good Cop Nap Cop|1|MW|You be bad cop.|Can I be tired cop?
+Doughnut Stakeout|0|MM|He has been in there six hours.|We have been out here forty doughnuts.
+Captain Out Of Antacids|1|EM|You two wrecked the whole market.|Mostly the soft fruit.
+Off The Case|1|WM|You are off the case.|Which case, I never opened it.
+Badge On Backwards|0|SW|Freeze, I am the law.|The law says Visitor.
+Mismatched Partners|0|ME|I play by the book.|I have never found the book.
+Interrogation Swivel Chair|1|WW|Where were you on Monday?|Spinning, thanks to this chair.
+Siren By Mouth|0|MC|The siren is broken.|Then make the noise yourself.
+@Sci Fi Dystopia Parody|City street,Plain studio,Office|Night|Sad|walk,sneak,idle
+Ration Of Crisps|0|WM|Each citizen receives one crisp.|Mine is folded.
+Everyone Wears Grey|1|MW|Is that colour you are wearing?|It is a slightly warmer grey.
+Chosen By Sorting Hoop|1|CE|The test says you fit no group.|I fit in the tall cupboard.
+The Leader On Screen|2|MM|He watches us at all times.|He has nodded off.
+Rebellion Newsletter|0|WW|Join the uprising.|Is there a monthly fee?
+Forbidden Library Fine|2|EW|This book has been banned for years.|And overdue for longer.
+@Viking Parody|Beach,Farm,Castle|Sunset|Angry|cheer,walk,punch
+Raid Booked For Thursday|0|SM|We sail to plunder.|I have the dentist, make it Friday.
+Horns Not Historical|2|WS|Take off those horns.|Then what was the point of me?
+Longboat Seating|0|MW|I get the dragon end.|You got it going out.
+Saga Too Long|2|EC|And then his uncle's uncle did arise.|Skip to the fighting.
+Mead Allergy|1|SM|Drink to glory.|I will glory with squash.
+Berserker Calm Course|1|SW|I feel the rage coming.|Breathe like we practised.
+Runes Misread|2|EW|The stones foretell doom.|They say no parking.
+Valhalla Waiting Room|2|MM|I died bravely.|Take a number, hero.
+@Musketeer Parody|Castle,Theatre stage,City street|Day|Smug|walk,cheer,punch
+All For One Bill|0|MW|All for one.|Then one of us pays for all.
+Fencing With Bread|1|MM|On guard.|Your baguette is stale, this is unfair.
+Feather Hat Draught|0|WM|My plume enters before I do.|The plume has better manners.
+Duel Diary Clash|2|SW|Dawn tomorrow behind the church.|I do not do dawn.
+Masked Stranger Known|0|EW|Who is that behind the mask?|Your postman, he has the same bag.
+@Detective Drama Parody|Office,Living room,Park|Night|Sad|idle,chat,walk
+Dramatic Sunglasses Removal|0|MW|It looks like this case is closed.|You have taken them off indoors twice.
+Enhance The Picture|0|WM|Zoom in on the reflection.|It is nine blurry squares.
+Lab Results In Seconds|0|MM|The test came back already.|I have not sent it yet.
+Red String Cat|1|EM|It all connects, look.|The cat has connected the sofa.
+One Week To Retirement|2|MW|I have a bad feeling about Friday.|It is your leaving cake.
+@Ghost Parody|Bedroom,Castle,Living room|Dreamy|Surprised|walk,wave,idle
+Rattling Chains Noise Complaint|1|EW|Must you do that at three?|It is my only hobby.
+Sheet With Eye Holes|2|CM|Boo.|That is my best duvet cover.
+Unfinished Business Small|0|WM|I cannot rest until it is done.|The washing up, since eighteen fifty.
+Ghost Hunter Flinch|0|MM|If anyone is here, make a sound.|Not like that, please.
+Passing Through Walls Fail|2|MW|Watch me glide through.|That was the door frame.
+@Ninja Parody|Castle,Forest,City street|Night|Calm|sneak,jump,walk
+Stealth In Squeaky Shoes|2|MW|We move as shadows.|Your shadow squeaks.
+Smoke Bomb Damp|0|WM|And now I vanish.|I can still see you, coughing.
+Black Pyjamas Midday|1|MM|No one can see us.|It is noon against a yellow wall.
+Throwing Star Sticker|1|EC|This is a deadly weapon.|It is for the reward chart.
+Roof Tile Apology|2|SW|A true ninja leaves no trace.|You left nine tiles.
+@Mafia Parody|Kitchen,Office,City street|Night|Smug|idle,chat,walk
+An Offer With Terms|1|MM|I will make you a reasonable offer.|Can I read the small print?
+Family Business Rota|0|EW|You come to me on my daughter's wedding day?|It was the only free slot.
+Sleeps With The Fishes|0|WM|Where is Tony now?|At the aquarium sleepover.
+Kiss The Ring Flu|1|MW|Show your respect.|I shall wave, I have a cold.
+Gravy Secret|0|EC|The recipe never leaves this family.|I put it on a postcard.
+Consigliere Advice|1|MM|What do you advise?|A nap, and fewer hats.
+@Castaway Parody|Beach,Forest,Park|Day|Sad|walk,idle,wave
+Coconut For A Friend|0|MW|You talk to that coconut a lot.|He listens without interrupting.
+Message In A Bottle Reply|0|MM|A reply has washed up.|It says please stop littering.
+Fire By Friction|1|WM|I have made fire.|You have made a warm stick.
+Ship Passing Nap|0|SW|Did you flag down the ship?|I was resting my signal arm.
+Rescue Declined Politely|0|EC|We are saved.|I have only just finished the hut.
+@Knight Quest Parody|Castle,Farm,Forest|Sunset|Happy|walk,cheer,chat
+Grail Is A Mug|0|EM|At last, the holy cup.|It says best uncle.
+Coconut Cavalry|1|MS|My steed has gone.|Gallop on foot and make the noise.
+Damsel With A Toolkit|0|WM|I shall free you.|Hold the ladder, I am nearly done.
+Joust On Scooters|1|MM|Lower your lances.|These are pool noodles.
+Heraldry Goose|0|WE|What beast is on your shield?|One angry goose.
+@Wedding Film Parody|Birthday party,Park,Kitchen|Day|Happy|dance,chat,wave
+Speak Now Timing|1|WM|If anyone objects, speak now.|Sorry, I only want the toilet.
+Ring Bearer Escape|1|CW|Where are the rings?|Round the dog, who is round the lake.
+Best Man Index Cards|0|MM|I have dropped all my cards.|Say whatever is true, then run.
+Cake Lean|2|EW|The top tier is moving.|Smile and stand under it.
+Flash Mob Of Two|1|MW|Everyone, now.|It is just us, and you look lovely.
+@Awards Night Parody|Theatre stage,Film studio,Birthday party|Night|Happy|wave,cheer,chat
+Envelope Mix Up|0|MW|And the winner is, this is a gas bill.|I will still take it.
+Acceptance Speech Scroll|0|WM|I will keep this brief.|You have unrolled it past row six.
+Gracious Loser Face|2|MM|Smile, the camera is on you.|This is the smile.
+Red Carpet Tumble|1|WE|Who are you wearing?|Mostly this carpet now.
+Thanking The Goldfish|0|EC|I could not have done it without him.|He did nothing and did it well.
+Orchestra Plays You Off|0|MW|And lastly my mother.|She has left, the band saw to that.
+Statue Is Heavy|1|SW|Hold this for a second.|It has been the whole after party.
+Seat Filler Promoted|2|MM|I only sat here while he was out.|Now you have won his award.
+Category Too Niche|0|WW|Best door closing in a short film.|I have trained for this.
+Gown With No Sitting|1|WM|Sit down, they are starting.|This dress only stands.
 `;

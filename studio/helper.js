@@ -72,7 +72,7 @@ window.StudioHelper = function (api) {
       // the more creative it is allowed to be, the more it adds by itself
       if (creative > 40 && !plan.props.length) plan.props = [...Array(Math.round(creative / 30))].map(() => api.randomProp());
       if (creative > 60) { plan.light = pick(api.lights); plan.mood = pick(['Happy', 'Angry', 'Sad', 'Surprised', 'Smug', 'Calm']); }
-      api.movie(plan).then(() => { if (creative > 75) X.apply({ target: pick(['car', 'person', 'ground']), pattern: pick(X.names) }); });
+      api.brain.remember(plan); api.movie(plan).then(() => { if (creative > 75) X.apply({ target: pick(['car', 'person', 'ground']), pattern: pick(X.names) }); });
       return { say: 'Building “' + plan.title + '” now.' };
     }
     return { say: '', unknown: true };
@@ -94,12 +94,20 @@ window.StudioHelper = function (api) {
   async function send(text) {
     text = (text || ask.value).trim(); if (!text) return;
     ask.value = '';
-    const r = act(text);
-    if (!r.unknown) { line('Studio', r.say); line('You', text); return; }
+    // tidy the words, then do each request in turn
+    const parts = api.brain.split(api.brain.tidy(text)), said = [];
+    for (const part of parts) {
+      let say = /^\s*(find|search|look for|get me)\b|textur|^\s*(tips|editing)|\b(edit|cut|trim)\b.*\bvideo|tips for|laptop|quality/i.test(part) ? null : api.brain.run(part);
+      if (say === null) { const r = act(part); if (!r.unknown) say = r.say; }
+      if (say !== null) said.push(say);
+    }
+    const r = { unknown: !said.length };
+    if (!r.unknown) { line('Studio', said.join(' ')); line('You', text); return said.join(' '); }
     const p = line('Studio', llm ? 'Thinking…' : 'I don’t know that one. Try: paint the car flames, tips for YouTube, build a scene, or turn on the bigger brain below.'); line('You', text);
     if (llm) { try { p.textContent = 'Studio: ' + await think(text); } catch (e) { p.textContent = 'Studio: the model could not answer on this computer.'; } }
   }
-  ['Edit my video for TikTok', '30 second cinematic video', 'Find rusty metal', 'Tips for Instagram', 'Tips for YouTube', 'Editing tips', 'Paint the car flames', 'Brick world', 'My laptop is slow'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
+  ['Surprise me', 'Edit my video for TikTok', 'Add a banana car', 'Find rusty metal'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
+  chips.append(button('What can you do?', () => send('help'), 'btn small'));
   const slide = el('input'); slide.type = 'range'; slide.min = 0; slide.max = 100; slide.value = creative; slide.setAttribute('aria-label', 'How creative'); slide.addEventListener('input', () => { creative = +slide.value; });
   const cl = el('label', 'fld', 'How creative: only what I say ←→ surprise me'); cl.append(slide);
   const ql = el('label', 'fld', 'This computer'), qs = el('select', 'field'); [['Light', 'Light: old laptop or phone'], ['Balanced', 'Balanced'], ['Best', 'Best: strong PC']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; qs.append(o); }); qs.value = quality; qs.setAttribute('aria-label', 'This computer'); qs.addEventListener('change', () => setQuality(qs.value)); ql.append(qs);
@@ -109,5 +117,16 @@ window.StudioHelper = function (api) {
   ask.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
   const open = () => { if (!box.d.open) box.d.showModal(); ask.focus(); };
   const save = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save photo'), mineBtn = button('Ask', open); mineBtn.title = 'Ask the studio'; if (save) save.before(mineBtn);
-  return { open, act, send, setQuality, editWords };
+  // three things on show in the 3D panel, the rest folded away
+  (function tidyPanel() {
+    const panel = document.getElementById('panel3D'); if (!panel) return;
+    const names = ['One-click movie', 'Type it', 'Type a scene', 'Video editor', 'Cars and crashes', 'Textures', 'Find online', 'Photo to 3D', 'Easy hit movie', 'My folders'];
+    const found = names.map(n => [...panel.querySelectorAll('button')].find(b => b.textContent.startsWith(n))).filter(Boolean);
+    const main = el('div', 'stack'), fold = el('details', 'sec'), sum = el('summary'), rest = el('div', 'grid2'), old = [...new Set(found.map(b => b.parentElement))];
+    sum.append(el('h3', '', 'More tools')); fold.append(sum, rest);
+    found.forEach((b, i) => { b.className = i === 0 ? 'btn primary block' : 'btn block'; (i < 3 ? main : rest).append(b); });
+    main.append(fold); panel.prepend(main);
+    old.forEach(o => { if (o !== panel && !o.children.length) o.remove(); });
+  })();
+  return { open, act, send, setQuality, editWords, say: (t) => line('Studio', t) };
 };

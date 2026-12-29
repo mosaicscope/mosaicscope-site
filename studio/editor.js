@@ -17,8 +17,8 @@ window.StudioEditor = function (api) {
     Dramatic: { pace: 2.5, joins: ['Black', 'Zoom', 'Cut'], colour: 'Night' },
     Retro: { pace: 2.5, joins: ['Wipe', 'Slide'], colour: 'Faded' }
   };
-  const SET = { shape: 'Wide 16:9', length: 30, style: 'Let the AI choose', pace: 0, speed: 'Auto', join: 'Auto', joinTime: 0.5, colour: 'Auto', bright: 100, contrast: 100, saturation: 100, order: 'Auto', captions: true, title: '', ending: '', volume: 100, music: 40, fade: true, zoom: true, fill: 'Fill the frame', creativity: 40 };
-  const clips = [], songs = []; let cuts = [], audio = null, run = null;
+  const SET = { shape: 'Wide 16:9', length: 30, style: 'Let the AI choose', pace: 0, speed: 'Auto', join: 'Auto', joinTime: 0.5, colour: 'Auto', bright: 100, contrast: 100, saturation: 100, order: 'Auto', captions: true, title: '', ending: '', volume: 100, music: 40, font: 'system-ui', textSize: 100, textColour: '#ffffff', edgeColour: '#000000', textBox: false, textPos: 'Bottom', textAnim: 'Fade', allCaps: false, fade: true, zoom: true, fill: 'Fill the frame', creativity: 40 };
+  const clips = [], songs = []; let cues = [], cuts = [], audio = null, run = null;
 
   /* ---------------------------------------------------------------- CLIPS */
   const once = (node, name, bad) => new Promise((ok, no) => { node.addEventListener(name, () => ok(), { once: true }); if (bad) node.addEventListener('error', () => no(new Error(bad)), { once: true }); });
@@ -143,7 +143,33 @@ window.StudioEditor = function (api) {
   const view = el('canvas'), vx = view.getContext('2d'), last = document.createElement('canvas'), lx = last.getContext('2d');
   view.style.cssText = 'width:100%;max-height:40vh;object-fit:contain;background:#000;border-radius:8px';
   function size() { const [w, h] = SHAPES[SET.shape]; if (view.width !== w || view.height !== h) { view.width = last.width = w; view.height = last.height = h; } }
-  function frame(shot, at) {
+  // the words on screen: a subtitle file wins, otherwise the shot's own words
+  function words(shot, at, time) {
+    const cue = time === undefined ? null : cues.find(c => time >= c.a && time < c.b);
+    let text = cue ? cue.text : shot.text; if (!text) return;
+    if (SET.allCaps) text = text.toUpperCase();
+    const w = view.width, h = view.height, px = Math.round(Math.min(w, h) * 0.07 * SET.textSize / 100), t = cue ? time - cue.a : at, k = clamp(t / 0.35, 0, 1);
+    if (SET.textAnim === 'Typewriter') text = text.slice(0, Math.ceil(t * 22));
+    vx.save(); vx.font = '700 ' + px + 'px "' + SET.font + '", system-ui, sans-serif'; vx.textAlign = 'center'; vx.textBaseline = 'middle'; vx.lineJoin = 'round';
+    const lines = []; text.split('\n').forEach(p => { let l = ''; p.split(/\s+/).forEach(word => { const n = l ? l + ' ' + word : word; if (l && vx.measureText(n).width > w * 0.9) { lines.push(l); l = word; } else l = n; }); lines.push(l); });
+    const lh = px * 1.25, y = SET.textPos === 'Top' ? h * 0.1 + lh / 2 : SET.textPos === 'Middle' ? h / 2 - (lines.length - 1) * lh / 2 : h * 0.88 - (lines.length - 1) * lh;
+    if (SET.textAnim === 'Fade') vx.globalAlpha = k;
+    if (SET.textAnim === 'Pop') { const g = 0.6 + 0.4 * k + 0.1 * Math.sin(k * Math.PI); vx.translate(w / 2, y); vx.scale(g, g); vx.translate(-w / 2, -y); }
+    lines.forEach((l, i) => {
+      const yy = y + i * lh;
+      if (SET.textBox) { const wide = vx.measureText(l).width + px * 0.6; vx.fillStyle = SET.edgeColour; vx.fillRect((w - wide) / 2, yy - lh / 2, wide, lh); }
+      else { vx.lineWidth = px * 0.18; vx.strokeStyle = SET.edgeColour; vx.strokeText(l, w / 2, yy); }
+      vx.fillStyle = SET.textColour; vx.fillText(l, w / 2, yy);
+    });
+    vx.restore();
+  }
+  function subtitles(text) {
+    const sec = (t) => { const p = t.replace(',', '.').split(':').map(Number); return p.reduce((n, v) => n * 60 + v, 0); };
+    cues = String(text).replace(/\r/g, '').split(/\n\n+/).map((block) => { const lines = block.split('\n'), i = lines.findIndex(l => l.includes('-->')); if (i < 0) return null; const [a, b] = lines[i].split('-->'); return { a: sec(a.trim()), b: sec(b.trim().split(' ')[0]), text: lines.slice(i + 1).join('\n').replace(/<[^>]+>/g, '') }; }).filter(c => c && c.text && c.b > c.a);
+    return cues.length;
+  }
+  async function useFont(name) { const f = await api.fonts.load(name); SET.font = f; controls.forEach(fn => fn()); if (cuts.length) { size(); frame(cuts[0], SET.joinTime); } return f; }
+  function frame(shot, at, time) {
     const w = view.width, h = view.height, src = shot.clip.v || shot.clip.img, sw = src.videoWidth || src.naturalWidth, sh = src.videoHeight || src.naturalHeight;
     if (!sw) return;
     const len = (shot.to - shot.from) / shot.speed, into = shot.join === 'Cut' ? 1 : clamp(at / Math.min(SET.joinTime, len * 0.6), 0, 1);
@@ -161,7 +187,7 @@ window.StudioEditor = function (api) {
     vx.filter = (base + tune).trim() || 'none';
     vx.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
     vx.restore();
-    if (shot.text) { const px = Math.round(Math.min(w, h) * 0.07); vx.font = '700 ' + px + 'px system-ui, sans-serif'; vx.textAlign = 'center'; vx.lineJoin = 'round'; vx.lineWidth = px * 0.18; vx.strokeStyle = '#000'; vx.fillStyle = '#fff'; vx.strokeText(shot.text, w / 2, h * 0.84, w * 0.92); vx.fillText(shot.text, w / 2, h * 0.84, w * 0.92); }
+    words(shot, at, time);
   }
   function wire() {
     if (!audio) { const ac = new AudioContext(); audio = { ac, tape: ac.createMediaStreamDestination(), clip: ac.createGain(), song: ac.createGain(), done: new WeakSet() }; [audio.clip, audio.song].forEach(g => { g.connect(ac.destination); g.connect(audio.tape); }); }
@@ -187,8 +213,8 @@ window.StudioEditor = function (api) {
       lx.drawImage(view, 0, 0);
       if (v) { await seek(v, q.from); v.playbackRate = q.speed; try { await v.play(); } catch (e) { v.muted = true; await v.play().catch(() => {}); } }
       say((saving ? 'Saving' : 'Playing') + ' shot ' + (i + 1) + ' of ' + cuts.length);
-      const began = performance.now();
-      for (let at = 0; at < len && !me.stop; at = (performance.now() - began) / 1000) { frame(q, at); await wait(1000 / FPS); }
+      const began = performance.now(), before = cuts.slice(0, i).reduce((n, c) => n + (c.to - c.from) / c.speed, 0);
+      for (let at = 0; at < len && !me.stop; at = (performance.now() - began) / 1000) { frame(q, at, before + at); await wait(1000 / FPS); }
       if (v) v.pause();
     }
     if (on) { on.onended = null; on.pause(); }
@@ -239,12 +265,14 @@ window.StudioEditor = function (api) {
       tunes.append(row);
     });
   }
+  const subPick = el('input'); subPick.type = 'file'; subPick.accept = '.srt,.vtt'; subPick.hidden = true;
+  subPick.addEventListener('change', async () => { const f = subPick.files[0]; subPick.value = ''; if (!f) return; const n = subtitles(await f.text()); say(n ? n + ' subtitles loaded.' : 'No subtitles found in that file.'); });
   function control(key, label, options, range) {
     const w = el('label', 'fld', label); let i;
     if (options) { i = el('select', 'field'); options.forEach(v => { const o = el('option', '', String(v)); o.value = v; i.append(o); }); }
     else if (range) { i = el('input'); i.type = 'range'; [i.min, i.max, i.step] = range; }
     else if (typeof SET[key] === 'boolean') { i = el('input'); i.type = 'checkbox'; }
-    else { i = el('input', 'field'); i.type = 'text'; }
+    else { i = el('input', 'field'); i.type = String(SET[key])[0] === '#' ? 'color' : 'text'; }
     i.setAttribute('aria-label', label); w.append(i);
     const show = () => { if (i.type === 'checkbox') { i.checked = SET[key]; return; } if (options && ![...i.options].some(o => o.value === String(SET[key]))) { const o = el('option', '', String(SET[key])); o.value = SET[key]; i.append(o); } i.value = SET[key]; };
     i.addEventListener('change', () => { SET[key] = i.type === 'checkbox' ? i.checked : typeof SET[key] === 'number' ? +i.value : i.value; });
@@ -304,7 +332,7 @@ window.StudioEditor = function (api) {
         grid(button('Move earlier', () => move(-1), 'btn block'), button('Move later', () => move(1), 'btn block'), button('Remove', () => { cuts.splice(i, 1); showCuts(); }, 'btn block'))));
     });
   }
-  function clear() { stop(); clips.length = 0; cuts = []; songs.length = 0; showSongs(); showCuts(); vx.clearRect(0, 0, view.width, view.height); say(''); }
+  function clear() { stop(); clips.length = 0; cuts = []; songs.length = 0; cues = []; showSongs(); showCuts(); vx.clearRect(0, 0, view.width, view.height); say(''); }
   box.body.append(
     button('Add videos or photos', () => picker.click(), 'btn primary block'), picker,
     button('Add music (any format)', () => musicPick.click(), 'btn block'), musicPick, tunes,
@@ -312,6 +340,11 @@ window.StudioEditor = function (api) {
     button('Make my film', tryIt(make), 'btn primary block'),
     view, track, grid(button('Watch', tryIt(() => play(say)), 'btn block'), button('Stop', stop, 'btn block')),
     button('Save the film', tryIt(() => save(say)), 'btn primary block'), status,
+    fold('Words and subtitles',
+      button('Choose a font (public library)', () => api.fonts.pick(useFont), 'btn block'),
+      grid(control('font', 'Font'), control('textSize', 'Size', null, [50, 220, 5]), control('textColour', 'Colour'), control('edgeColour', 'Outline or box colour'),
+        control('textPos', 'Where', ['Bottom', 'Middle', 'Top']), control('textAnim', 'How it appears', ['Fade', 'Pop', 'Typewriter', 'None']), control('textBox', 'Box behind the words'), control('allCaps', 'ALL CAPITALS')),
+      button('Open a subtitle file (.srt or .vtt)', () => subPick.click(), 'btn block'), subPick, button('Remove subtitle file', () => { cues = []; say('Subtitles removed.'); }, 'btn block')),
     fold('More AI settings', grid(
       control('pace', 'Seconds per shot (0 = AI)', [0, 0.8, 1.4, 2, 3, 4, 6]), control('speed', 'Clip speed', ['Auto', 0.5, 1, 1.5, 2]),
       control('join', 'Transitions', ['Auto'].concat(JOINS)), control('joinTime', 'Transition length (s)', [0.2, 0.5, 0.8, 1.2]),
@@ -327,5 +360,5 @@ window.StudioEditor = function (api) {
   const host = document.getElementById('panel3D'), b = button('Video editor', open, 'btn block'); if (host) host.prepend(b);
   // setting things from outside: the Ask box and other AIs use this
   function set(o) { Object.keys(o).forEach(k => { if (k in SET) SET[k] = typeof SET[k] === 'number' ? (isFinite(+o[k]) ? +o[k] : SET[k]) : typeof SET[k] === 'boolean' ? !!o[k] : String(o[k]); }); if (!SHAPES[SET.shape]) SET.shape = 'Wide 16:9'; if (!(SET.style in STYLES)) SET.style = 'Let the AI choose'; if (SET.colour !== 'Auto' && !(SET.colour in COLOURS)) SET.colour = 'Auto'; if (SET.join !== 'Auto' && !JOINS.includes(SET.join)) SET.join = 'Auto'; SET.length = clamp(SET.length, 3, 600); controls.forEach(f => f()); }
-  return { open, set, settings: () => ({ ...SET }), add: take, addFile, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, track, cuts: () => cuts, status: () => status.textContent };
+  return { open, set, settings: () => ({ ...SET }), add: take, addFile, subtitles, useFont, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, track, cuts: () => cuts, status: () => status.textContent };
 };

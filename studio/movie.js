@@ -26,6 +26,7 @@ window.StudioMovie = function (api) {
     const m = M(), t = (f - s.f0) / Math.max(1, s.f1 - s.f0), z = Math.min(w, h * 1.3) * 0.047 * m.size / 100, st = m.style, big = st === 'Comic' || st === 'Neon';
     x.save();
     x.font = (big ? '800 ' : st === 'Typewriter' ? '600 ' : '650 ') + z + 'px ' + (st === 'Comic' ? "'Comic Sans MS', 'Chalkboard SE', " + BIG : st === 'Typewriter' ? "'Courier New', monospace" : TXT);
+    if (m.font) x.font = (big ? '800 ' : '650 ') + z + 'px "' + m.font + '", ' + TXT;
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     let text = s.text;
     const lines = wrap(x, text, w * (st === 'Comic' ? 0.42 : 0.84)), lh = z * 1.28, bar = m.bars ? h * 0.11 : h * 0.045, H = lines.length * lh;
@@ -433,7 +434,7 @@ window.StudioMovie = function (api) {
     };
     const list = el('div', 'stack');
     m.subs.forEach((s, i) => { const t = 'Subtitle ' + (i + 1); const box = el('div', 'sub-row'); box.append(field(t + ' words', s.text, v => { s.text = v; }, 'area'), field(t + ' start, seconds', +(s.f0 / anim.fps).toFixed(2), v => { s.f0 = Math.round(v * anim.fps); }, 'number'), field(t + ' end, seconds', +(s.f1 / anim.fps).toFixed(2), v => { s.f1 = Math.max(s.f0 + 1, Math.round(v * anim.fps)); grow(s.f1); }, 'number'), btn('Go to', () => K.showFrame(s.f0)), btn('Remove', () => { m.subs.splice(i, 1); redraw(); })); box.children[3].setAttribute('aria-label', 'Go to ' + t.toLowerCase()); box.children[4].setAttribute('aria-label', 'Remove ' + t.toLowerCase()); list.append(box); });
-    sec('Subtitles', words, row(btn('Add subtitles', () => add(false), MAIN), ...(talker ? [btn(talker.name + ' says them', () => add(true))] : [])), head('Style'), chips('Subtitle style', STYLES, m.style, n => { m.style = n; redraw(); }),
+    sec('Subtitles', words, btn('Choose a font (public library)', () => window.fonts.pick((f) => { M().font = f; K.say('Subtitles now use ' + f + '.'); })), row(btn('Add subtitles', () => add(false), MAIN), ...(talker ? [btn(talker.name + ' says them', () => add(true))] : [])), head('Style'), chips('Subtitle style', STYLES, m.style, n => { m.style = n; redraw(); }),
       grid(slider('Size %', 50, 200, 5, () => m.size, v => { m.size = v; draw(); }), sel1('Place', [['bottom', 'Bottom'], ['middle', 'Middle'], ['top', 'Top']], m.place, v => { m.place = v; })), ...(m.subs.length ? [head('Lines: words, start and end in seconds'), list] : []),
       row(btn('Open a subtitle file', () => pick('.srt,.vtt', async f => { const l = fromSRT(await f.text()); if (!l.length) { K.say('No subtitles found in that file.'); return; } m.subs = l; grow(Math.max(...l.map(s => s.f1))); redraw(); K.say(l.length + ' subtitles opened.'); })), ...(m.subs.length ? [btn('Save subtitle file', () => api.downloadBlob(new Blob([toSRT()], { type: 'text/plain' }), 'subtitles.srt')), btn('Remove all', () => { m.subs = []; redraw(); })] : [])));
 
