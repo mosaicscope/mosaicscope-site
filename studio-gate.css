@@ -153,13 +153,6 @@ html.dev-nocrew #stage { display: none !important; } html.dev-nocars .ms-car { d
 .nbk:focus-visible { outline: 1px dashed rgba(255, 255, 255, 0.5); outline-offset: 4px; }
 @media (max-width: 700px) { .nbk { width: 40px; right: 10px; bottom: 6px; } }
 @media (prefers-reduced-motion: reduce) { .nbk { transition: none; } }
-.nbk-book { width: min(560px, 94vw); height: min(720px, 88vh); padding: 0; border: 0; border-left: 14px solid #17171a; border-radius: 6px; background: #fbfaf5; color: #22242a; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
-.nbk-book[open] { display: flex; flex-direction: column; }
-.nbk-book::backdrop { background: rgba(0, 0, 0, 0.6); }
-.nbk-bar { display: flex; gap: 12px; align-items: center; padding: 8px 14px; background: #a8201f; color: #fff; font: 700 15px Georgia, serif; }
-.nbk-said { flex: 1; font: 12px system-ui, sans-serif; opacity: 0.85; }
-.nbk-bar button { border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 4px; background: none; color: #fff; padding: 6px 12px; cursor: pointer; font: 13px system-ui, sans-serif; }
-.nbk-book textarea { flex: 1; border: 0; resize: none; outline: none; padding: 0 16px 0 52px; font: 17px/30px Georgia, serif; color: inherit; background: linear-gradient(90deg, transparent 40px, #e38a8a 40px 41px, transparent 41px), repeating-linear-gradient(transparent 0 29px, #c3d3e6 29px 30px) #fbfaf5; background-attachment: local; }
 
 /* the little CD player in the corner of the sign band (mosaic-cd.js) */
 .cdp { position: absolute; left: clamp(10px, 2.2vw, 30px); bottom: clamp(8px, 1.6vw, 20px); z-index: 4; width: clamp(46px, 4.6vw, 64px); aspect-ratio: 100 / 96; padding: 0; border: 0; background: none; cursor: pointer; transform: rotate(-5deg); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)); -webkit-tap-highlight-color: transparent; }
