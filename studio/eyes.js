@@ -55,14 +55,14 @@ window.StudioEyes = (function () {
   }
 
   function irisMap(T, color, o) {
-    const S = 512, c = document.createElement('canvas'), x = c.getContext('2d'), h = new T.Color(color), shade = k => '#' + h.clone().multiplyScalar(k).getHexString(), R = 256;
+    const S = 512, c = document.createElement('canvas'), x = c.getContext('2d'), h = new T.Color(color), calm = o.calm ? 0.12 : 1, shade = k => '#' + h.clone().multiplyScalar(k).getHexString(), R = 256;
     c.width = c.height = S;
     const g = x.createRadialGradient(R, R, R * 0.2, R, R, R);
     g.addColorStop(0, shade(0.7)); g.addColorStop(0.3, shade(1.7)); g.addColorStop(0.6, color); g.addColorStop(0.88, shade(0.55)); g.addColorStop(1, shade(1 - 0.92 * o.ring));
     x.fillStyle = g; x.beginPath(); x.arc(R, R, R, 0, 7); x.fill();
     // Fibres, then the pale zigzag ring round the pupil, then dark pits
-    for (let i = 0; i < 620; i++) { const a = i / 620 * Math.PI * 2 + rnd(i) * 0.04, r0 = R * (0.2 + rnd(i + 11) * 0.3), r1 = r0 + R * (0.15 + rnd(i + 40) * 0.45); x.beginPath(); x.moveTo(R + Math.cos(a) * r0, R + Math.sin(a) * r0); x.quadraticCurveTo(R + Math.cos(a + 0.09 * (rnd(i + 5) - 0.5)) * (r0 + r1) / 2, R + Math.sin(a + 0.09 * (rnd(i + 5) - 0.5)) * (r0 + r1) / 2, R + Math.cos(a) * Math.min(R * 0.93, r1), R + Math.sin(a) * Math.min(R * 0.93, r1)); x.strokeStyle = rnd(i + 7) > 0.5 ? 'rgba(255,240,205,0.2)' : 'rgba(0,0,0,0.24)'; x.lineWidth = 0.7 + rnd(i + 3) * 2.2; x.stroke(); }
-    x.strokeStyle = 'rgba(255,214,150,0.45)'; x.lineWidth = 5; x.beginPath(); for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 2, r = R * (0.45 + 0.05 * rnd(i % 90 + 3)); x[i ? 'lineTo' : 'moveTo'](R + Math.cos(a) * r, R + Math.sin(a) * r); } x.stroke();
+    for (let i = 0; i < 620; i++) { const a = i / 620 * Math.PI * 2 + rnd(i) * 0.04, r0 = R * (0.2 + rnd(i + 11) * 0.3), r1 = r0 + R * (0.15 + rnd(i + 40) * 0.45); x.beginPath(); x.moveTo(R + Math.cos(a) * r0, R + Math.sin(a) * r0); x.quadraticCurveTo(R + Math.cos(a + 0.09 * (rnd(i + 5) - 0.5)) * (r0 + r1) / 2, R + Math.sin(a + 0.09 * (rnd(i + 5) - 0.5)) * (r0 + r1) / 2, R + Math.cos(a) * Math.min(R * 0.93, r1), R + Math.sin(a) * Math.min(R * 0.93, r1)); x.strokeStyle = rnd(i + 7) > 0.5 ? `rgba(255,240,205,${0.2 * calm})` : 'rgba(0,0,0,0.24)'; x.lineWidth = 0.7 + rnd(i + 3) * 2.2; x.stroke(); }
+    x.strokeStyle = `rgba(255,214,150,${0.45 * calm})`; x.lineWidth = 5; x.beginPath(); for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 2, r = R * (0.45 + 0.05 * rnd(i % 90 + 3)); x[i ? 'lineTo' : 'moveTo'](R + Math.cos(a) * r, R + Math.sin(a) * r); } x.stroke();
     for (let i = 0; i < 70; i++) { const a = rnd(i + 900) * 7, r = R * (0.5 + 0.35 * rnd(i + 950)); x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(R + Math.cos(a) * r, R + Math.sin(a) * r, 4 + rnd(i) * 9, 2 + rnd(i + 1) * 3, a, 0, 7); x.fill(); }
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
     return t;
@@ -130,36 +130,39 @@ window.StudioEyes = (function () {
 
   /* it: the eyes part. kit: { T, mat, mesh, sheet, shade }, c: what the head gives (skin) */
   function make(it, c, kit, state) {
-    const { T, mat, mesh, sheet, shade } = kit, o = read(it, 'eyes'), st = it.style, g = new T.Group();
+    const { T, mat, mesh, sheet, shade } = kit, o = Object.assign(read(it, 'eyes'), { calm: it.calm }), st = it.style, g = new T.Group();
     const r = { Big: 0.33, Cat: 0.25 }[st] || 0.225, R = r * 1.09;
     const iris = Math.min(0.78, (st === 'Big' ? 0.6 : st === 'Cat' ? 0.66 : 0.52) * o.irisSize) * r, cap = Math.asin(iris / r), rim = Math.cos(cap) * r;
 
     // The ball: a white with a hole in front, the iris sunk behind it, and the clear dome over both
+    // a calm eye keeps the colours it is given, whatever the room reflects
+    const plain = (m) => { if (!it.calm) return m; const q = new T.MeshBasicMaterial({ color: m.color, map: m.map || null, side: T.DoubleSide }); m.dispose(); return q; };
     const ball = new T.Group();
     const whiteG = new T.SphereGeometry(r, 64, 48, 0, Math.PI * 2, cap, Math.PI - cap).rotateX(Math.PI / 2), p = whiteG.attributes.position, uv = whiteG.attributes.uv;
     for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / r * 0.5, 0.5 + p.getY(i) / r * 0.5);
-    ball.add(mesh(whiteG, mat(it.sclera || '#ffffff', 0.22, { map: whiteMap(T, o), clearcoat: o.wet, clearcoatRoughness: 0.04 })));
+    ball.add(mesh(whiteG, plain(mat(it.sclera || '#ffffff', 0.22, { map: it.calm ? null : whiteMap(T, o), clearcoat: o.wet, clearcoatRoughness: 0.04 }))));
     const deep = 0.16 * o.irisDepth * r, dish = k => rim - deep * (1 - k * k) - 0.002;
     const irisG = sheet(72, 14, (u, v) => { const a = u * Math.PI * 2; return [Math.cos(a) * iris * v, Math.sin(a) * iris * v, dish(v)]; }), iuv = irisG.attributes.uv || new T.Float32BufferAttribute(new Float32Array(irisG.attributes.position.count * 2), 2), ip = irisG.attributes.position;
     for (let i = 0; i < ip.count; i++) iuv.setXY(i, 0.5 + ip.getX(i) / iris * 0.5, 0.5 + ip.getY(i) / iris * 0.5);
     irisG.setAttribute('uv', iuv);
     const paint = (c) => { const t = irisMap(T, c, o); if (it.pattern) pattern(t.image, it.pattern, it.color2 || '#ffffff'); return t; }, irisMat = mat('#ffffff', 0.45, { map: paint(it.color), side: T.DoubleSide });
     if (it.glow) { irisMat.emissive.set('#ffffff'); irisMat.emissiveMap = irisMat.map; irisMat.emissiveIntensity = 0.9; }
-    ball.add(mesh(irisG, irisMat));
+    ball.add(mesh(irisG, plain(irisMat)));
     let odd = null;
     const pr = Math.min(0.85, 0.36 * o.pupil) * iris, shape = it.pupilShape && SHAPES[it.pupilShape], pupil = mesh(shape ? new T.ShapeGeometry(shape(T), 24).scale(pr * 1.25, pr * 1.25, 1) : st === 'Cat' ? new T.CircleGeometry(pr, 40).scale(0.4, 1.9, 1) : new T.CircleGeometry(pr, 48), mat(it.pupilColor || '#040305', 0.5, { specularIntensity: 0.1, side: T.DoubleSide, ...(it.glow ? { emissive: it.pupilColor || '#000000' } : {}) }));
     pupil.position.z = dish(0) + deep * 0.22 + 0.003;
     ball.add(pupil);
-    const bulge = iris * 1.3, half = Math.asin(iris / bulge), dome = mesh(new T.SphereGeometry(bulge, 56, 20, 0, Math.PI * 2, 0, half).rotateX(Math.PI / 2), mat('#ffffff', 0.015, { transparent: true, opacity: 0.07 + 0.08 * o.wet, clearcoat: 1, clearcoatRoughness: 0.01, specularIntensity: 1, depthWrite: false }));
+    const bulge = iris * 1.3, half = Math.asin(iris / bulge), dome = mesh(new T.SphereGeometry(bulge, 56, 20, 0, Math.PI * 2, 0, half).rotateX(Math.PI / 2), mat('#ffffff', 0.015, { transparent: true, opacity: (0.07 + 0.08 * o.wet) * (o.calm ? 0.2 : 1), clearcoat: 1, clearcoatRoughness: 0.01, specularIntensity: 1, depthWrite: false }));
     dome.position.z = rim - Math.cos(half) * bulge;
-    ball.add(dome);
+    if (!it.calm) ball.add(dome);
+    else { const glint = mesh(new T.CircleGeometry(r * 0.05, 20), new T.MeshBasicMaterial({ color: '#d8d8d8' })); glint.position.set(-iris * 0.3, iris * 0.42, r * 0.99); g.add(glint); }
     g.add(ball);
 
-    const skin = mat(c.skin, 0.55, { side: T.DoubleSide }), rimSkin = mat(shade(c.skin, 0.92), 0.4, { clearcoat: 0.3 * o.wet }), line = mat(shade(c.skin, 0.28), 0.6), hair = mat('#17100d', 0.5, { side: T.DoubleSide, specularIntensity: 0.3 }), wet = mat('#c97f78', 0.12, { clearcoat: 1 });
+    const skin = plain(mat(c.skin, 0.55, { side: T.DoubleSide })), rimSkin = plain(mat(shade(c.skin, o.calm ? 0.72 : 0.92), 0.4, { clearcoat: 0.3 * o.wet })), line = mat(shade(c.skin, 0.28), 0.6), hair = mat('#17100d', 0.5, { side: T.DoubleSide, specularIntensity: 0.3 }), wet = plain(mat(o.calm ? shade(c.skin, 0.8) : '#c97f78', 0.12, { clearcoat: 1 }));
     const lid = (up) => {
       const l = new T.Group(), s = up ? 1 : -1, fold = o.lidFold * (up ? 1 : 0.4);
       // Thicker at the edge, a groove where the lid folds, and a soft roll of skin above it
-      l.add(mesh(sheet(64, 28, (u, v) => { const a = mix(-0.45, Math.PI + 0.45, u), e = v * Math.PI / 2, k = 1 + 0.012 * gs(v, 0.08) - 0.028 * fold * gs(v - 0.55 - 0.06 * Math.sin(a), 0.045); return [R * k * Math.cos(e) * Math.cos(a), s * R * k * Math.sin(e), R * k * Math.cos(e) * Math.sin(a)]; }), skin));
+      l.add(mesh(sheet(64, 28, (u, v) => { const a = mix(-0.45, Math.PI + 0.45, u), e = v * Math.PI / 2, k = 1 + 0.012 * gs(v, 0.08) - 0.028 * fold * gs(v - 0.55 - 0.06 * Math.sin(a), 0.045); return [R * k * Math.cos(e) * Math.cos(a), s * R * k * Math.sin(e), R * k * Math.cos(e) * Math.sin(a)]; }), skin)); l.children[0].name = 'lidSkin';
       const edge = (rad, thick, m, y = 0) => { const q = mesh(new T.TorusGeometry(rad, thick, 10, 72, Math.PI + 0.5), m); q.rotation.x = Math.PI / 2; q.rotation.z = -0.25; q.position.y = y; l.add(q); };
       edge(R * 1.006, r * 0.034, rimSkin);
       edge(R * 1.035, r * (up ? 0.016 : 0.007), line, s * r * 0.012);
@@ -168,7 +171,8 @@ window.StudioEyes = (function () {
       if (hg) l.add(mesh(hg, hair));
       return l;
     };
-    const a = lid(true), b = lid(false), rest = (st === 'Sleepy' ? -0.24 : st === 'Big' ? -0.85 : -0.56) - o.lidOpen * 0.3, low = (st === 'Big' ? 0.75 : 0.5) - o.lidLow * 0.3;
+    const a = lid(true), b = lid(false); let rest = (st === 'Sleepy' ? -0.24 : st === 'Big' ? -0.85 : -0.56) - o.lidOpen * 0.3, low = (st === 'Big' ? 0.75 : 0.5) - o.lidLow * 0.3;
+    if (it.lids) { rest = -it.lids[0]; low = it.lids[1]; }
     a.rotation.x = rest; b.rotation.x = low;
     g.add(a, b);
     // The pink corner by the nose
@@ -177,7 +181,7 @@ window.StudioEyes = (function () {
     g.add(corner);
     const tilt = (st === 'Cat' ? 0.16 : 0) + o.lidTilt * 0.25;
     a.rotation.z = tilt; b.rotation.z = tilt;
-    g.children.forEach(k => { k.position.z -= r * 0.42; });
+    g.children.forEach(k => { k.position.z -= r * (it.calm ? 0.06 : 0.42); });
 
     return { node: g, pose: (v, flip) => {
       const an = state.anim, t = an.frame / (an.fps || 24);
@@ -193,6 +197,8 @@ window.StudioEyes = (function () {
       pupil.scale.setScalar(1 + 0.06 * Math.sin(t * 1.9) - 0.12 * Math.max(0, ly));
       // A shut eye lies flatter than an open one
       g.scale.z = 1 - 0.55 * k * k;
+      if (v.lids) { a.rotation.x = -v.lids[0]; b.rotation.x = v.lids[1]; return; }
+      if (it.lids) { a.rotation.x = mix(rest, 0.2, k); b.rotation.x = mix(low, -0.12, k); return; }
       a.rotation.x = mix(rest - ly * 0.24 - wide * 0.1 + sq * 0.15 + twitch, 0.2, k);
       b.rotation.x = mix(low - ly * 0.1 - twitch * 0.4, -0.12, Math.max(k, s * 0.28, sq * 0.4));
     } };

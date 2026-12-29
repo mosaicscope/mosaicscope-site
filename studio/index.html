@@ -966,6 +966,9 @@
   <script src="welcome.js"></script>
   <script src="walks.js"></script>
   <script src="mocap.js"></script>
+  <script src="toon.js"></script>
+  <script src="reel.js"></script>
+  <script src="reskin.js"></script>
   <script src="helper.js"></script>
   <script src="worldshare.js"></script>
   <script src="setkit.js"></script>
@@ -5275,6 +5278,22 @@
       window.welcome = window.StudioWelcome({ ready3D: async () => { for (let i = 0; i < 100 && !window.ThreeKit; i++) await new Promise(r => setTimeout(r, 100)); return threeReady(); }, toast: (m) => showToast(m) });
       window.walks = window.StudioWalks({ kit: CS.motion });
       window.mocap = window.StudioMocap({ kit: CS.motion, redraw: () => { state.obj3DDirty = true; render(); } });
+      // A finished character that is not put in the scene: used to rebuild videos
+      window.reskin = window.StudioReskin({
+        face: (c) => window.mocap.face(c), prop: (name, colour) => { const C = window.StudioCatalog, k = C.KINDS.indexOf(name); return SE.build(k < 0 ? name : C.nameOf(k * 100 + 3), colour); }, shapeFace: (e) => FP.pose(e), hair: (e, style) => FP.regrow(e, style), kinds: () => Object.keys(FP.HEADS.TYPES),
+        spawn: (kind, change) => {
+          if (!threeReady()) return null;
+          const sel = state.sel3D, e = FP.addHead(kind, change);
+          if (!e) return null;
+          FP.check(e);
+          const i = state.objs3D.indexOf(e);
+          if (i >= 0) state.objs3D.splice(i, 1);
+          e.root.removeFromParent();
+          state.sel3D = sel; state.obj3DDirty = true; refresh3DPanel(); render();
+          return e;
+        }
+      });
+      (() => { const head = document.querySelector('header'); if (!head) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'reskinBtn'; b.textContent = 'Rebuild video'; b.addEventListener('click', async () => { if (!window.ThreeKit) showToast('Getting the 3D tools ready.'); for (let k = 0; k < 100 && !window.ThreeKit; k++) await new Promise(r => setTimeout(r, 100)); window.reskin.open(); }); head.append(b); })();
       window.portraits = window.StudioPortraits({ redraw: () => { state.obj3DDirty = true; render(); }, state, faces: () => FA, addHead: (n) => FP.addHead(n), tool: pickTool, show: window.show, editor: window.editor, open: handleIncomingFile, download: saveFile });
       window.music = window.StudioMusic({ editor: window.editor, download: saveFile });
       window.helper = window.StudioHelper({ guide: window.guide, anyFile: window.anyFile, show: window.show, pool: (window.pool = window.StudioPool({ editor: window.editor, features: window.brain.FEATURES })), brain: window.brain, state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });

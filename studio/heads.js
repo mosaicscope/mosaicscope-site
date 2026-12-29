@@ -157,6 +157,15 @@ window.StudioHeads = function (api) {
   }
 
   // Colour and lip relief, then everything the moving parts need per point
+  // Pulls the skin so that chosen points land where they are wanted, and everything near them comes along softly
+  function bend(pos, n, B) {
+    const { at, w, r } = B, m = at.length / 3;
+    for (let i = 0; i < n; i++) {
+      const o = i * 3, x = pos[o], y = pos[o + 1], z = pos[o + 2]; let a = 0, b = 0, c = 0;
+      for (let j = 0; j < m; j++) { const q = j * 3, X = x - at[q], Y = y - at[q + 1], Z = z - at[q + 2], d = Math.sqrt(X * X + Y * Y + Z * Z) / r; if (d >= 1) continue; const e = 1 - d, f = e * e * e * e * (4 * d + 1); a += w[q] * f; b += w[q + 1] * f; c += w[q + 2] * f; }
+      pos[o] += a; pos[o + 1] += b; pos[o + 2] += c;
+    }
+  }
   function dress(S, L) {
     use(L.fine);
     const { pos, info, W } = S, T = three(), n = info.length, col = new Float32Array((n + N * BAG) * 3), skin = new T.Color(L.skin), lip = new T.Color(L.lip), red = new T.Color('#c0392f'), dark = new T.Color('#3a120f'), fr = new T.Color(L.skin).multiplyScalar(0.55), beard = new T.Color('#3a322c'), c = new T.Color();
@@ -221,6 +230,7 @@ window.StudioHeads = function (api) {
       pos[o] = x + dx; pos[o + 1] = y + dy; pos[o + 2] = z + dz;
     }
     for (let i = 0; i < n; i++) { const o = i * 3, x = pos[o], y = pos[o + 1], z = pos[o + 2]; pos[o + 1] += drop(y) + L.uneven * (0.03 * x * gs(y + 0.1, 0.9) + 0.012 * Math.sin(x * 5 + 1) * sm(0, 0.5, z) * sm(-1.3, -0.9, y)); pos[o] += L.uneven * 0.035 * gs(y + 0.45, 0.5) * sm(0.2, 0.9, z); }
+    if (L.bend) bend(pos, n, L.bend);
     S.col = col; S.w = w; S.lineY = pos[1 + 3 * Math.floor(N / 4)];
     return S;
   }
