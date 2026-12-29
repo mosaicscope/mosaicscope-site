@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffffff">
+<title>Mosaic Office · Write, Sheets and Slides</title>
+<meta name="description" content="Documents, spreadsheets, presentations and calendar in your browser, with a private writing assistant and encrypted cloud sync.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="office.css">
+<!-- preload -->
+<link rel="modulepreload" href="acacia.js">
+<link rel="modulepreload" href="ai.js">
+<link rel="modulepreload" href="assist.js">
+<link rel="modulepreload" href="autoref.js">
+<link rel="modulepreload" href="brain.js">
+<link rel="modulepreload" href="calendar.js">
+<link rel="modulepreload" href="charts.js">
+<link rel="modulepreload" href="cloud.js">
+<link rel="modulepreload" href="coach.js">
+<link rel="modulepreload" href="collab.js">
+<link rel="modulepreload" href="compose.js">
+<link rel="modulepreload" href="data.js">
+<link rel="modulepreload" href="factcheck.js">
+<link rel="modulepreload" href="formats.js">
+<link rel="modulepreload" href="formula.js">
+<link rel="modulepreload" href="grocery.js">
+<link rel="modulepreload" href="handoff.js">
+<link rel="modulepreload" href="mail.js">
+<link rel="modulepreload" href="memory.js">
+<link rel="modulepreload" href="mime.js">
+<link rel="modulepreload" href="mind.js">
+<link rel="modulepreload" href="nudge.js">
+<link rel="modulepreload" href="offline.js">
+<link rel="modulepreload" href="ooxml.js">
+<link rel="modulepreload" href="phrases.js">
+<link rel="modulepreload" href="plain.js">
+<link rel="modulepreload" href="read.js">
+<link rel="modulepreload" href="research.js">
+<link rel="modulepreload" href="review.js">
+<link rel="modulepreload" href="rules.js">
+<link rel="modulepreload" href="sanitize.js">
+<link rel="modulepreload" href="scrub.js">
+<link rel="modulepreload" href="sheets.js">
+<link rel="modulepreload" href="sheetx.js">
+<link rel="modulepreload" href="skills.js">
+<link rel="modulepreload" href="slides.js">
+<link rel="modulepreload" href="store.js">
+<link rel="modulepreload" href="templates.js">
+<link rel="modulepreload" href="tools.js">
+<link rel="modulepreload" href="typing.js">
+<link rel="modulepreload" href="ui.js">
+<link rel="modulepreload" href="understand.js">
+<link rel="modulepreload" href="write.js">
+<link rel="modulepreload" href="writing.js">
+<link rel="modulepreload" href="zip.js">
+<!-- /preload -->
+</head>
+<body>
+<header id="top">
+  <button id="home" class="mark" title="All files">Mosaic <b>Office</b></button>
+  <input id="title" aria-label="File name" hidden>
+  <span id="status" role="status"></span>
+  <span class="grow"></span>
+  <button id="toolsBtn" title="All tools (Ctrl+/)" hidden>Tools</button>
+  <button id="assist" title="Ask Acacia">✦ Acacia</button>
+  <button id="phone" title="Continue on phone or iPad" hidden>Phone</button>
+  <button id="cloud" title="Cloud sync">Cloud</button>
+</header>
+<div id="ribbon" role="toolbar" aria-label="Formatting" hidden></div>
+<div id="work">
+  <main id="view"></main>
+  <aside id="beside" aria-label="Reference file" hidden></aside>
+  <aside id="panel" aria-label="Assistant" hidden></aside>
+</div>
+<nav id="dock" aria-label="Quick actions" hidden>
+  <button id="dockUndo">↶<small>Undo</small></button>
+  <button id="dockTools">⌕<small>Tools</small></button>
+  <button id="dockAI">✦<small>Acacia</small></button>
+  <button id="dockPhone">▣<small>Send</small></button>
+</nav>
+<dialog id="dialog"></dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>

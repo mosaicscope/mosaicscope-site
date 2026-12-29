@@ -1,0 +1,12 @@
+# Live editing relay. Deploy from this folder with: npx wrangler deploy
+# Then in the Pages project: Settings -> Bindings -> Durable Object, name ROOMS, class Room, from this Worker.
+name = "mosaic-office-live"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[durable_objects]
+bindings = [{ name = "ROOMS", class_name = "Room" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
