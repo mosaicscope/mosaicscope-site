@@ -59,7 +59,7 @@ window.StudioEditor = function (api) {
     let a = await tryPlay(URL.createObjectURL(file)), converted = false;
     if (!a) { a = await tryPlay(URL.createObjectURL(await convert(file, say))); converted = true; }
     if (!a) throw new Error(file.name + ' could not be played.');
-    songs.push({ name: file.name || 'music', a, from: 0, converted });
+    songs.push({ name: file.name || 'music', file, a, from: 0, converted });
     showSongs();
     say('Music added: ' + file.name + (converted ? ' (converted so it plays here).' : '.'));
     return converted;
@@ -69,13 +69,13 @@ window.StudioEditor = function (api) {
     const kind = kindOf(file), name = file.name || 'clip';
     if (kind === 'sound' || kind === 'other') { await addMusic(file, say || (() => {})); return 'music'; }
     const url = URL.createObjectURL(file);
-    if (kind === 'picture') { const img = new Image(); img.src = url; await img.decode(); clips.push({ name, img, dur: 0, looks: [] }); }
+    if (kind === 'picture') { const img = new Image(); img.src = url; await img.decode(); clips.push({ name, file, img, dur: 0, looks: [] }); }
     else {
       const v = document.createElement('video'); v.preload = 'auto'; v.playsInline = true; v.src = url;
       await once(v, 'loadeddata', name + ' could not be read.');
       // recordings made in a browser often have no length until you jump to the end
       if (!isFinite(v.duration)) { const got = once(v, 'durationchange'); v.currentTime = 1e7; await Promise.race([got, wait(3000)]); await seek(v, 0); }
-      clips.push({ name, v, dur: isFinite(v.duration) ? v.duration : 5, looks: null });
+      clips.push({ name, file, v, dur: isFinite(v.duration) ? v.duration : 5, looks: null });
     }
     return 'clip';
   }
@@ -510,5 +510,13 @@ window.StudioEditor = function (api) {
   const host = document.getElementById('panel3D'), b = button('Video editor', open, 'btn block'); if (host) host.prepend(b);
   // setting things from outside: the Ask box and other AIs use this
   function set(o) { Object.keys(o).forEach(k => { if (k in SET) SET[k] = typeof SET[k] === 'number' ? (isFinite(+o[k]) ? +o[k] : SET[k]) : typeof SET[k] === 'boolean' ? !!o[k] : String(o[k]); }); if (!SHAPES[SET.shape]) SET.shape = 'Wide 16:9'; if (!(SET.style in STYLES)) SET.style = 'Let the AI choose'; if (SET.colour !== 'Auto' && !(SET.colour in COLOURS)) SET.colour = 'Auto'; if (SET.join !== 'Auto' && !JOINS.includes(SET.join)) SET.join = 'Auto'; SET.length = clamp(SET.length, 3, 600); controls.forEach(f => f()); }
-  return { open, set, settings: () => ({ ...SET }), post: (p) => post(p).catch(e => { say(e.message); return null; }), lighting, edit, script, add: take, addFile, subtitles, useFont, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, track, cuts: () => cuts, status: () => status.textContent };
+  // for saving whole projects: the settings and the files themselves
+  const data = () => ({ set: { ...SET }, clips: clips.map(c => c.file).filter(Boolean), songs: songs.filter(q => q.file).map(q => ({ file: q.file, from: q.from })), cues: JSON.parse(JSON.stringify(cues)) });
+  async function load(d) {
+    clear(); set(d.set || {});
+    for (const f of d.clips || []) await addFile(f);
+    for (const q of d.songs || []) { await addMusic(q.file); songs[songs.length - 1].from = q.from; }
+    cues = d.cues || []; showSongs();
+  }
+  return { data, load, open, set, settings: () => ({ ...SET }), post: (p) => post(p).catch(e => { say(e.message); return null; }), lighting, edit, script, add: take, addFile, subtitles, useFont, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, track, cuts: () => cuts, status: () => status.textContent };
 };

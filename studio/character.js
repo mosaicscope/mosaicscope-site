@@ -155,7 +155,9 @@ window.StudioCharacter = function (api) {
   function applyFrame(f) {
     anim.frame = f;
     if (api.physics().active()) state.obj3DDirty = true;
-    setMany(valuesAt(f));
+    const vals = valuesAt(f);
+    (anim.hidden || []).forEach(id => { delete vals[id]; });
+    setMany(vals);
     if (window.weapons) window.weapons.seek(f, anim.playing || anim.exporting);
     if (window.cars) window.cars.seek(f);
     if (!anim.playing && !anim.exporting) syncSnap();
@@ -1256,6 +1258,7 @@ window.StudioCharacter = function (api) {
     const n = Math.max(4, Math.round(cyc / Math.max(2, Math.round(anim.fps / 14)))), frames = [], q = seedOf(e), own = !m.free && !m.once && !m.gait && !['walk', 'run', 'sneak', 'zombie'].includes(key);
     for (let i = 0; i <= cycles * n; i++) { const f = Math.round(f0 + i * cyc / n); if (frames[frames.length - 1] !== f) frames.push(f); }
     const k = strength / 100, first = m.at(0).F, roles = under ? ROLES.filter(r => !anim.keys[boneIds(e, r)[0]]) : m.top ? Object.keys(first) : ROLES;
+    const was = before(e, f0);
     bake(e, frames, roles, !m.top, f => {
       const u = (f - f0) / cyc, sec = (f - f0) / anim.fps * speed / 100, r = m.at(m.once ? clamp(u, 0, 1) : u % 1, sec, q), F = m.top ? {} : Object.assign({}, FULL);
       Object.keys(r.F).forEach(b => { F[b] = r.F[b].slice(); });
@@ -1266,6 +1269,7 @@ window.StudioCharacter = function (api) {
       setPose(e, F);
       if (!m.top) { const h = r.hip || [0, 0, 0]; e.hip.x = h[0] * k; e.hip.z = h[2] * k; plantFeet(e, (r.lift || 0) * k); }
     });
+    blendIn(was, f0);
     if (across) {
       const z = new (three().Vector3)(0, 0, 1).applyQuaternion(e.rig.qB), ry = 90 - Math.atan2(z.x, z.z) / RAD;
       ['px', 'ry'].forEach(p => wipe([e.id + '|' + p], f0, end));
@@ -1317,20 +1321,29 @@ window.StudioCharacter = function (api) {
     drawTab();
     say('Copied ' + frames.length + ' poses. Select another character, then press Paste.');
   }
+  // eases from where the body was into the move that starts at f0
+  const bodyIds = (e) => [].concat(...ROLES.filter(r => e.rig.roles[r]).map(r => boneIds(e, r)), hipIds(e));
+  function before(e, f0) { const was = {}; bodyIds(e).forEach(id => { const k = anim.keys[id]; if (k && k.length && k[0].f < f0) was[id] = evalTrack(k, f0); }); return was; }
+  function blendIn(was, f0) {
+    const n = Math.round(anim.fps * 0.4);
+    Object.keys(was).forEach(id => (anim.keys[id] || []).forEach(k => { if (k.f < f0 || k.f > f0 + n) return; const t = (k.f - f0) / n, w = t * t * (3 - 2 * t); k.v = was[id] + (k.v - was[id]) * w; }));
+    applyFrame(anim.frame); render(); drawTimeline();
+  }
   function pasteMotion(c, mirror) {
     const e = needRig();
     if (!e || !c) return;
     mark();
     const f0 = anim.frame, k = anim.fps / c.fps, by = new Map();
     c.poses.forEach(p => by.set(f0 + Math.round(p.f * k), p));
-    const frames = [...by.keys()].filter(f => f <= anim.frames);
+    const frames = [...by.keys()].filter(f => f <= anim.frames), was = before(e, f0);
     bake(e, frames, ROLES, true, f => {
       const p = by.get(f);
       setPose(e, mirror ? mirrored(p.F) : p.F);
       e.hip = { x: mirror ? -p.hip.x : p.hip.x, y: p.hip.y, z: p.hip.z };
       applyHip(e);
     });
-    done('Motion pasted at frame ' + f0 + '.');
+    blendIn(was, f0);
+    done('Motion added at frame ' + f0 + ', blended in from what came before.');
   }
   const SAVE = 'mosaicMotions';
   const savedMotions = () => { try { return JSON.parse(localStorage.getItem(SAVE) || '{}'); } catch (err) { return {}; } };
@@ -1609,6 +1622,7 @@ window.StudioCharacter = function (api) {
         if (api.tracing.on && state.objs3D.length) await api.tracing.run;
         await each(f);
         say('Rendering frame ' + (f + 1) + ' of ' + anim.frames + '…');
+        if (meter) meter.value = (f + 1) / anim.frames;
         if (f % 4 === 0) await new Promise(r => setTimeout(r));
       }
     } finally {
@@ -1620,9 +1634,36 @@ window.StudioCharacter = function (api) {
     if (!ok) say('Export stopped.');
     return ok;
   }
+  // Where the video will be posted: its shape, size, and the part that app buttons do not cover
+  const PLACES = {
+    '': { name: 'Same shape as the photo' },
+    youtube: { name: 'YouTube, 16:9', w: 1920, h: 1080, safe: [0.05, 0.05, 0.05, 0.1] },
+    tiktok: { name: 'TikTok, 9:16', w: 1080, h: 1920, safe: [0.11, 0.17, 0.06, 0.2] },
+    reels: { name: 'Instagram Reels, 9:16', w: 1080, h: 1920, safe: [0.11, 0.08, 0.06, 0.2] },
+    post: { name: 'Instagram post, 4:5', w: 1080, h: 1350, safe: [0.05, 0.05, 0.05, 0.05] },
+    square: { name: 'Square, 1:1', w: 1080, h: 1080, safe: [0.05, 0.05, 0.05, 0.05] }
+  };
+  let place = '', queue = [], guides = false, meter = null;
+  // the middle of the picture, cut to the shape asked for
+  function cut(sw, sh, w, h) { const k = Math.min(sw / w, sh / h); return [(sw - w * k) / 2, (sh - h * k) / 2, w * k, h * k]; }
+  function paintOut(x, c, f) {
+    x.drawImage(glCanvas, ...cut(glCanvas.width, glCanvas.height, c.width, c.height), 0, 0, c.width, c.height);
+    api.movie().paint(x, c.width, c.height, f);
+  }
+  function drawGuides() {
+    let g = document.getElementById('safeGuides');
+    const P = PLACES[place];
+    if (!guides || !P.w || tab !== 'export' || anim.exporting) { if (g) g.remove(); return; }
+    if (!g) { g = document.createElement('div'); g.id = 'safeGuides'; g.setAttribute('aria-hidden', 'true'); g.append(document.createElement('div')); document.body.append(g); }
+    const r = glCanvas.getBoundingClientRect(), [x, y, w, h] = cut(r.width, r.height, P.w, P.h), [t, rt, l, b] = P.safe;
+    g.style.cssText = `position:fixed;pointer-events:none;z-index:5;left:${r.left + x}px;top:${r.top + y}px;width:${w}px;height:${h}px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);outline:1px solid #fff`;
+    g.firstChild.style.cssText = `position:absolute;left:${l * 100}%;top:${t * 100}%;right:${rt * 100}%;bottom:${b * 100}%;border:1px dashed #fbbf24`;
+  }
+  window.addEventListener('resize', () => drawGuides());
+  document.addEventListener('click', () => setTimeout(() => { if (!host.offsetParent) guides = false; drawGuides(); }, 0));
   function outCanvas(max, even) {
-    const k = Math.min(1, max / Math.max(glCanvas.width, glCanvas.height)), c = document.createElement('canvas');
-    c.width = Math.max(2, Math.round(glCanvas.width * k)); c.height = Math.max(2, Math.round(glCanvas.height * k));
+    const P = PLACES[place], sw = P.w || glCanvas.width, sh = P.h || glCanvas.height, k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas');
+    c.width = Math.max(2, Math.round(sw * k)); c.height = Math.max(2, Math.round(sh * k));
     if (even) { c.width -= c.width % 2; c.height -= c.height % 2; }
     return c;
   }
@@ -1634,8 +1675,7 @@ window.StudioCharacter = function (api) {
     const skip = Math.max(1, Math.ceil(anim.fps / 25)), cs = (f) => Math.round(f * 100 / anim.fps);
     const ok = await renderFrames(async f => {
       if (f % skip) return;
-      x.drawImage(glCanvas, 0, 0, c.width, c.height);
-      api.movie().paint(x, c.width, c.height, f);
+      paintOut(x, c, f);
       const { data } = x.getImageData(0, 0, c.width, c.height), pal = quantize(data, 256);
       gif.writeFrame(applyPalette(data, pal), c.width, c.height, { palette: pal, delay: (cs(Math.min(f + skip, anim.frames)) - cs(f)) * 10 });
     });
@@ -1659,8 +1699,7 @@ window.StudioCharacter = function (api) {
     enc.configure(cfg);
     const ok = await renderFrames(async f => {
       if (bad) throw bad;
-      x.drawImage(glCanvas, 0, 0, c.width, c.height);
-      api.movie().paint(x, c.width, c.height, f);
+      paintOut(x, c, f);
       const vf = new VideoFrame(c, { timestamp: Math.round(f * 1e6 / anim.fps), duration: Math.round(1e6 / anim.fps) });
       enc.encode(vf, { keyFrame: f % (anim.fps * 2) === 0 });
       vf.close();
@@ -1689,6 +1728,34 @@ window.StudioCharacter = function (api) {
     api.downloadBlob(api.buildZip(files), 'mosaic-frames.zip');
     say('Saved ' + files.length + ' PNG frames in a zip.');
   });
+
+  // characters and objects only, with nothing behind them
+  const exportAlpha = guard(async () => {
+    if (!state.objs3D.length) { say('Add a character or an object first.'); return; }
+    const files = [], c = outCanvas(outSize), x = c.getContext('2d');
+    const ok = await renderFrames(async f => {
+      const layer = api.layer3D();
+      x.clearRect(0, 0, c.width, c.height);
+      x.drawImage(layer, ...cut(layer.width, layer.height, c.width, c.height), 0, 0, c.width, c.height);
+      const b = await new Promise(r => c.toBlob(r, 'image/png'));
+      files.push({ name: 'frame_' + String(f).padStart(4, '0') + '.png', data: new Uint8Array(await b.arrayBuffer()) });
+    });
+    if (!ok) return;
+    api.downloadBlob(api.buildZip(files), 'mosaic-transparent.zip');
+    say('Saved ' + files.length + ' transparent PNG frames in a zip.');
+  });
+  const KINDS = { mp4: ['MP4 video', () => exportMP4()], gif: ['GIF', () => exportGIF()], png: ['PNG frames', () => exportPNG()], alpha: ['Transparent frames', () => exportAlpha()] };
+  async function runQueue() {
+    const jobs = queue.slice(), was = [place, outSize];
+    for (const j of jobs) {
+      place = j.place; outSize = j.size;
+      await KINDS[j.kind][1]();
+      if (stopExport) break;
+      queue.splice(queue.indexOf(j), 1);
+    }
+    [place, outSize] = was; refresh();
+    if (!stopExport) say('Queue finished: ' + jobs.length + ' exports saved.');
+  }
 
   /* ---------------------------------------------------------------- DOCK */
   const BTN = 'btn small', MAIN = 'btn small primary', FIELD = 'field';
@@ -1796,13 +1863,19 @@ window.StudioCharacter = function (api) {
     more.addEventListener('keydown', ev => { if (ev.key === 'Escape') { more.open = false; sum.focus(); } });
     ui.close = btn('Close timeline', () => open(false), BTN + ' push');
     ui.bar = el('div', 'bar');
-    ui.bar.append(ui.play, btn('To start', () => showFrame(0)), ui.frame, ui.count, btn('Add key', keyAll, BTN, 'Save the selected object as it is now, at this frame'), ui.keyTools, ui.paste, ui.dots, ui.mode, more, ui.close);
+    const tools = [btn('Marker', marker, BTN, 'Add or remove a marker here (M)'), btn('−', () => zoom(1 / 1.6), BTN, 'Zoom the timeline out'), btn('+', () => zoom(1.6), BTN, 'Zoom the timeline in (or Ctrl and scroll)')];
+    box.prepend(check('Snap blocks into place', snapOn, v => { snapOn = v; }));
+    ui.bar.append(ui.play, btn('To start', () => showFrame(0)), ui.frame, ui.count, btn('Add key', keyAll, BTN, 'Save the selected object as it is now, at this frame'), ...tools, ui.keyTools, ui.paste, ui.dots, ui.mode, more, ui.close);
     ui.time = ui.wrap = el('div', 'time');
     ui.canvas = el('canvas');
     ui.canvas.setAttribute('role', 'img');
     ui.canvas.setAttribute('aria-label', 'Timeline. Drag a block to move it, drag its right end to change its speed. Use the frame slider to move through it with the keyboard.');
     ui.wrap.append(ui.canvas);
     ui.canvas.addEventListener('pointerdown', timelineDown);
+    ui.canvas.addEventListener('wheel', (ev) => {
+      if (ev.ctrlKey) { ev.preventDefault(); zoom(ev.deltaY < 0 ? 1.25 : 0.8, fOf(ev.clientX - ui.canvas.getBoundingClientRect().left)); }
+      else if (tz > 1 && (ev.shiftKey || ev.deltaX)) { ev.preventDefault(); off = clamp(off + (ev.deltaX || ev.deltaY) / plotW() * span_(), 0, anim.frames - span_()); drawTimeline(); }
+    }, { passive: false });
     dock.append(ui.bar, ui.time);
   }
   function showTab(k) { if (k !== tab) api.voice().hush(kit); tab = k; if (k !== 'rig') joints = null; refresh(); render(); if (k === 'time') dock.scrollIntoView({ block: 'start' }); }
@@ -2001,7 +2074,21 @@ window.StudioCharacter = function (api) {
   function tabMovie(p) { api.movie().tab(p, kit); }
 
   function tabExport(p) {
-    if (anim.exporting) { p.append(note('Rendering. You can stop at any time.'), row(btn('Stop', () => { stopExport = true; }, MAIN))); return; }
+    meter = null;
+    if (anim.exporting) { meter = el('progress'); meter.max = 1; meter.value = 0; meter.style.width = '100%'; meter.setAttribute('aria-label', 'Export progress'); p.append(note('Rendering' + (queue.length > 1 ? ', ' + queue.length + ' in the queue' : '') + '. You can stop at any time.'), meter, row(btn('Stop', () => { stopExport = true; }, MAIN))); return; }
+    const where = el('select', FIELD);
+    Object.entries(PLACES).forEach(([v, q]) => { const o = el('option', '', q.name); o.value = v; where.append(o); });
+    where.value = place; where.setAttribute('aria-label', 'Where will you post it');
+    where.addEventListener('change', () => { place = where.value; guides = !!PLACES[place].w; if (PLACES[place].w) outSize = 1920; refresh(); drawGuides(); });
+    p.append(row(el('span', '', 'Post to'), where));
+    if (place) p.append(row(btn(guides ? 'Hide safe area guides' : 'Show safe area guides', () => { guides = !guides; refresh(); drawGuides(); })));
+    const kind = el('select', FIELD);
+    Object.entries(KINDS).forEach(([v, q]) => { const o = el('option', '', q[0]); o.value = v; kind.append(o); });
+    kind.setAttribute('aria-label', 'Kind of file for the queue');
+    p.append(row(kind, btn('Add to queue', () => { queue.push({ kind: kind.value, place, size: outSize }); refresh(); })));
+    queue.forEach((j, i) => p.append(row(el('span', '', (i + 1) + '. ' + KINDS[j.kind][0] + ', ' + PLACES[j.place].name + ', ' + j.size + ' px'), btn('Remove', () => { queue.splice(i, 1); refresh(); }))));
+    if (queue.length) p.append(row(btn('Export the queue (' + queue.length + ')', runQueue, MAIN)));
+    p.append(row(btn('Transparent frames', exportAlpha, BTN, 'Characters and objects only, as PNG frames with no background')));
     const s = el('select', FIELD);
     [[640, 'Small, 640 px'], [1280, 'HD, 1280 px'], [1920, 'Full HD, 1920 px'], [3840, '4K, 3840 px']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; s.append(o); });
     s.value = outSize;
@@ -2033,10 +2120,41 @@ window.StudioCharacter = function (api) {
     });
     rows = [];
     groups.forEach(G => { rows.push(G); if (openRows.has(G.gid)) G.subs.forEach(s => rows.push(s)); });
+    sounds = api.movie().sounds ? api.movie().sounds() : [];
+    if (sounds.length) rows.push({ gid: 'sound', label: 'Sound', ids: [], sound: true, subs: new Map() });
   }
   const plotW = () => ui.canvas.clientWidth - LW - 12;
-  const xOf = (f) => LW + f / anim.frames * plotW();
-  const fOf = (x) => (x - LW) / plotW() * anim.frames;
+  // the part of the clip on screen: zoom 1 shows all of it
+  let tz = 1, off = 0, snapOn = true, sounds = [];
+  const span_ = () => anim.frames / tz;
+  const xOf = (f) => LW + (f - off) / span_() * plotW();
+  const fOf = (x) => off + (x - LW) / plotW() * span_();
+  function zoom(by, around) {
+    const f = around === undefined ? anim.frame : around, was = (f - off) / span_();
+    tz = clamp(tz * by, 1, Math.max(1, anim.frames / 12));
+    off = clamp(f - was * span_(), 0, anim.frames - span_());
+    drawTimeline();
+  }
+  const markers = () => anim.markers || (anim.markers = []);
+  function marker() {
+    const m = markers(), i = m.findIndex(f => Math.abs(f - anim.frame) <= 1);
+    if (i >= 0) m.splice(i, 1); else m.push(anim.frame);
+    m.sort((a, b) => a - b); drawTimeline(); say(i >= 0 ? 'Marker removed.' : 'Marker added at frame ' + anim.frame + '.');
+  }
+  // how far a block should jump so one of its ends lands on something
+  function snapBy(edges, targets) {
+    let best = null;
+    if (snapOn) edges.forEach(e => targets.forEach(t => { const d = t - e; if (Math.abs(xOf(t) - xOf(e)) < 8 && (best === null || Math.abs(d) < Math.abs(best))) best = d; }));
+    return best || 0;
+  }
+  const has = (list, r) => r.ids.length && r.ids.every(id => (list || []).includes(id));
+  function flip(key, r) {
+    const list = new Set(anim[key] || []), on = has(anim[key], r);
+    r.ids.forEach(id => { if (on) list.delete(id); else list.add(id); });
+    anim[key] = [...list];
+    if (key === 'hidden') { applyFrame(anim.frame); render(); }
+    drawTimeline();
+  }
   const isSel = (id, k) => selKeys.some(s => s.k === k && s.id === id);
 
   function clipsOf(r) {
@@ -2071,16 +2189,29 @@ window.StudioCharacter = function (api) {
     x.scale(dpr, dpr);
     x.font = '12px system-ui, sans-serif';
     x.fillStyle = '#1e1e1e'; x.fillRect(0, 0, w, h);
-    const every = [1, 2, 5, 10, 12, 24, 48, 60, 120, 240].find(s => s / anim.frames * plotW() > 34) || 300;
-    for (let f = 0; f <= anim.frames; f += every) { x.fillStyle = '#333333'; x.fillRect(xOf(f), TOP - 4, 1, h); x.fillStyle = '#bdbdbd'; x.fillText(f, xOf(f) + 2, 11); }
+    off = clamp(off, 0, Math.max(0, anim.frames - span_()));
+    if (anim.playing && (anim.frame < off || anim.frame > off + span_())) off = clamp(anim.frame, 0, anim.frames - span_());
+    const every = [1, 2, 5, 10, 12, 24, 48, 60, 120, 240].find(s => s / span_() * plotW() > 34) || 300;
+    for (let f = Math.ceil(off / every) * every; f <= off + span_(); f += every) { x.fillStyle = '#333333'; x.fillRect(xOf(f), TOP - 4, 1, h); x.fillStyle = '#bdbdbd'; x.fillText(f, xOf(f) + 2, 11); }
     if (!rows.length) { x.fillStyle = '#bdbdbd'; x.font = '14px system-ui, sans-serif'; x.fillText('Nothing is animated yet. Pick a motion to start.', LW - 130, TOP + 34); }
     const clipLabel = (s, y, on, inset) => { x.fillStyle = on ? '#ffffff' : '#bdbdbd'; let t = s; while (t.length > 3 && x.measureText(t).width > LW - 22 - inset) t = t.slice(0, -1); x.fillText(t, 16 + inset, y); };
     if (!graph) rows.forEach((r, i) => {
       const y = TOP + i * RH, on = pickedRow === r.gid;
       if (on) { x.fillStyle = '#3a3a3a'; x.fillRect(0, y, w, RH); }
       x.fillStyle = '#333333'; x.fillRect(0, y + RH - 1, w, 1);
-      if (!r.sub) { x.fillStyle = '#bdbdbd'; x.fillText(openRows.has(r.gid) ? '▾' : '▸', 5, y + 19); }
+      if (!r.sub && !r.sound) { x.fillStyle = '#bdbdbd'; x.fillText(openRows.has(r.gid) ? '▾' : '▸', 5, y + 19); }
       clipLabel(r.label, y + 19, on || !r.sub, r.sub ? 10 : 0);
+      if (r.ids.length) { x.fillStyle = '#1e1e1e'; x.fillRect(LW - 46, y + 4, 42, RH - 9); x.fillStyle = '#ffffff'; x.globalAlpha = has(anim.locked, r) ? 1 : 0.3; x.fillText('🔒', LW - 44, y + 19); x.globalAlpha = has(anim.hidden, r) ? 0.25 : 0.9; x.fillText('👁', LW - 22, y + 19); x.globalAlpha = 1; }
+      x.save(); x.beginPath(); x.rect(LW - 6, y, w - LW + 6, RH); x.clip();
+      if (r.sound) {
+        sounds.forEach(q => {
+          const len = q.buf.duration * anim.fps, a = xOf(q.f), b = xOf(q.f + len), d = q.buf.getChannelData(0), mid = y + RH / 2 - 1;
+          x.fillStyle = '#134e4a'; x.fillRect(a, y + 3, Math.max(2, b - a), RH - 7); x.fillStyle = '#5eead4';
+          for (let px = Math.max(a, LW); px < Math.min(b, w); px += 2) { const i = Math.floor((px - a) / (b - a) * d.length), j = Math.min(d.length, i + Math.ceil(d.length / Math.max(1, b - a) * 2)); let top = 0; for (let k = i; k < j; k += 16) top = Math.max(top, Math.abs(d[k])); x.fillRect(px, mid - top * 11, 1.5, Math.max(1, top * 22)); }
+        });
+        x.restore(); return;
+      }
+      if (has(anim.hidden, r)) x.globalAlpha = 0.35;
       if (!showKeys) {
         const [, colour, word] = clipLook(r);
         clipsOf(r).forEach(c => {
@@ -2091,11 +2222,12 @@ window.StudioCharacter = function (api) {
           if (x.measureText(text).width < wide - 18) { x.fillStyle = '#ffffff'; x.fillText(text, px + 8, y + 19); }
           if (wide > 24) { x.fillStyle = 'rgba(255,255,255,0.55)'; x.fillRect(px + wide - 6, y + 9, 2, RH - 19); }
         });
-        return;
+        x.restore(); return;
       }
       const seen = new Map();
       r.ids.forEach(id => anim.keys[id].forEach(k => seen.set(k.f, seen.get(k.f) || isSel(id, k))));
       seen.forEach((s, f) => { const px = xOf(f), py = y + RH / 2; x.fillStyle = s ? '#fbbf24' : r.sub ? '#60a5fa' : '#93c5fd'; x.beginPath(); x.moveTo(px, py - 5); x.lineTo(px + 5, py); x.lineTo(px, py + 5); x.lineTo(px - 5, py); x.fill(); });
+      x.restore();
     });
     else if (rows.length) {
       const r = rows.find(q => q.gid === pickedRow) || rows[0], ids = r.ids.slice(0, 40);
@@ -2125,6 +2257,7 @@ window.StudioCharacter = function (api) {
       clipLabel(r.label, TOP + 12, true, -12);
       ids.slice(0, Math.floor((h - TOP - 26) / 13)).forEach((id, i) => { x.fillStyle = COLORS[i % 7]; const p = id.split('|'), n = NAMES[p[p.length - 1]] || p[p.length - 1], b = /^b\d+$/.test(p[1]) ? objOf(id).bones[+p[1].slice(1)].name.slice(-10) + ' ' : ''; x.fillText((b + n).slice(0, 19), 5, TOP + 28 + i * 13); });
     }
+    markers().forEach(f => { const px = xOf(f); if (px < LW || px > w) return; x.fillStyle = '#fbbf24'; x.fillRect(px, 0, 1, h); x.beginPath(); x.moveTo(px, 12); x.lineTo(px + 8, 16); x.lineTo(px, 20); x.fill(); });
     x.fillStyle = '#f87171'; x.fillRect(xOf(anim.frame) - 0.5, 0, 1.5, h);
     x.beginPath(); x.moveTo(xOf(anim.frame) - 5, 0); x.lineTo(xOf(anim.frame) + 5, 0); x.lineTo(xOf(anim.frame), 8); x.fill();
   }
@@ -2163,10 +2296,12 @@ window.StudioCharacter = function (api) {
       } else mv = m => showFrame(fOf(at(m)[0]));
     } else {
       const r = rows[Math.floor((y - TOP) / RH)];
-      if (!r) mv = m => showFrame(fOf(at(m)[0]));
+      if (!r || r.sound) mv = m => showFrame(fOf(at(m)[0]));
       else {
         pickedRow = r.gid;
-        if (x < LW - 6) { if (!r.sub) { if (openRows.has(r.gid)) openRows.delete(r.gid); else openRows.add(r.gid); } drawTimeline(); return; }
+        if (x > LW - 48 && x < LW - 4) { flip(x < LW - 25 ? 'locked' : 'hidden', r); return; }
+        if (has(anim.locked, r) && x >= LW - 6) { say('This track is locked.'); mv = m => showFrame(fOf(at(m)[0])); }
+        else if (x < LW - 6) { if (!r.sub) { if (openRows.has(r.gid)) openRows.delete(r.gid); else openRows.add(r.gid); } drawTimeline(); return; }
         if (!showKeys) {
           const c = clipsOf(r).find(q => { const [px, wide] = clipBox(q); return x >= px && x <= px + wide; });
           if (!c) { selKeys = []; mv = m => showFrame(fOf(at(m)[0])); }
@@ -2174,7 +2309,9 @@ window.StudioCharacter = function (api) {
             const mine = clipKeys(r, c), [px, wide] = clipBox(c), stretch = wide > 24 && x > px + wide - 10 && c.to > c.from, from = mine.map(q => q.k.f), grab = fOf(x);
             selKeys = mine; mark();
             mv = m => {
-              const d = fOf(at(m)[0]) - grab;
+              let d = fOf(at(m)[0]) - grab;
+              const edges = stretch ? [c.to + d] : [c.from + d, c.to + d], targets = [0, anim.frames, anim.frame, ...markers(), ...rows.flatMap(o => o === r || o.sound ? [] : clipsOf(o).flatMap(q => [q.from, q.to]))];
+              d += snapBy(edges, targets);
               if (stretch) { const by = clamp((c.to - c.from + d) / (c.to - c.from), 0.15, (anim.frames - c.from) / (c.to - c.from)); mine.forEach((q, i) => { q.k.f = Math.round(c.from + (from[i] - c.from) * by); }); }
               else { const step = clamp(Math.round(d), -c.from, anim.frames - c.to); mine.forEach((q, i) => { q.k.f = from[i] + step; }); }
             };
@@ -2212,6 +2349,8 @@ window.StudioCharacter = function (api) {
   function moveKey(id, k, f) { if (anim.keys[id].some(q => q !== k && q.f === f)) return; k.f = f; anim.keys[id].sort((a, b) => a.f - b.f); }
   function deleteKeys() {
     if (!selKeys.length) { say('Click a block or a key first.'); return; }
+    selKeys = selKeys.filter(s => !(anim.locked || []).includes(s.id));
+    if (!selKeys.length) { say('That track is locked.'); return; }
     mark();
     selKeys.forEach(s => { anim.keys[s.id] = (anim.keys[s.id] || []).filter(k => k !== s.k); if (!anim.keys[s.id].length) delete anim.keys[s.id]; });
     selKeys = [];
@@ -2277,5 +2416,5 @@ window.StudioCharacter = function (api) {
   }
 
   const motion = { MOTIONS, stride, remember, addMotion, needRig, setPose, plantFeet, bake, wipe, putKey, setMany, mark, showFrame, anim };
-  return { motion, setSize: (n) => { outSize = n; }, saveMovie: async (size) => { if (size) outSize = size; await exportMP4(); return lastSaid; }, start: (n) => { if (!isOpen) open(true); tab = 'easy'; refresh(); return api.movie().start(n, kit); }, rebone, standing, holdPose, kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
+  return { motion, marker, zoom, drawTimeline, setSize: (n) => { outSize = n; }, saveMovie: async (size) => { if (size) outSize = size; await exportMP4(); return lastSaid; }, start: (n) => { if (!isOpen) open(true); tab = 'easy'; refresh(); return api.movie().start(n, kit); }, rebone, standing, holdPose, kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };

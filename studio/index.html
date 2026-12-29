@@ -5,6 +5,8 @@
   <meta name="description" content="mosaicStudios: edit photos in your browser. Adjust colour and light, add filters, text and 3D characters." />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>mosaicStudios photo editor</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1e1e1e">
   <!-- three.js for 3D objects (stage 3). Loaded as modules; the editor waits for window.ThreeKit. -->
   <script type="importmap">
   { "imports": {
@@ -959,6 +961,9 @@
   <script src="music.js"></script>
   <script src="hub.js"></script>
   <script src="ui.js"></script>
+  <script src="project.js"></script>
+  <script src="commands.js"></script>
+  <script src="welcome.js"></script>
   <script src="walks.js"></script>
   <script src="mocap.js"></script>
   <script src="helper.js"></script>
@@ -5156,7 +5161,7 @@
         return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
       }
 
-      const CS = window.StudioCharacter({
+      const CS = window.StudioCharacter({ layer3D: () => ensureRenderer3D().renderer.domElement,
         state, render, refresh3DPanel, sel3D, initBones, applyFK, syncFK, applyLook, rigChanged, skinnedMeshes,
         ensureRenderer3D, place3D, threeReady, uvToScreen, viewportContainer, glCanvas, updateCanvasLayout,
         drawTexts, updateTextPanel, selectedText, downloadBlob, buildZip, import3DFile,
@@ -5262,6 +5267,12 @@
       window.guide = window.StudioGuide();
       const pickTool = (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); };
       const saveFile = (what, n) => { const a = document.createElement('a'); a.href = typeof what === 'string' ? what : URL.createObjectURL(what); a.download = n; a.click(); };
+      window.project = window.StudioProject({ state, snapshot: () => window.studioCore.snapshot(), restore: (s) => window.studioCore.restore(s), reset: () => window.studioCore.reset(), make3DEntry, lightEntry: (k, x) => S3.lightEntry(k, x), faces: () => FP, applyLook: (e) => applyLook(e),
+        ready3D: async () => { for (let i = 0; i < 100 && !window.ThreeKit; i++) await new Promise(r => setTimeout(r, 100)); if (!threeReady()) return false; ensureRenderer3D(); return true; },
+        photo: (img, name) => { uploadSourceImage(img, name); document.getElementById('sampleHint').classList.add('hidden'); }, seek: (f) => CS.showFrame(f), download: (b, n) => downloadBlob(b, n), toast: (m) => showToast(m) });
+      window.commands = window.StudioCommands({ save: () => window.project.save(), open: () => window.project.open(), animating: () => activeTool === 'animate',
+        play: () => CS.play(), step: (d) => CS.showFrame(state.anim.frame + d), marker: () => CS.marker() });
+      window.welcome = window.StudioWelcome({ ready3D: async () => { for (let i = 0; i < 100 && !window.ThreeKit; i++) await new Promise(r => setTimeout(r, 100)); return threeReady(); }, toast: (m) => showToast(m) });
       window.walks = window.StudioWalks({ kit: CS.motion });
       window.mocap = window.StudioMocap({ kit: CS.motion, redraw: () => { state.obj3DDirty = true; render(); } });
       window.portraits = window.StudioPortraits({ redraw: () => { state.obj3DDirty = true; render(); }, state, faces: () => FA, addHead: (n) => FP.addHead(n), tool: pickTool, show: window.show, editor: window.editor, open: handleIncomingFile, download: saveFile });
@@ -6690,6 +6701,7 @@
         showToast(back ? 'Undone' : 'Redone');
       }
       document.getElementById('btnUndo').addEventListener('click', () => stepHistory(true));
+      window.studioCore = { snapshot: () => { commitHistory(); if (!current) resetHistory(); return takeSnapshot(); }, restore: (s) => { if (!current) resetHistory(); restoreSnapshot(s); }, reset: () => resetHistory() };
       document.getElementById('btnRedo').addEventListener('click', () => stepHistory(false));
 
       /* -------------------------------------------------------------------
