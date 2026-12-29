@@ -1274,6 +1274,7 @@ window.StudioCharacter = function (api) {
       putKey(e.id + '|px', end, 1.25, 'linear');
     }
     if (quiet) return;
+    remember(e, m.name, f0, end);
     if (m.face && hasFace(e)) talkKeys(e, 'la la la oh yeah so then we go', f0, end, true);
     done(m.name + ' added from frame ' + f0 + '. Press play.');
   }
@@ -1333,6 +1334,28 @@ window.StudioCharacter = function (api) {
   }
   const SAVE = 'mosaicMotions';
   const savedMotions = () => { try { return JSON.parse(localStorage.getItem(SAVE) || '{}'); } catch (err) { return {}; } };
+
+  const MOVES = 'mosaicMoves';
+  const allMoves = () => { try { return JSON.parse(localStorage.getItem(MOVES) || '{}'); } catch (err) { return {}; } };
+  const keepMoves = (m) => { try { localStorage.setItem(MOVES, JSON.stringify(m)); } catch (err) { say('There is no room to save more moves. Remove one first.'); } };
+  function remember(e, name, f0, f1) {
+    const ids = [].concat(...ROLES.filter(r => e.rig.roles[r]).map(r => boneIds(e, r)), hipIds(e)).filter(id => anim.keys[id] && anim.keys[id].length), now = anim.frame;
+    const frames = [...new Set([].concat(...ids.map(id => anim.keys[id].map(k => k.f))))].filter(f => f >= f0 && f <= f1).sort((a, b) => a - b);
+    if (frames.length < 2) return;
+    const poses = frames.map(f => { setMany(valuesAt(f, id => ids.includes(id))); const F = getPose(e); Object.keys(F).forEach(r => { F[r] = F[r].map(v => +v.toFixed(1)); }); return { f: f - frames[0], F, hip: Object.assign({}, e.hip) }; });
+    applyFrame(now);
+    const all = allMoves(); all[e.name] = (all[e.name] || []).filter(m => m.name !== name).concat({ name, fps: anim.fps, poses }).slice(-8); keepMoves(all);
+  }
+  function movesPanel(p) {
+    const e = rigged(); if (!e || !e.rig) return;
+    const all = allMoves(), names = Object.keys(all).filter(n => all[n].length).sort((a, b) => (b === e.name) - (a === e.name));
+    p.append(head(e.name + '’s moves'));
+    if (!names.length) { p.append(note('Every movement you give a character is saved here to use again.')); return; }
+    const s = el('select', FIELD); s.setAttribute('aria-label', 'Saved moves');
+    names.forEach(n => { const g = el('optgroup'); g.label = n === e.name ? n : 'Borrow from ' + n; all[n].forEach((m, i) => { const o = el('option', '', m.name); o.value = n + '|' + i; g.append(o); }); s.append(g); });
+    const picked = () => { const [n, i] = s.value.split('|'); return { n, i: +i, m: all[n][+i] }; };
+    p.append(s, row(btn('Do this move here', () => pasteMotion(picked().m), MAIN), btn('Forget it', () => { const q = picked(); all[q.n].splice(q.i, 1); keepMoves(all); drawTab(); })));
+  }
 
   // Motion that came inside a GLB or FBX file
   function useClip(a) {
@@ -1935,6 +1958,7 @@ window.StudioCharacter = function (api) {
   }
   function tabMotion(p, e) {
     p.append(note('Click a motion to add it from the playhead to the end. Wave, clap, nod and chat go on top of walking or dancing.'));
+    movesPanel(p);
     p.append(row(btn('Walking styles', () => window.walks.open(), MAIN), btn('Motion capture (camera)', () => window.mocap.open(), MAIN)));
       p.append(row(...Object.keys(MOTIONS).filter(k => k !== 'custom').map(k => btn(MOTIONS[k].name, () => addMotion(k))), btn('Walk across', () => addMotion('walk', true)), btn('Run across', () => addMotion('run', true))));
     p.append(grid(slider('Speed %', 25, 300, 5, () => speed, v => { speed = v; }), slider('Strength %', 10, 180, 5, () => strength, v => { strength = v; })));
@@ -2252,6 +2276,6 @@ window.StudioCharacter = function (api) {
     return f;
   }
 
-  const motion = { MOTIONS, stride, addMotion, needRig, setPose, plantFeet, bake, wipe, putKey, setMany, mark, showFrame, anim };
+  const motion = { MOTIONS, stride, remember, addMotion, needRig, setPose, plantFeet, bake, wipe, putKey, setMany, mark, showFrame, anim };
   return { motion, setSize: (n) => { outSize = n; }, saveMovie: async (size) => { if (size) outSize = size; await exportMP4(); return lastSaid; }, start: (n) => { if (!isOpen) open(true); tab = 'easy'; refresh(); return api.movie().start(n, kit); }, rebone, standing, holdPose, kit, valueAt: evalTrack, mark, showFrame, play: (on) => setPlaying(on === undefined ? !anim.playing : on), open, headFrame, atRest: (e, fn) => { if (e.kind === 'model') ensure(e); return e.bones && e.bones.length ? atRest(e, fn) : fn(); }, floorHeight, keyCamera, toolChanged, easy: () => { tab = 'easy'; refresh(); }, undo, sync: syncSnap, record, applyHip, refresh, drawOverlay, drawOnionSkin };
 };

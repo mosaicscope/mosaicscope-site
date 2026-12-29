@@ -112,6 +112,7 @@ window.StudioMocap = function (api) {
     if (roles.length && e.rig) K.bake(e, frames, roles, true, f => { const k = nearest(f); K.setPose(e, k.F); K.plantFeet(e, 0); });
     at = 0; faces.forEach(n => { at = 0; K.wipe([e.id + '|f|' + n], f0, end); frames.forEach(f => { const k = nearest(f); if (k.face) K.putKey(e.id + '|f|' + n, f, k.face[n], 'linear'); }); });
     at = 0; e.handTrack = frames.map(f => { const k = nearest(f); return { f, L: k.hands.L, R: k.hands.R }; });
+    if (roles.length && e.rig) K.remember(e, 'Captured ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), f0, Math.min(end, K.anim.frames));
     K.showFrame(f0);
     return { from: f0, to: Math.min(end, K.anim.frames), keys: frames.length };
   }

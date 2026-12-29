@@ -443,6 +443,7 @@ window.StudioHeads = function (api) {
     for (let i = 0; i < tris.length; i += 9) {
       const cx = (tris[i] + tris[i + 3] + tris[i + 6]) / 3 / half.x, cy = (tris[i + 1] + tris[i + 4] + tris[i + 7]) / 3 / half.y, cz = (tris[i + 2] + tris[i + 5] + tris[i + 8]) / 3 / half.z;
       if (!where(cx, cy, cz)) continue;
+      if (kind === 'beard' && Math.abs(cx) < 0.4 && cy > -0.69 && cy < -0.475 && cz > 0.3) continue;
       const a = [tris[i + 3] - tris[i], tris[i + 4] - tris[i + 1], tris[i + 5] - tris[i + 2]], b = [tris[i + 6] - tris[i], tris[i + 7] - tris[i + 1], tris[i + 8] - tris[i + 2]], nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0], l = Math.hypot(nx, ny, nz);
       if (l < 1e-12) continue;
       sum += l; sums.push(sum); pick.push([i, nx / l, ny / l, nz / l]);
@@ -458,7 +459,9 @@ window.StudioHeads = function (api) {
       const [i, nx, ny, nz] = pick[a];
       let u = rnd(q + 0.31), v = rnd(q + 0.77);
       if (u + v > 1) { u = 1 - u; v = 1 - v; }
-      const root = [0, 1, 2].map(k => tris[i + k] + (tris[i + 3 + k] - tris[i + k]) * u + (tris[i + 6 + k] - tris[i + k]) * v), X = root[0] / half.x, len = O.len * U * size * (0.75 + 0.5 * rnd(q + 0.5)) * (kind === 'beard' ? 1 - (O.chops ? 0.45 : 0.78) * sm(0.4, 0.8, Math.abs(X)) : 1), side = Math.sign(X + 0.18) || 1;
+      let root = [0, 1, 2].map(k => tris[i + k] + (tris[i + 3 + k] - tris[i + k]) * u + (tris[i + 6 + k] - tris[i + k]) * v), X = root[0] / half.x, len = O.len * U * size * (0.75 + 0.5 * rnd(q + 0.5)) * (kind === 'beard' ? 1 - (O.chops ? 0.45 : 0.78) * sm(0.4, 0.8, Math.abs(X)) : 1), side = Math.sign(X + 0.18) || 1;
+      const tash = kind === 'beard' && Math.abs(X) < 0.46 && root[1] / half.y > -0.5 && root[2] > 0.3 * half.z;
+      if (tash) len = Math.min(len, 0.045 * U * size);
       // The way it is combed: along the skin, away from the parting, then down
       // Under a hat only hair long enough to come out below it is needed
       if (extra.cap !== undefined && root[1] > extra.cap && (O.len < 0.6 || O.strip)) continue;
