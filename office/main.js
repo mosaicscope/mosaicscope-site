@@ -1,5 +1,5 @@
 // Mosaic Office shell: files, templates, opening anything, saving, cloud, sharing and live editing.
-import { el, ask, chooseFile, download, dataURL } from "./ui.js";
+import { el, ask, chooseFile, download, dataURL, chooseFiles } from "./ui.js";
 import { store } from "./store.js";
 import { newCode, cleanCode, keys, api, sync, seal, unseal } from "./cloud.js";
 import { sanitize } from "./sanitize.js";
@@ -8,6 +8,8 @@ import { mountWrite } from "./write.js";
 import { mountSheets } from "./sheets.js";
 import { mountSlides, newSlide, slideNode, THEMES } from "./slides.js";
 import { mountCalendar } from "./calendar.js";
+import { mountMail } from "./mail.js";
+import { toMbox } from "./mime.js";
 import { readAny, paragraphs, parseCsv, sheetFromRows, markdown } from "./formats.js";
 import { DECKS, DOCS, SHEETS } from "./templates.js";
 import { allTools, palette, show } from "./tools.js";
@@ -29,6 +31,7 @@ const APPS = {
   sheet: { name: "Sheets", what: "Spreadsheets", color: "#5fd08a", mount: mountSheets, empty: () => ({ sheets: [{ name: "Sheet1", cells: {} }], active: 0 }) },
   slides: { name: "Slides", what: "Presentations", color: "#ff8a5c", mount: mountSlides, empty: () => ({ slides: [newSlide("title")] }) },
   cal: { name: "Calendar", what: "Events and reminders", color: "#c58cff", mount: mountCalendar, empty: () => ({ events: [] }) },
+  mail: { name: "Mail", what: "Read, write and reply", color: "#4fd6d2", mount: mountMail, empty: () => ({ messages: [] }) },
 };
 const $ = (id) => document.getElementById(id);
 const view = $("view"), ribbon = $("ribbon"), title = $("title"), status = $("status"), panel = $("panel");
@@ -92,6 +95,7 @@ function scrubDoc() {
   else {
     if (current.type === "sheet") for (const s of d.sheets) for (const c of Object.values(s.cells)) { if (typeof c.v === "string" && !c.v.startsWith("=")) c.v = clean(c.v); }
     if (current.type === "slides") for (const s of d.slides) { for (const e of s.els) if (e.text) e.text = clean(e.text); if (s.notes) s.notes = clean(s.notes); }
+    if (current.type === "mail") for (const m of d.messages.filter((x) => x.folder === "drafts")) { m.subject = clean(m.subject); m.body = clean(m.body); }
     if (current.type === "cal") for (const e of d.events) { e.title = clean(e.title); if (e.notes) e.notes = clean(e.notes); }
     editor.refresh();
   }
@@ -189,6 +193,7 @@ async function downloadFile(id) {
   let blob, ext;
   if (doc.type === "write") { const box = el("div", { className: "page" }); box.innerHTML = sanitize(doc.data.html); blob = await toDocx(box, doc.data); ext = "docx"; }
   else if (doc.type === "slides") { blob = await toPptx(doc.data); ext = "pptx"; }
+  else if (doc.type === "mail") { blob = new Blob([toMbox(doc.data.messages)], { type: "application/mbox" }); ext = "mbox"; }
   else { blob = await toXlsx(doc.data); ext = "xlsx"; }
   download(doc.title.replace(/[\\/:*?"<>|]/g, " ").trim() + "." + ext, blob);
 }
@@ -228,7 +233,7 @@ async function autoReference() {
     claims.length ? [el("h3", {}, "Claims with no source. Read a source before citing it."), claims.map((c) => el("article", {}, el("p", {}, `“${c.claim.slice(0, 180)}”`), c.options.length ? c.options.map((o) => el("p", {}, el("a", { href: o.url, target: "_blank", rel: "noopener noreferrer" }, o.title), " ", el("button", { onclick: (e) => { atEnd(`<p>${esc(o.entry)}</p>`); e.target.textContent = "Added"; e.target.disabled = true; } }, "Add to end"))) : el("p", { className: "dim" }, "Nothing suitable found.")))] : null]);
 }
 const companion = assistant({ panel, getApi: () => editor?.api, getDoc: () => current, memory, tools: () => tools,
-  files: async () => (await store.all()).filter((d) => !d.deleted && d.data), create: createQuietly, openLink, downloadFile,
+  files: async () => (await flush(), await store.all()).filter((d) => !d.deleted && d.data), create: createQuietly, openLink, downloadFile,
   openFile: (id) => (location.hash = id) });
 companion.badge($("assist"));
 
@@ -419,6 +424,16 @@ async function importFiles(files) {
     try {
       const r = await readAny(f);
       if (r.backup) for (const d of r.backup) { if (APPS[d.type] && d.data) await store.put({ id: newId(), type: d.type, title: String(d.title), data: d.data, updated: Date.now(), rev: null, dirty: true }); }
+      else if (r.mail) {
+        const messages = r.mail.map((m) => ({ id: newId(), folder: "inbox", read: false, ...m }));
+        if (current?.type === "mail") { current.data.messages.push(...messages); changed(); await flush(); editor.refresh(); last = current; }
+        else {
+          const box = (await store.all()).find((d) => d.type === "mail" && !d.deleted && d.data) || { id: newId(), type: "mail", title: "My mail", data: { messages: [] }, rev: null };
+          box.data.messages.push(...messages);
+          last = { ...box, updated: Date.now(), dirty: true };
+          await store.put(last);
+        }
+      }
       else if (r.events) {
         last = { id: newId(), type: "cal", title: f.name.replace(/\.ics$/i, ""), data: { events: r.events.map((e) => ({ id: newId(), ...e })) }, updated: Date.now(), rev: null, dirty: true };
         await store.put(last);
@@ -463,9 +478,9 @@ async function home() {
   fill("");
   const card = (label, sub, onclick, color) => { const b = el("button", { onclick }, el("b", {}, label), sub); if (color) b.style.setProperty("--c", color); return b; };
   view.replaceChildren(el("div", { className: "home" },
-    el("div", { className: "new" }, Object.entries(APPS).map(([type, a]) => card("+ " + a.name, a.what, () => create(type, "Untitled " + { write: "document", sheet: "spreadsheet", slides: "presentation", cal: "calendar" }[type]).catch(fail), a.color)),
+    el("div", { className: "new" }, Object.entries(APPS).map(([type, a]) => card("+ " + a.name, a.what, () => create(type, "Untitled " + { write: "document", sheet: "spreadsheet", slides: "presentation", cal: "calendar", mail: "mailbox" }[type]).catch(fail), a.color)),
       card("Templates", `${DECKS.length} decks and more`, () => (location.hash = "templates"), "#f6b62c"),
-      card("Open anything", "Or drop files here", () => chooseFile("").then((f) => f && importFiles([f]))),
+      card("Open anything", "Or drop files here", () => chooseFiles("").then(importFiles).catch(fail)),
       card("From a link", "Open a file or page on the web", linkPrompt),
       card("Back up all", "Download every file", backup)),
     docs.length ? el("div", {}, el("input", { type: "search", placeholder: "Search names and contents", "aria-label": "Search files", oninput: (e) => fill(e.target.value) }),
@@ -544,8 +559,9 @@ async function routeTo(doc) {
   ribbon.hidden = title.hidden = $("toolsBtn").hidden = $("phone").hidden = $("dock").hidden = false;
   document.title = `${doc.title} · Mosaic ${app.name}`;
   title.value = doc.title;
-  editor = app.mount({ doc, view, ribbon, changed });
+  editor = app.mount({ doc, view, ribbon, changed, compose: (page) => { companion.detach(); corrector.detach(); if (page) { companion.attach(page); corrector.attach(page); } } });
   if (doc.type === "write") { companion.attach(editor.api.page); watch(editor.api.page); corrector.attach(editor.api.page); }
+  if (doc.type === "write" || doc.type === "mail") ribbon.append(correctSwitch());
   setTimeout(look, 800);
   // history.replaceState does not fire hashchange
 }
@@ -557,6 +573,14 @@ async function openShared(spec) {
   const d = await unseal(await importKey(key), out.blob);
   if (!APPS[d.type]) return home();
   await create(d.type, String(d.title).slice(0, 200) + " (shared copy)", d.data);
+}
+
+// auto-correct is one tap away wherever you type
+function correctSwitch() {
+  const b = el("button", { type: "button", onmousedown: (e) => e.preventDefault(), onclick: () => { setTyping({ level: typing.level === "off" ? "normal" : "off" }); if (editor?.api.page) corrector.attach(editor.api.page); paint(); } });
+  const paint = () => { b.textContent = "Auto-correct: " + (typing.level === "off" ? "off" : "on"); b.setAttribute("aria-pressed", typing.level !== "off"); };
+  paint();
+  return el("div", { className: "group" }, b);
 }
 
 /* ---------- what the tools need ---------- */
@@ -672,5 +696,6 @@ addEventListener("keydown", (e) => {
 // with a file open, look for the other device's changes every minute
 setInterval(() => document.visibilityState === "visible" && (current || Date.now() - lastSync > 300000) && !edited && scheduleSync(0), 60000);
 addEventListener("focus", () => Date.now() - lastSync > 10000 && scheduleSync(300));
-if (localStorage.getItem("mosaic-office-light")) document.body.classList.add("light");
+// follows the device unless you have chosen
+if ((localStorage.getItem("mosaic-office-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark") document.body.classList.add("dark");
 route().then(() => { scheduleSync(500); idle(() => catchUp().catch(() => {})); });

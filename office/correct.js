@@ -21,7 +21,7 @@ export function cost(typed, word, max = 2.6) {
       let v = Math.min(
         one[j] + (a === typed[i - 2] ? 0.5 : 1), // a key hit twice costs little
         row[j - 1] + (b === word[j - 2] ? 0.5 : b === "'" ? 0.2 : b === "e" && word[j] === "d" && j === m - 1 ? 0.4 : "aeiou".includes(b) ? 0.85 : 1), // missed double letters, apostrophes and vowels are common
-        one[j - 1] + (a === b ? 0 : near(a, b) ? 0.6 : "aeiou".includes(a) && "aeiou".includes(b) ? 0.7 : 1.1));
+        one[j - 1] + (a === b ? 0 : a === typed[i - 2] && b === word[j] ? 0.5 : near(a, b) ? 0.6 : "aeiou".includes(a) && "aeiou".includes(b) ? 0.7 : 1.1));
       if (two && j > 1 && a === word[j - 2] && typed[i - 2] === b) v = Math.min(v, two[j - 2] + 0.6);
       row.push(v);
       if (v < best) best = v;

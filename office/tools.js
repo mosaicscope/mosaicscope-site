@@ -68,7 +68,7 @@ export function allTools(env) {
   add("Listen and speak", "Dictate by voice", (api) => env.dictate(api));
 
   add("View", "Focus mode", () => document.body.classList.toggle("focus"));
-  add("View", "Light or dark screen", () => { document.body.classList.toggle("light"); localStorage.setItem("mosaic-office-light", document.body.classList.contains("light") ? "1" : ""); });
+  add("View", "Light or dark screen", () => { document.body.classList.toggle("dark"); localStorage.setItem("mosaic-office-theme", document.body.classList.contains("dark") ? "dark" : "light"); });
   add("View", "Full screen", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
   add("View", "Assistant panel", () => env.panel());
   add("View", "Open another file side by side", () => env.beside());

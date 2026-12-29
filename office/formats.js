@@ -1,4 +1,5 @@
 // "Open anything": turns any file into a document, spreadsheet, presentation or calendar events.
+import { readMail } from "./mime.js";
 import { unzip } from "./zip.js";
 import { esc, fromDocx, fromXlsx, fromPptx } from "./ooxml.js";
 import { addr, literal } from "./formula.js";
@@ -95,16 +96,6 @@ export function parseIcs(text) {
   }
   return events;
 }
-function mail(text) {
-  const [head, ...body] = text.replace(/\r/g, "").split("\n\n");
-  const header = (n) => new RegExp(`^${n}: (.*)$`, "mi").exec(head)?.[1] || "";
-  let content = body.join("\n\n");
-  const plain = /Content-Type: text\/plain[\s\S]*?\n\n([\s\S]*?)(?=\n--)/i.exec(content);
-  if (plain) content = plain[1];
-  content = content.replace(/=\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
-  return `<h2>${esc(header("Subject"))}</h2><p><b>From:</b> ${esc(header("From"))}<br><b>To:</b> ${esc(header("To"))}<br><b>Date:</b> ${esc(header("Date"))}</p>` + paragraphs(content);
-}
-
 const xmlDoc = (bytes) => new DOMParser().parseFromString(new TextDecoder().decode(bytes), "application/xml");
 const all = (n, name) => [...n.getElementsByTagNameNS("*", name)];
 async function openDocument(files, ext) {
@@ -178,6 +169,7 @@ export async function readAny(file) {
     const files = await unzip(file);
     return write(Object.keys(files).filter((f) => /\.x?html?$/i.test(f)).sort().map((f) => new TextDecoder().decode(files[f])).join('<hr class="break">'));
   }
+  if (ext === "eml" || ext === "mbox") return { mail: await readMail(file) };
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
     const files = await unzip(file);
@@ -201,7 +193,6 @@ export async function readAny(file) {
   if (ext === "html" || ext === "htm") return write(text);
   if (ext === "rtf" || text.startsWith("{\\rtf")) return write(paragraphs(rtfText(text)));
   if (ext === "ics") return { events: parseIcs(text) };
-  if (ext === "eml") return write(mail(text));
   if (ext === "srt" || ext === "vtt") return write(paragraphs(text.split("\n").filter((l) => !/^(\d+|WEBVTT|.*-->.*)\s*$/.test(l.trim())).join("\n")));
   if (ext === "vcf") return { type: "sheet", name, data: sheetFromRows([["Name", "Email", "Phone", "Organisation"], ...text.split(/END:VCARD/i).filter((c) => /FN/.test(c)).map((c) => ["FN", "EMAIL", "TEL", "ORG"].map((k) => new RegExp(`^${k}[^:\\n]*:(.*)$`, "mi").exec(c)?.[1]?.trim() || ""))]) };
   if (/\.(js|ts|py|java|c|cpp|cs|go|rs|rb|php|sh|sql|css|xml|yml|yaml|toml|ini|log|tex)$/i.test(file.name)) return write(`<pre>${esc(text)}</pre>`);

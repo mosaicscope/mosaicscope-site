@@ -44,6 +44,12 @@ export function chooseFile(accept) {
     i.click();
   });
 }
+export function chooseFiles(accept) {
+  return new Promise((done) => {
+    const i = el("input", { type: "file", accept, multiple: true, onchange: () => done([...i.files]) });
+    i.click();
+  });
+}
 export const dataURL = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
 export function download(name, blob) {
   const a = el("a", { href: URL.createObjectURL(blob), download: name.replace(/[\\/:*?"<>|]+/g, "-") });

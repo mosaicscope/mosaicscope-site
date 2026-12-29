@@ -39,6 +39,14 @@ Figures, observations and charts are calculated from your data. Commentary from 
 
 It looks in the open file, then its memory of your files (chunked, in this browser, size limit in Controls), then the web. Google's whole-web search API is closed, so web results come from Wikipedia, Crossref, your own SearXNG server, or Gemini's Google grounding.
 
+Orders run as background jobs, one after another, while you keep typing. `grocery list from all my recipes` reads every file with an ingredients list, adds up the amounts and groups them by aisle.
+
+## Mail
+Opens `.eml` and `.mbox`, shows messages as plain text, and writes replies with spell check and auto-correct. "Send with my mail app" hands the draft to your own mail program; long ones download as `.eml`. It does not connect to a mail server, so new mail does not arrive by itself.
+
+## Models tried
+Qwen2.5 0.5B and 1.5B Instruct (Q4) through `llama_cpp.server` on 4 CPU cores: rewrites and document questions answered in 1 to 3 s. The 0.5B model misstated figures, so sentences in model commentary that restate numbers or trends are dropped. The 1.5B model's report commentary did not finish inside the 10 s limit on that machine.
+
 ## Auto-correct
 Off until you turn it on in Controls. Runs in a background worker on this device; Ctrl+Z undoes a correction and it is not repeated. An optional spell server receives `{id, word}` over WebSocket and replies `{id, fix}`.
 

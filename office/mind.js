@@ -10,6 +10,7 @@ import { termsOf } from "./memory.js";
 export function docText(doc) {
   if (!doc) return "";
   const d = doc.data;
+  if (doc.type === "mail") return d.messages.map((m) => `${m.subject}\nFrom ${m.from} to ${m.to}\n${m.body}`).join("\n\n");
   if (doc.type === "write") return String(d.html || "").replace(/<\/(p|h\d|li|tr|div|blockquote)>|<br\s*\/?>/gi, "\n").replace(/<\/t[dh]>/gi, " ").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\n{2,}/g, "\n").trim();
   if (doc.type === "sheet") return d.sheets.map((s) => { const rows = {}; for (const [a, c] of Object.entries(s.cells)) { const row = a.replace(/^[A-Z]+/, ""); (rows[row] ||= []).push(`${a}: ${c.v}`); } return `${s.name}\n${Object.values(rows).map((r) => r.join(", ")).join("\n")}`; }).join("\n");
   if (doc.type === "slides") return d.slides.map((s, i) => [`Slide ${i + 1}`, ...s.els.map((e) => e.text).filter(Boolean), s.notes].filter(Boolean).join("\n")).join("\n");

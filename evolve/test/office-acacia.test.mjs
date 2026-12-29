@@ -56,7 +56,7 @@ test("the chat box makes files, follows up and leaves questions alone", async ()
 
 test("auto-correct fixes fast typing, leaves good words and learns from undo", () => {
   const c = corrector(tiers);
-  const cases = { teh: "the", recieve: "receive", becuase: "because", wrok: "work", hwo: "how", tomorow: "tomorrow", helllo: "hello", freind: "friend", thequick: "the quick", Thier: "Their", dont: "don't", jumpd: "jumped", wnated: "wanted", brwon: "brown" };
+  const cases = { teh: "the", recieve: "receive", becuase: "because", wrok: "work", hwo: "how", tomorow: "tomorrow", helllo: "hello", freind: "friend", thequick: "the quick", Thier: "Their", dont: "don't", jumpd: "jumped", wnated: "wanted", brwon: "brown", wiil: "will" };
   for (const [typed, want] of Object.entries(cases)) assert.equal(c.fix(typed, "strong"), want, typed);
   for (const keep of ["the", "work", "NASA", "iPhone", "Priya2", "form"]) assert.equal(c.fix(keep, "strong"), null, keep);
   assert.equal(c.fix("wrok", "off"), null);
@@ -83,4 +83,9 @@ test("opening links needs a signed-in user and refuses private addresses", async
   const ok = await call(token, "https://a.com/f.csv", async () => new Response("a,b", { headers: { "Content-Type": "text/html" } }));
   assert.equal(ok.headers.get("Content-Type"), "application/octet-stream");
   assert.equal((await call(token, "https://a.com/r", async () => new Response(null, { status: 302, headers: { Location: "https://127.0.0.1/" } }))).status, 400);
+});
+
+test("model commentary that restates figures is dropped", async () => {
+  const { safeCommentary } = await import("../../office/acacia.js");
+  assert.equal(safeCommentary("The highest value was in January at 40. Demand may be seasonal. Sales fell. Check whether a promotion ran."), "Demand may be seasonal. Check whether a promotion ran.");
 });

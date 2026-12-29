@@ -2,7 +2,8 @@
 // something looked up, or something changed, and remembers what you were just talking about.
 import { findTable, sheetRows, analyseTable } from "./data.js";
 import { chartImage } from "./charts.js";
-import { dataReport, dataDeck, dataSheet, textDeck, textReport } from "./compose.js";
+import { dataReport, dataDeck, dataSheet, textDeck, textReport, groceryDoc } from "./compose.js";
+import { looksLikeRecipe } from "./grocery.js";
 import { respond, docText, understand } from "./mind.js";
 import { think } from "./brain.js";
 import { askAI, controls } from "./ai.js";
@@ -23,6 +24,7 @@ export function intent(request) {
   if (url && /^(open|import|pull|load|get|fetch|download)\b/i.test(t)) return { kind: "open", url: url.replace(/[).,]+$/, "") };
   // "how do I make a chart" is a question about the app, not an order
   if (/^(how|why|what is|what's a|can you explain)\b/i.test(t) && !/\b(stands out|in (this|my) data)\b/i.test(t)) return { kind: "ask" };
+  if (/\b(grocery|groceries|shopping)\b/i.test(t) && /\b(list|make|need|get|from)\b/i.test(t)) return { kind: "grocery", deck: /\b(power ?point|slides?|deck|presentation)\b/i.test(t) };
   const wanted = KINDS.filter(([, re]) => re.test(t)).map(([k]) => k);
   if (wanted.length && (MAKE.test(t) || findTable(t))) {
     const made = wanted.filter((k) => ["slides", "report", "sheet"].includes(k));
@@ -64,9 +66,14 @@ export async function findSource(request, { doc, selection = "", text = "", memo
   return state.source || null;
 }
 
+// Small models misread figures, so anything that restates a number or a trend is dropped:
+// those are already calculated above. Only the model's ideas about causes and checks are kept.
+const CLAIM = /\d|\b(highest|lowest|peak|maximum|minimum|most|least|average|total|increas\w*|decreas\w*|rose|risen|rising|fell|fall(?:ing|en)?|declin\w*|grew|grow(?:ing|th|n)?|drop\w*|doubl\w*|half)\b/i;
+export const safeCommentary = (text) => text.split(/\n+/).map((p) => (p.match(/[^.!?]+[.!?]+/g) || []).filter((s) => !CLAIM.test(s)).join("").trim()).filter(Boolean).join("\n");
+
 async function commentary(source) {
   if (controls.brain === "builtin") return "";
-  try { return (await askAI("custom", analyseTable(source.rows).observations.join("\n"), { instruction: "In two short paragraphs, say what these observations could mean and what to check next. Do not add any number that is not listed.", signal: AbortSignal.timeout((+controls.budget || 10) * 1000) })).text; }
+  try { return safeCommentary((await askAI("custom", analyseTable(source.rows).observations.join("\n"), { instruction: "In two short paragraphs, say what these observations could mean and what to check next. Do not add any number that is not listed.", signal: AbortSignal.timeout((+controls.budget || 10) * 1000) })).text); }
   catch { return ""; }
 }
 
@@ -104,6 +111,29 @@ async function make(outputs, request, env, state) {
   return { text: [files.length && `Done. I made ${files.map((f) => `${{ slides: "a presentation", write: "a report", sheet: "a spreadsheet" }[f.type]} “${f.title}”`).join(" and ")} from ${source.name}.`, ...notes].filter(Boolean).join("\n\n"), made, sources: source.sources || [], understood: "make " + outputs.join(" and ") };
 }
 
+// every recipe you have: typed, selected, open, and in your files
+async function grocery(request, what, env) {
+  env.onStep?.("Reading your recipes…");
+  const found = [], seen = new Set();
+  const add = (title, text) => { const key = text.trim(); if (!seen.has(key) && looksLikeRecipe(text)) { seen.add(key); found.push({ title, text }); } };
+  const pasted = request.split("\n").slice(1).join("\n");
+  add("what you pasted", pasted);
+  if (env.selection) add("your selection", env.selection);
+  if (!found.length) {
+    let n = 0;
+    for (const d of await (env.files?.() || [])) {
+      if (++n % 20 === 0) await new Promise((ok) => setTimeout(ok));
+      if (d.title !== "Grocery list" && d.type !== "mail") add(d.title, docText(d));
+    }
+    if (env.doc && env.doc.title !== "Grocery list") add(env.doc.title, env.text || docText(env.doc));
+  }
+  if (!found.length) return { text: "I could not find a recipe. Open or drop your recipe files (or paste them here); each needs its ingredients, ideally under an “Ingredients” heading.", understood: "grocery list" };
+  const list = groceryDoc(found);
+  const made = [{ id: await env.create("write", list.title, list.data), type: "write", title: list.title }];
+  if (what.deck) { const deck = textDeck(list.text.replace(/☐ /g, ""), "Grocery list"); made.push({ id: await env.create("slides", deck.title, deck.data), type: "slides", title: deck.title }); }
+  return { text: `${list.count} items from ${list.used.length} recipe${list.used.length === 1 ? "" : "s"}: ${list.used.join(", ")}.${list.skipped.length ? ` No ingredients found in: ${list.skipped.join(", ")}.` : ""}\n\n${list.text}`, made, understood: "grocery list" };
+}
+
 // a follow-up like "and when is it?" only makes sense with the question before it
 const followUp = (request, history) => {
   const last = [...history].reverse().find((m) => m.role === "you");
@@ -113,6 +143,7 @@ const followUp = (request, history) => {
 export async function command(request, env, state) {
   const what = intent(request), history = state.history || [];
   if (what.kind === "open") { await env.openLink(what.url); return { text: "Opened it here.", understood: "open a link" }; }
+  if (what.kind === "grocery") return grocery(request, what, env);
   if (what.kind === "make") return make(what.outputs, request, env, state);
   const last = [...history].reverse().find((m) => m.role === "acacia");
   if (what.kind === "revise" && last) {
@@ -129,4 +160,4 @@ const KEY = "mosaic-office-chat";
 export function loadChat() {
   try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; }
 }
-export const saveChat = (history) => { try { localStorage.setItem(KEY, JSON.stringify(history.slice(-60).map(({ busy, made, ...m }) => ({ ...m, made: made?.filter((x) => x.id) })))); } catch { /* storage full */ } };
+export const saveChat = (history) => { try { localStorage.setItem(KEY, JSON.stringify(history.slice(-60).map(({ busy, made, ...m }) => ({ ...m, ...(busy ? { text: "This was interrupted before it finished. Ask me again.", failed: true } : {}), made: made?.filter((x) => x.id) })))); } catch { /* storage full */ } };

@@ -177,22 +177,32 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
   /* AI */
   // the chat: every question and order goes through here
   const say = (message) => { history.push(message); history = history.slice(-60); saveChat(history); };
-  async function converse(request) {
+  // every order is its own background job, so you can keep typing and ask for the next thing
+  let queue = Promise.resolve();
+  function converse(request) {
     open("ai");
     request = request.trim();
-    if (!request || busy) return;
-    const api = getApi(), picked = api?.selection() || "";
-    const before = [...history];
+    if (!request) return;
+    const api = getApi(), picked = api?.selection() || "", doc = getDoc(), text = api?.text() || "";
+    const before = history.filter((m) => !m.busy);
     say({ role: "you", text: request });
-    draft = ""; busy = "Reading…"; draw();
-    await new Promise((ok) => setTimeout(ok));
-    const onStep = (s) => { busy = s; draw(); };
-    try {
-      chat.history = before;
-      const r = await command(request, { doc: getDoc(), text: api?.text() || "", selection: picked, tools: [...(api?.tools || []).map(([group, name]) => ({ group, name })), ...tools()], memory, files, create, openLink, onStep }, chat);
-      say({ role: "acacia", ...r, picked: r.replaces ? picked : "" });
-    } catch (e) { say({ role: "acacia", text: e.message, failed: true }); }
-    busy = ""; draw();
+    const job = { role: "acacia", busy: "Waiting its turn…", text: "" };
+    say(job); draft = ""; draw();
+    const run = async () => {
+      const onStep = (s) => { job.busy = s; draw(); };
+      onStep("Working…");
+      await new Promise((ok) => setTimeout(ok));
+      let result;
+      try {
+        chat.history = before;
+        const r = await command(request, { doc, text, selection: picked, tools: [...(api?.tools || []).map(([group, name]) => ({ group, name })), ...tools()], memory, files, create, openLink, onStep }, chat);
+        result = { ...r, picked: r.replaces ? picked : "" };
+      } catch (e) { result = { text: e.message, failed: true }; }
+      delete job.busy; Object.assign(job, result); saveChat(history); draw();
+      if (panel.hidden) badge?.classList.add("new");
+    };
+    // jobs run in order, so "now put that in slides" always has its "that"
+    return (queue = queue.then(run));
   }
   // the quick buttons work on the selection, or the whole file
   async function ai(api, task, instruction = "") {
@@ -270,6 +280,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
   }
   function message(m) {
     if (m.role === "you") return el("div", { className: "mine" }, m.text);
+    if (m.busy) return el("div", { className: "bot" }, el("p", { className: "dim busy" }, m.busy));
     const rate = (good) => async (e) => { const box = e.target.parentElement; await feedback(memory, m, good); box.replaceChildren(el("span", { className: "dim" }, good ? "Saved. I will remember this answer." : "Noted. I will trust those sources less.")); };
     const api = getApi();
     return el("div", { className: "bot" },
@@ -287,6 +298,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     if (settings) return controlsView();
     const q = el("textarea", { rows: 2, placeholder: `Ask ${controls.name}: “slides from Jan 40, Feb 55, Mar 70”`, "aria-label": "Ask " + controls.name, oninput: () => (draft = q.value), onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); converse(q.value); } } });
     q.value = draft;
+    if (document.activeElement?.getAttribute("aria-label") === "Ask " + controls.name) queueMicrotask(() => { q.focus(); q.setSelectionRange(draft.length, draft.length); });
     const go = (task) => () => (getApi() ? ai(getApi(), task, q.value) : converse(q.value || task));
     const log = el("div", { className: "log", "aria-live": "polite" }, history.length ? history.map(message) : el("p", { className: "dim" }, `Hello. I can answer questions about your files and the web, and build slides, reports, sheets and charts from your figures.`), busy ? el("p", { className: "dim busy" }, busy) : null);
     queueMicrotask(() => (log.scrollTop = log.scrollHeight));

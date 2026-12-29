@@ -1,1 +1,1 @@
-{ "name": "Mosaic Office", "short_name": "Office", "start_url": "/office/", "scope": "/office/", "display": "standalone", "background_color": "#0e0b0a", "theme_color": "#0e0b0a", "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{ "name": "Mosaic Office", "short_name": "Office", "start_url": "/office/", "scope": "/office/", "display": "standalone", "background_color": "#ffffff", "theme_color": "#ffffff", "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }

@@ -7,6 +7,7 @@ import { sheetFromRows, looksNumeric } from "./formats.js";
 import { sentences, digest } from "./read.js";
 import { summarise } from "./brain.js";
 import { keywords } from "./writing.js";
+import { groceryList } from "./grocery.js";
 
 const tableHtml = (head, body) => `<table><tbody><tr>${head.map((h) => `<td><b>${esc(h)}</b></td>`).join("")}</tr>${body.slice(0, 200).map((r) => `<tr>${r.map((c) => `<td>${esc(c) || "<br>"}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 const list = (items) => `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
@@ -68,4 +69,12 @@ export function dataSheet(rows, title) {
   // our own totals are formulas; anything that arrived in the data stays plain text
   if (a.head.length <= 26 && a.series.length) total.forEach((v, i) => v && (data.sheets[0].cells[String.fromCharCode(65 + i) + (n + 2)] = { v }));
   return { title, data, observations: a.observations };
+}
+
+export function groceryDoc(recipes) {
+  const g = groceryList(recipes);
+  const line = (i) => `☐ ${i.amount ? i.amount + " " : ""}${i.name}`;
+  return { title: "Grocery list", ...g,
+    data: { html: `<h1>Grocery list</h1><p><i>${g.count} items from ${esc(g.used.join(", "))}.</i></p>${g.aisles.map((a) => `<h2>${a.aisle}</h2>${a.items.map((i) => `<p>${esc(line(i))}</p>`).join("")}`).join("")}` },
+    text: g.aisles.map((a) => a.aisle + "\n" + a.items.map(line).join("\n")).join("\n\n") };
 }
