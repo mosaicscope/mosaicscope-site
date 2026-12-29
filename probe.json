@@ -1,7 +1,7 @@
 {
- "at": 1798517032151,
+ "at": 1798517323060,
  "target": "https://mosaicscope.pages.dev",
- "sha": "49cbc5a4b4d2bdf9f3414f197f10a8c2f9842a3d",
+ "sha": "5a8868a67144e1a5427f9d35a91ec2ac476080f9",
  "results": [
   {
    "page": "/",
@@ -22,23 +22,29 @@
      "own": false
     }
    ],
-   "failed": [],
-   "requests": 131,
-   "bytes": 2783,
-   "ownBytes": 334,
-   "thirdParty": 107,
+   "failed": [
+    {
+     "url": "https://scontent-sjc6-1.cdninstagram.com/o1/v/t2/f2/m86/AQPrVyeK9HHXQWtVpDDZ0g-o_NXWHpxb1-GQeJNN06hO833Qo7zWB9ya23nNr0nA",
+     "own": false,
+     "why": "net::ERR_ABORTED"
+    }
+   ],
+   "requests": 127,
+   "bytes": 3763,
+   "ownBytes": 333,
+   "thirdParty": 103,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 317,
-    "loadMs": 1050,
-    "lcpMs": 640,
-    "cls": 0.155,
-    "tbtMs": 249,
-    "longTasks": 3,
-    "heapMB": 18.4,
-    "domNodes": 1580,
+    "domContentLoadedMs": 420,
+    "loadMs": 519,
+    "lcpMs": 1052,
+    "cls": 0.152,
+    "tbtMs": 487,
+    "longTasks": 4,
+    "heapMB": 26.3,
+    "domNodes": 1514,
     "renderBlocking": 8,
-    "resourceEntries": 37,
+    "resourceEntries": 36,
     "screens": 10.9
    },
    "ui": {
@@ -144,21 +150,27 @@
      "own": false
     }
    ],
-   "failed": [],
-   "requests": 139,
-   "bytes": 3848,
-   "ownBytes": 334,
-   "thirdParty": 115,
+   "failed": [
+    {
+     "url": "https://scontent-sjc6-1.cdninstagram.com/o1/v/t2/f2/m86/AQPrVyeK9HHXQWtVpDDZ0g-o_NXWHpxb1-GQeJNN06hO833Qo7zWB9ya23nNr0nA",
+     "own": false,
+     "why": "net::ERR_ABORTED"
+    }
+   ],
+   "requests": 142,
+   "bytes": 3847,
+   "ownBytes": 333,
+   "thirdParty": 118,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 233,
-    "loadMs": 290,
-    "lcpMs": 244,
-    "cls": 0.096,
-    "tbtMs": 245,
-    "longTasks": 3,
-    "heapMB": 9.5,
-    "domNodes": 2022,
+    "domContentLoadedMs": 357,
+    "loadMs": 1866,
+    "lcpMs": 368,
+    "cls": 0.1,
+    "tbtMs": 572,
+    "longTasks": 5,
+    "heapMB": 14.5,
+    "domNodes": 1896,
     "renderBlocking": 8,
     "resourceEntries": 37,
     "screens": 10.1
@@ -278,9 +290,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 147,
-    "loadMs": 147,
-    "lcpMs": 148,
+    "domContentLoadedMs": 570,
+    "loadMs": 570,
+    "lcpMs": 572,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -325,9 +337,9 @@
    "thirdParty": 2,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 120,
-    "loadMs": 120,
-    "lcpMs": 84,
+    "domContentLoadedMs": 153,
+    "loadMs": 153,
+    "lcpMs": 132,
     "cls": 0,
     "tbtMs": 0,
     "longTasks": 0,
@@ -366,10 +378,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 152,
-    "loadMs": 193,
-    "lcpMs": 160,
-    "cls": 0.013,
+    "domContentLoadedMs": 249,
+    "loadMs": 327,
+    "lcpMs": 272,
+    "cls": 0.007,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -407,9 +419,9 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 169,
-    "loadMs": 207,
-    "lcpMs": 192,
+    "domContentLoadedMs": 195,
+    "loadMs": 277,
+    "lcpMs": 224,
     "cls": 0.147,
     "tbtMs": 0,
     "longTasks": 0,
@@ -489,84 +501,84 @@
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 390,
-   "ms": 2046,
+   "ms": 2243,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 390,
-   "ms": 1835,
+   "ms": 1487,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 390,
-   "ms": 1964,
+   "ms": 2302,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 390,
-   "ms": 1785,
+   "ms": 1374,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 390,
-   "ms": 2260,
+   "ms": 1970,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 390,
-   "ms": 988,
+   "ms": 1106,
    "status": "pass"
   },
   {
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 1280,
-   "ms": 2600,
+   "ms": 3137,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 1280,
-   "ms": 1940,
+   "ms": 2586,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 1280,
-   "ms": 1564,
+   "ms": 2636,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 1280,
-   "ms": 1960,
+   "ms": 2371,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 1280,
-   "ms": 1846,
+   "ms": 2097,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 1280,
-   "ms": 961,
+   "ms": 1049,
    "status": "pass"
   }
  ]
