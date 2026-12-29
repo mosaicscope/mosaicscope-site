@@ -26,8 +26,11 @@ window.StudioPortraits = function (api) {
   const looks = el('div', 'chips'); Object.entries(LOOKS).forEach(([name, o]) => looks.append(button(name, () => { Object.assign(SET, { back: '#56606c', turn: 12, height: 0, zoom: 1 }, o); Object.entries(inputs).forEach(([k, i]) => { i.value = SET[k]; }); draw(); }, 'btn small')));
   const more = el('details', 'sec'), sum = el('summary'), body = el('div', 'sec-body stack'); sum.append(el('h3', '', 'Fine tune the portrait'));
   body.append(control('Background', 'back'), control('Turn the camera', 'turn', -80, 80, 1), control('Camera height', 'height', -2, 2, 0.05), control('Zoom', 'zoom', 0.6, 2.2, 0.05)); more.append(sum, body);
+  const hands = el('div', 'grid2');
+  [['L', 'Left hand'], ['R', 'Right hand']].forEach(([side, label]) => { const w = el('label', 'fld', label), s = el('select', 'field'); ['Moves by itself', ...Object.keys(window.StudioBody.HANDS)].forEach(n => { const o = el('option', '', n); o.value = n; s.append(o); }); s.setAttribute('aria-label', label);
+    s.addEventListener('change', () => { const e = current(); if (!e || !e.bodyRig) return say('This one is a head only. Characters from a movie scene have hands.'); e.bodyRig.B['hand' + side] = e.body['hand' + side] = s.value; window.StudioBody.update(e.bodyRig, true); api.redraw(); say(label + ': ' + s.value.toLowerCase() + '.'); }); w.append(s); hands.append(w); });
   who.addEventListener('change', () => { api.state.sel3D = who.value; draw(); });
-  box.body.append(news, who, view, looks, more,
+  box.body.append(news, who, view, looks, more, hands,
     grid(button('Change the face', need(e => { box.d.close(); api.faces().open(e); }), 'btn block'), button('Shape the face by hand', need(() => { box.d.close(); api.tool('three'); document.getElementById('btnPull').click(); }), 'btn block')),
     el('h4', '', 'Put them in'),
     grid(button('My show', need(e => say(api.show.hire())), 'btn block'), button('The video', need(async (e) => { const blob = await (await fetch(view.src)).blob(); api.editor.open(); await api.editor.add([new File([blob], e.name + '.jpg', { type: 'image/jpeg' })]); box.d.close(); }), 'btn block'),

@@ -139,7 +139,7 @@ window.StudioBody = (function () {
         g = smin(g, rod(x, y, z, add(mF, a, -0.25), add(mF, a, 0.55), (0.255 + 0.05 * m) * fa, (0.2 + 0.03 * m) * fa), 0.2);
         // The palm is flat: thin along n, wide along t
         const rx = x - palm[0], ry = y - palm[1], rz = z - palm[2], u = rx * a[0] + ry * a[1] + rz * a[2], w = rx * n[0] + ry * n[1] + rz * n[2];
-        if (u > -1.2) { g = smin(g, egg(u, w, rz, 0, 0, 0, 0.46 * hs, 0.155 * hs, 0.35 * hs), 0.16); let h = 1e3; for (const [p, q, r0, r1] of px > 0 ? HL : HR) h = Math.min(h, rod(x, y, z, p, q, r0, r1)); g = smin(g, h, 0.07); }
+        if (u > -1.2) { g = smin(g, egg(u, w, rz, 0, 0, 0, 0.46 * hs, 0.155 * hs, 0.35 * hs), 0.16); let h = 1e3; for (const [p, q, r0, r1] of px > 0 ? HL : HR) h = Math.min(h, rod(x, y, z, p, q, r0, r1)); if (px > 0 ? gripL : gripR) g = smin(g, h, 0.07); }
         d = smin(d, g, 0.3);
       }
       return d;
@@ -228,14 +228,37 @@ window.StudioBody = (function () {
   }
 
   /* ---------------------------------------------------------------- MAKE */
+  function dressFingers(T3, fingers, at, mesh, mat, head, grip) {
+    const flesh = mat.clone(); flesh.vertexColors = false; flesh.normalMap = null; flesh.color = new T3.Color(head.skin).lerp(new T3.Color('#b5432f'), 0.05);
+    const knuckle = flesh.clone(); knuckle.color = new T3.Color(head.skin).lerp(new T3.Color('#b5432f'), 0.17);
+    const nail = new T3.MeshPhysicalMaterial({ color: new T3.Color(head.skin).lerp(new T3.Color('#ffc9c2'), 0.45), roughness: 0.25, clearcoat: 0.6 });
+    const ball = new T3.SphereGeometry(1, 16, 12), up = new T3.Vector3(0, 1, 0);
+    fingers.forEach(f => {
+      if (grip[f.side]) return;
+      const d = new T3.Vector3(f.q[0] - f.p[0], f.q[1] - f.p[1], f.q[2] - f.p[2]), len = d.length(); d.normalize();
+      const thumb = f.name === 'Thumb', r0 = f.r * [1.08, 0.94, 0.82][f.k], r1 = f.r * (thumb ? [0.9, 0.78][f.k] : [0.92, 0.8, 0.66][f.k]), turn = new T3.Quaternion().setFromUnitVectors(up, d);
+      const add = (geo, m, x, y, z, sx, sy, sz, q, name) => { const o = new T3.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); if (q) o.quaternion.copy(q); o.castShadow = o.receiveShadow = true; o.name = name; o.userData = { decal: true, part: 'body' }; f.bone.add(o); return o; };
+      add(new T3.CylinderGeometry(r1, r0, len, 16, 1, true), flesh, d.x * len / 2, d.y * len / 2, d.z * len / 2, 1, 1, 1, turn, 'finger');
+      f.knuckle = add(ball, f.k ? flesh : knuckle, 0, 0, 0, r0 * 1.03, r0 * 1.03, r0 * 1.03, null, 'knuckle'); f.size = r0 * 1.03;
+      if (f.last) {
+        add(ball, flesh, d.x * len, d.y * len, d.z * len, r1, r1, r1, null, 'tip');
+        const back = new T3.Vector3(...f.back); back.addScaledVector(d, -back.dot(d)).normalize();
+        const face = new T3.Quaternion().setFromRotationMatrix(new T3.Matrix4().makeBasis(new T3.Vector3().crossVectors(d, back), d, back));
+        add(ball, nail, d.x * len * 0.72 + back.x * r1 * 0.82, d.y * len * 0.72 + back.y * r1 * 0.82, d.z * len * 0.72 + back.z * r1 * 0.82, r1 * 0.68, len * 0.3, r1 * 0.3, face, 'nail');
+      }
+      // the pad of muscle at the base of the thumb
+      if (thumb && !f.k) f.pad = add(ball, flesh, d.x * len * 0.3, d.y * len * 0.3, d.z * len * 0.3, r0 * 1.25, len * 0.46, r0 * 1.05, turn, 'thenar');
+      if (f.pad) f.padSize = f.pad.scale.clone();
+    });
+  }
   // where each finger's joints are, the same sums the hand's shape is made from
   function fingerChains(P, B) {
     const { W, a, n, t } = P, hs = 1 + 0.3 * (B.hands || 0), unit3 = (v) => { const l = Math.hypot(...v) || 1; return v.map(c => c / l); }, cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], out = [];
-    for (let k = 0; k < 4; k++) { let p = add(add(W, a, 0.74 - (k === 3 ? 0.07 : 0)), t, 0.255 - 0.17 * k), ang = 0; const L = [0.95, 1.06, 1, 0.8][k], bend = [0.14 + 0.05 * k, 0.26 + 0.05 * k, 0.2], seg = [];
-      [0.34, 0.25, 0.2].forEach((s, q) => { ang += bend[q]; const d = [0, 1, 2].map(i => a[i] * Math.cos(ang) + n[i] * Math.sin(ang)), e = add(p, d, s * L * hs); seg.push([p, e]); p = e; });
-      out.push({ name: ['Index', 'Middle', 'Ring', 'Pinky'][k], seg, r: 0.095 * hs, axis: cross(a, n) }); }
+    for (let k = 0; k < 4; k++) { let p = add(add(W, a, 0.7 - (k === 3 ? 0.08 : 0)), t, 0.29 - 0.195 * k), ang = 0; const L = [0.96, 1.07, 1.0, 0.82][k], bend = [0.1 + 0.03 * k, 0.2 + 0.03 * k, 0.16], seg = [], fan = [0.085, 0.02, -0.04, -0.12][k];
+      [0.34, 0.25, 0.2].forEach((s, q) => { ang += bend[q]; const d = unit3([0, 1, 2].map(i => a[i] * Math.cos(ang) + n[i] * Math.sin(ang) + t[i] * fan)), e = add(p, d, s * L * hs); seg.push([p, e]); p = e; });
+      out.push({ name: ['Index', 'Middle', 'Ring', 'Pinky'][k], seg, r: (k === 3 ? 0.079 : 0.093) * hs, axis: cross(a, n), back: n.map(c => -c) }); }
     const b = add(add(add(W, a, 0.2), t, 0.2), n, 0.04), d1 = unit3([a[0] * 0.72 + n[0] * 0.2, a[1] * 0.72 + n[1] * 0.2, 0.62]), m1 = add(b, d1, 0.4), d2 = unit3([a[0] * 0.95 + n[0] * 0.25, a[1] * 0.95 + n[1] * 0.25, 0.25]);
-    out.push({ name: 'Thumb', seg: [[b, m1], [m1, add(m1, d2, 0.3)]], r: 0.12, axis: cross(d1, n) });
+    out.push({ name: 'Thumb', seg: [[b, m1], [m1, add(m1, d2, 0.3)]], r: 0.122 * hs, axis: cross(d1, n), back: n.map(c => -c) });
     return out;
   }
   // how far each finger is closed: thumb, index, middle, ring, little (0 open, 1 tight; below 0 straighter than rest)
@@ -252,7 +275,7 @@ window.StudioBody = (function () {
     const chains = fingerChains(P, B), fingers = [];
     ['L', 'R'].forEach((side) => { const s = side === 'L' ? 1 : -1, flip = (p) => [p[0] * s, p[1], p[2]];
       chains.forEach(ch => { let parent = by[side + 'Hand'], from = at[side + 'Hand']; ch.seg.forEach(([p, q], k) => { const bone = new T3.Bone(), here = flip(p); bone.name = side + 'Finger' + ch.name + (k + 1); bone.position.set(here[0] - from[0], here[1] - from[1], here[2] - from[2]); parent.add(bone); parent = bone; from = here;
-        fingers.push({ bone, side, name: ch.name, k, p: here, q: flip(q), r: ch.r, axis: new T3.Vector3(ch.axis[0], ch.axis[1] * s, ch.axis[2] * s).normalize(), at: names.length + fingers.length }); }); }); });
+        fingers.push({ bone, side, name: ch.name, k, p: here, q: flip(q), r: ch.r, back: [ch.back[0] * s, ch.back[1], ch.back[2]], last: k === ch.seg.length - 1, axis: new T3.Vector3(ch.axis[0], ch.axis[1] * s, ch.axis[2] * s).normalize(), at: names.length + fingers.length }); }); }); });
     fingers.forEach(f => bones.push(f.bone));
     // How much each bone moves each point: nearest bones win, and left never moves right
     const seg = { hips: [J.hips, add(J.hips, [0, 0.8, 0], 1), 1.05], spine: [add(J.spine, [0, 0.15, 0], 1), add(J.chest, [0, -0.35, 0], 1), 1], chest: [add(J.chest, [0, 0.3, 0], 1), [0, P.T(-2.6), -0.34], 1.12], neck: [[0, -1.75, -0.33], [0, -1.2, -0.26], 0.42], LArm: [add(S, P.a, 0.25), add(E, P.a, -0.18), 0.4], LFore: [add(E, P.a, 0.18), add(W, P.a, -0.12), 0.27], LHand: [add(W, P.a, 0.12), add(W, P.a, 1.4), 0.25], LThigh: [add(hip, [0, -0.45, 0], 1), add(knee, [0, 0.25, 0], 1), 0.55], LShin: [add(knee, [0, -0.25, 0], 1), add(ank, [0, 0.18, 0], 1), 0.33], LFoot: [add(ank, [0, -0.2, 0], 1), [ank[0], P.floor + 0.15, ank[2] + 1.2], 0.28] };
@@ -262,13 +285,6 @@ window.StudioBody = (function () {
       for (const r in seg) for (const s of r[0] === 'L' ? [1, -1] : [0]) { const [p, q, rad] = seg[r], d = Math.max(0.02, rod(s ? x * s : x, y, z, p, q, 0, 0) / rad), w = Math.pow(d, -7) * (s ? sm(-0.12, 0.12, x * s) : 1); c.push([names.indexOf(s < 0 ? 'R' + r.slice(1) : r), w]); }
       c.sort((a, b) => b[1] - a[1]); const sum = c[0][1] + c[1][1] + c[2][1] + c[3][1];
       for (let k = 0; k < 4; k++) { SI[i * 4 + k] = c[k][0]; SW[i * 4 + k] = c[k][1] / sum; }
-      // a point on a finger belongs to that finger, shared with the joint before it near the knuckle
-      let best = null, near = 1e9, along = 0;
-      for (const f of fingers) { const d = [0, 1, 2].map(q => f.q[q] - f.p[q]), v = [x - f.p[0], y - f.p[1], z - f.p[2]], t = clamp((v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), 0, 1), far = Math.hypot(v[0] - d[0] * t, v[1] - d[1] * t, v[2] - d[2] * t); if (far < f.r * 1.7 && far < near) { near = far; best = f; along = t; } }
-      if (best && (best.k || along > 0.05)) {
-        const before = best.k ? best.at - 1 : names.indexOf(best.side + 'Hand'), w = clamp(0.5 + along * 1.8, 0, 1);
-        SI[i * 4] = best.at; SW[i * 4] = w; SI[i * 4 + 1] = before; SW[i * 4 + 1] = 1 - w; SW[i * 4 + 2] = SW[i * 4 + 3] = 0;
-      }
     }
     // Skin colour: redder at the knuckles, elbows and knees, never quite even
     const col = new Float32Array(n * 3), sk = new T3.Color(head.skin), red = new T3.Color('#b5432f'), c = new T3.Color();
@@ -291,6 +307,7 @@ window.StudioBody = (function () {
     const geo = new T3.BufferGeometry(), I = []; for (let i = 0; i < M.idx.length; i += 3) if (!(hide[M.idx[i]] && hide[M.idx[i + 1]] && hide[M.idx[i + 2]])) I.push(M.idx[i], M.idx[i + 1], M.idx[i + 2]);
     geo.setAttribute('position', new T3.BufferAttribute(M.pos.slice(), 3)); geo.setAttribute('normal', new T3.BufferAttribute(M.nor.slice(), 3)); geo.setAttribute('uv', new T3.BufferAttribute(uv, 2)); geo.setAttribute('color', new T3.BufferAttribute(col, 3)); geo.setAttribute('skinIndex', new T3.BufferAttribute(SI, 4)); geo.setAttribute('skinWeight', new T3.BufferAttribute(SW, 4)); geo.setIndex(I);
     const mat = (head.scatter || (m => m))(new T3.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, normalMap: head.slopes || null, normalScale: new T3.Vector2(0.32, 0.32), sheen: 0.3, sheenRoughness: 0.55, sheenColor: sk.clone().lerp(new T3.Color('#ff9a80'), 0.5), specularIntensity: 0.5 })), mesh = wear(geo, mat, 'bodySkin');
+    if (fingers.length) dressFingers(T3, fingers, at, mesh, mat, head, grip);
     // Fields of muscles and soft points
     const reach = (p, r) => { const id = [], w = []; for (let i = 0; i < n; i++) { const d = Math.hypot(M.pos[i * 3] - p[0], M.pos[i * 3 + 1] - p[1], M.pos[i * 3 + 2] - p[2]) / r; if (d < 1.9) { id.push(i); w.push(Math.exp(-d * d)); } } return { id, w }; };
     const mus = muscles(P, B).flatMap(([name, p, r, rise, drive]) => [1, -1].map(s => ({ name, s: s > 0 ? 'L' : 'R', drive, rise, on: 0, ...reach([p[0] * s, p[1], p[2]], r) }))), soft = softs(P, B).map(q => ({ ...q, bone: by[q.b], rest: at[q.b], ...reach(q.p, q.r), d: [0, 0, 0], x: null, v: null }));
@@ -330,6 +347,7 @@ window.StudioBody = (function () {
     R.was = j;
     R.mus.forEach(m => { const e = R.effort[m.s], load = {}; Object.keys(j[m.s]).forEach(k => { load[k] = clamp(j[m.s][k] + e[k], 0, 1.25); }); m.on = m.drive(load); });
     let hands = '';
+    const gripped = { L: 0, R: 0 };
     (R.fingers || []).forEach(f => {
       if (f.bone.userData.fk && Object.values(f.bone.userData.fk).some(v => Math.abs(v) > 0.01)) return; // posed by hand
       const want = R.B['hand' + f.side], set = HANDS[want], i = ORDER.indexOf(f.name);
@@ -338,7 +356,12 @@ window.StudioBody = (function () {
       const turn = f.now * (f.name === 'Thumb' ? 0.55 : [1.05, 1.5, 1.0][f.k]), rest = f.bone.userData.rest;
       f.bone.quaternion.setFromAxisAngle(f.axis, turn); if (rest) f.bone.quaternion.premultiply(rest);
       hands += turn.toFixed(2);
+      const squeeze = Math.max(0, f.now);
+      if (f.knuckle) f.knuckle.scale.setScalar(f.size * (1 + (f.k ? 0.07 : 0.2) * squeeze));
+      if (f.pad) f.pad.scale.set(f.padSize.x * (1 + 0.28 * squeeze), f.padSize.y, f.padSize.z * (1 + 0.28 * squeeze));
+      gripped[f.side] = Math.max(gripped[f.side], squeeze);
     });
+    R.mus.forEach(m => { if (m.name === 'Forearm') m.on = Math.max(m.on, gripped[m.s] * 0.85); });
     const key = hands + R.mus.map(m => m.on.toFixed(3)).join() + R.soft.map(s => s.d.map(c => c.toFixed(4)).join()).join() + breath.toFixed(3);
     if (!force && key === R.last) return false;
     R.last = key;
