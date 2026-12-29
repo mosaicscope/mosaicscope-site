@@ -1697,6 +1697,9 @@ window.StudioCharacter = function (api) {
 
   const TABS = { easy: 'Easy', voice: 'Voice', rig: 'Skeleton', pose: 'Pose', face: 'Face', motion: 'Motion', movie: 'Movie', scene: 'Scene', export: 'Save video', time: 'Timeline' };
   const phone = () => window.innerWidth < 768;
+  const GROUPS = { 'Character': ['easy', 'rig', 'pose', 'face'], 'Acting': ['motion', 'voice', 'time'], 'Film': ['movie', 'scene'], 'Save': ['export'] };
+  const groupOf = (k) => Object.keys(GROUPS).find(g => GROUPS[g].includes(k));
+  const lastIn = {};
   // A group that opens and closes, and stays the way you left it
   const opened = new Set(['Body']);
   function fold(title, ...kids) {
@@ -1731,7 +1734,11 @@ window.StudioCharacter = function (api) {
     ui.status.setAttribute('role', 'status');
     ui.panel = el('div', 'stack');
     ui.panel.setAttribute('role', 'tabpanel');
-    host.append(ui.tabs, ui.status, ui.panel);
+    ui.groups = el('div', 'tabs');
+    ui.groups.setAttribute('role', 'group');
+    ui.groups.setAttribute('aria-label', 'Animate sections');
+    Object.keys(GROUPS).forEach(g => { const b = btn(g, () => showTab(lastIn[g] || GROUPS[g][0]), ' '); b.dataset.group = g; ui.groups.append(b); });
+    host.append(ui.groups, ui.tabs, ui.status, ui.panel);
 
     ui.play = btn('Play', () => setPlaying(!anim.playing), MAIN);
     ui.frame = el('input', 'slider frame-slider');
@@ -1804,6 +1811,10 @@ window.StudioCharacter = function (api) {
     ui.time.classList.toggle('hidden', !wide && tab !== 'time');
     ui.close.classList.toggle('hidden', !wide || api.tool() === 'animate');
     [...ui.tabs.children].forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('hidden', wide && b.dataset.tab === 'time'); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+    const group = groupOf(tab); lastIn[group] = tab;
+    [...ui.tabs.children].forEach(b => { if (groupOf(b.dataset.tab) !== group) b.classList.add('hidden'); });
+    ui.tabs.classList.toggle('hidden', [...ui.tabs.children].filter(b => !b.classList.contains('hidden')).length < 2);
+    [...ui.groups.children].forEach(b => b.setAttribute('aria-selected', b.dataset.group === group));
     live = [];
     const p = ui.panel, e = active();
     p.textContent = '';

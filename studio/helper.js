@@ -102,6 +102,10 @@ window.StudioHelper = function (api) {
     const named = api.guide.names.find(n => t === n.toLowerCase()); if (named) { box.d.close(); return api.guide.walk(named); }
     const who = t.match(/^(?:please )?(?:add|make|create|i want) (?:me )?(?:a |an |another |a new )?(character|person|guy|girl|man|woman|child|kid|elder|hero|alien)$/);
     if (who) { box.d.close(); api.show.add({ character: 'Woman', person: 'Woman', guy: 'Man', man: 'Man', girl: 'Woman', woman: 'Woman', child: 'Child', kid: 'Child', elder: 'Elder', hero: 'Hero', alien: 'Alien' }[who[1]]); return 'Added. Say "save this character" to keep them for your show.'; }
+    if (/(music|song|beat|tune)/.test(t) && /(make|create|studio|write|adjust|edit|change|my own)/.test(t)) { box.d.close(); window.music.open(); return 'Here is the music studio. Tap a style to hear it.'; }
+    if (/character studio|portrait/.test(t)) { box.d.close(); window.portraits.open(); return 'Here is the character studio.'; }
+    if (/ways to (make|do)|movie ideas|make (me )?a (movie|film)( for me)?$/.test(t)) { box.d.close(); window.hub.open('movies'); return 'Pick a kind of film.'; }
+    if (/^(post|upload|share)( it| this| my (video|film|movie))?$/.test(t)) { box.d.close(); window.hub.open('post'); return 'Where is it going?'; }
     if (/^make it for me$/.test(t)) { show([{ name: 'A video', say: 'Make a video' }, { name: 'A photo better', say: 'fix my photo' }, { name: 'A 3D movie', say: 'Make a 3D movie' }, { name: 'My show', say: 'my show' }]); return 'What are we making?'; }
     if (/walk me|hold my hand|guide me|teach me|step by step|i don'?t know (how|what|where)|i'?m (new|lost|confused)|help me (make|start|do)/.test(t)) {
       const g = /video|film|edit/.test(t) && !/3d/.test(t) ? 'Make a video' : /photo|pic/.test(t) ? 'Fix a photo' : /character|person|face/.test(t) ? 'Make a character' : /show|series|episode/.test(t) ? 'Start a show' : /magazine/.test(t) ? 'Make a magazine' : /3d|movie|cartoon|animat/.test(t) ? 'Make a 3D movie' : null;
