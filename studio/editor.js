@@ -201,6 +201,7 @@ window.StudioEditor = function (api) {
     let tempo = 0; if (SET.beat && songs.length) { say('Listening to the music…'); tempo = await tempoOf(songs[0]); }
     const p = plan(clips, { ...SET, tempo }); cuts = p.shots; tempoNow = tempo ? 60 / tempo : 0; past.length = 0;
     if (SET.flair) flair(p.style);
+    if (cues.length && cues[0].a === 0) script(cues.map(c => c.text));
     say(p.style + ' cut: ' + cuts.length + ' shots, ' + p.seconds.toFixed(1) + ' seconds' + (p.seconds < SET.length - 1 ? ' (your clips are shorter than the length you asked for)' : '') + (p.beat ? ', cut to the beat at ' + Math.round(tempo) + ' a minute' : '') + '.');
     return p;
   }
@@ -232,6 +233,16 @@ window.StudioEditor = function (api) {
   function subtitles(text) {
     const sec = (t) => { const p = t.replace(',', '.').split(':').map(Number); return p.reduce((n, v) => n * 60 + v, 0); };
     cues = String(text).replace(/\r/g, '').split(/\n\n+/).map((block) => { const lines = block.split('\n'), i = lines.findIndex(l => l.includes('-->')); if (i < 0) return null; const [a, b] = lines[i].split('-->'); return { a: sec(a.trim()), b: sec(b.trim().split(' ')[0]), text: lines.slice(i + 1).join('\n').replace(/<[^>]+>/g, '') }; }).filter(c => c && c.text && c.b > c.a);
+    return cues.length;
+  }
+  // plain lines of text, spread over the film by how long each takes to read
+  function script(lines) {
+    cues = [];
+    if (lines.length) {
+      const total = cuts.length ? whole() : Math.max(SET.length, lines.length * 1.6), all = lines.reduce((n, l) => n + l.length + 8, 0);
+      let at = 0; cues = lines.map(text => { const a = at; at += total * (text.length + 8) / all; return { a, b: at - 0.05, text }; });
+    }
+    if (cuts.length) { size(); frame(cuts[0], SET.joinTime, 0.6); }
     return cues.length;
   }
   async function useFont(name) { const f = await api.fonts.load(name); SET.font = f; controls.forEach(fn => fn()); if (cuts.length) { size(); frame(cuts[0], SET.joinTime); } return f; }
@@ -487,5 +498,5 @@ window.StudioEditor = function (api) {
   const host = document.getElementById('panel3D'), b = button('Video editor', open, 'btn block'); if (host) host.prepend(b);
   // setting things from outside: the Ask box and other AIs use this
   function set(o) { Object.keys(o).forEach(k => { if (k in SET) SET[k] = typeof SET[k] === 'number' ? (isFinite(+o[k]) ? +o[k] : SET[k]) : typeof SET[k] === 'boolean' ? !!o[k] : String(o[k]); }); if (!SHAPES[SET.shape]) SET.shape = 'Wide 16:9'; if (!(SET.style in STYLES)) SET.style = 'Let the AI choose'; if (SET.colour !== 'Auto' && !(SET.colour in COLOURS)) SET.colour = 'Auto'; if (SET.join !== 'Auto' && !JOINS.includes(SET.join)) SET.join = 'Auto'; SET.length = clamp(SET.length, 3, 600); controls.forEach(f => f()); }
-  return { open, set, settings: () => ({ ...SET }), post: (p) => post(p).catch(e => { say(e.message); return null; }), edit, add: take, addFile, subtitles, useFont, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, track, cuts: () => cuts, status: () => status.textContent };
+  return { open, set, settings: () => ({ ...SET }), post: (p) => post(p).catch(e => { say(e.message); return null; }), edit, script, add: take, addFile, subtitles, useFont, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, track, cuts: () => cuts, status: () => status.textContent };
 };

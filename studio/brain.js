@@ -97,6 +97,8 @@ window.StudioBrain = function (api) {
     ['Add a person', 'add an alien to the scene', /\badd\b.*\b(person|woman|man|child|elder|alien|punk|elf|monster|cartoon|hero)\b/, (t) => { const kind = api.kinds.find(k => new RegExp('\\b' + k.toLowerCase() + '\\b').test(t)) || 'Woman'; if (!last) last = { ...api.scene(0), people: [] }; if (last.people.length >= 4) return 'A scene holds four people.'; build({ ...last, people: last.people.concat({ kind, body: '', act: 'wave', face: Math.floor(Math.random() * 30) }) }); return 'Added ' + (/^[AE]/.test(kind) ? 'an ' : 'a ') + kind.toLowerCase() + '.'; }],
     ['Add props', 'add 3 barrels', /\badd\b.*/, (t) => { const C = window.StudioCatalog, kind = C.KINDS.find(k => t.includes(k.toLowerCase())); if (!kind) return ''; const n = Math.min(10, +(t.match(/\b(\d+)\b/) || [0, 1])[1]); for (let i = 0; i < n; i++) api.addProp(C.nameOf(C.KINDS.indexOf(kind) * 100 + Math.floor(Math.random() * 100)), i); return 'Added ' + n + ' × ' + kind.toLowerCase() + '.'; }],
     ['Clear cars', 'remove the cars', /(remove|clear).*(car|crash|drive)/, () => { api.cars.clear(); cars().forEach(e => { e.hide = true; }); api.render(); return 'Cars gone.'; }],
+    ['Remove the words', 'remove the words', /(remove|delete|clear|take off).*(words|captions|subtitles|text)/, () => { api.editor.script([]); return 'Words removed.'; }],
+    ['Forget how I talk', 'forget how I talk', /forget how i (talk|speak|say)/, () => { api.mind.forget(); return 'Forgotten what I learned about your wording.'; }],
     ['Undo', 'undo that', /^\s*undo\b/, () => { const b = document.querySelector('[aria-label="Undo"], #btnUndo'); if (b && !b.disabled) { b.click(); return 'Undone.'; } return 'Nothing to undo.'; }],
     ['Post it', 'post it to tiktok', /\b(post|upload|publish)\b(?!.*(posts|week|plan))/, (t) => { if (!api.editor.count()) { api.editor.open(); return 'Add your videos or photos there, then say "post it" again.'; } const place = /insta|reel/.test(t) ? 'Instagram Reels' : /short/.test(t) ? 'YouTube Shorts' : /youtube/.test(t) ? 'YouTube' : /face/.test(t) ? 'Facebook' : 'TikTok'; api.editor.open(); api.editor.post(place); return 'Editing it for ' + place + '. When it is ready there is one button to press.'; }, (t) => !/tips|how|when|caption/.test(t)],
     ['Save the video', 'save the video', /(save|export|render).*(video|film|movie|mp4)/, () => { if (api.editor.cuts().length) { api.editor.open(); api.editor.save().catch(() => {}); return 'Saving your film. Keep this page in front.'; } api.render4k(); return 'Rendering the animation to MP4.'; }],
@@ -149,5 +151,40 @@ window.StudioBrain = function (api) {
     for (const [, , match, act, also] of FEATURES) if (match.test(t) && (!also || also(t))) { try { const say = act(t, part); if (say) return say; } catch (e) { return e.message; } }
     return null;
   }
-  return { tidy, split, run, remember: (p) => { last = p; }, FEATURES: FEATURES.map(f => [f[0], f[1]]) };
+  // loose wording: ask the little model, act if it is sure, check with you if it is not
+  let asked = null;
+  const act = (label, text) => { const f = FEATURES.find(x => x[0] === label); if (!f) return null; try { return f[3](text.toLowerCase(), text) || null; } catch (e) { return e.message; } };
+  function guess(text) {
+    const [top, next] = api.mind.read(text); if (!top || top.score < 0.3) return null;
+    if (top.score >= 0.52 && (!next || top.score - next.score > 0.07)) return act(top.label, text);
+    asked = { text, label: top.label };
+    return 'Do you mean "' + top.label.toLowerCase() + '"? Say yes and I will remember you put it that way.';
+  }
+  // the answer to that question
+  function answer(text) {
+    if (!asked) return null;
+    const q = asked; asked = null;
+    if (/^\s*(y|ye|yes|yeah|yep|yup|sure|ok|okay|do it|go|go on)\b/i.test(text)) { api.mind.learn(q.text, q.label); return act(q.label, q.text) || 'Learned.'; }
+    if (/^\s*(n|no|nah|nope)\b/i.test(text)) return 'All right. Say it another way, or type "help".';
+    return null;
+  }
+  // text pasted from somewhere else becomes the words on the video
+  function pasted(text) {
+    const many = text.split('\n').filter(l => l.trim()).length;
+    if (/^\s*[\[{]/.test(text) || (many < 3 && text.length < 220)) return null;
+    api.editor.open();
+    if (text.includes('-->')) { const n = api.editor.subtitles(text); return n ? 'Loaded ' + n + ' timed subtitles.' : null; }
+    const lines = [];
+    text.replace(/\r/g, '').split(/\n|(?<=[.!?])\s+/).forEach(raw => {
+      // drop list numbers, bullets, bold marks, time stamps and labels such as "Caption:" or "Narrator:"
+      let l = raw.replace(/^\s*([-*•>#]+|\d+[.)])\s*/, '').replace(/\*\*|__|`/g, '').replace(/^\s*[\[(]?\d{1,2}:\d{2}[^\])]*[\])]?\s*[-:]?\s*/, '').replace(/^\s*(caption|text|line|title|narrator|voice ?over|on screen|scene \d+|shot \d+)\s*\d*\s*:\s*/i, '').replace(/^["“]|["”]$/g, '').trim();
+      if (!l || /^(here('s| is| are)|sure|certainly|of course|let me know)\b/i.test(l)) return;
+      const words = l.split(/\s+/); while (words.length > 9) lines.push(words.splice(0, 8).join(' ')); lines.push(words.join(' '));
+    });
+    if (!lines.length) return null;
+    const n = api.editor.script(lines);
+    return 'Put your words on the video as ' + n + ' timed lines' + (api.editor.cuts().length ? '.' : '. Add your clips and they will show over them.') + ' Say "remove the words" to take them off.';
+  }
+
+  return { guess, answer, pasted, tidy, split, run, remember: (p) => { last = p; }, FEATURES: FEATURES.map(f => [f[0], f[1]]) };
 };

@@ -947,6 +947,7 @@
   <script src="editor.js"></script>
   <script src="online.js"></script>
   <script src="fonts.js"></script>
+  <script src="mind.js"></script>
   <script src="brain.js"></script>
   <script src="helper.js"></script>
   <script src="worldshare.js"></script>
@@ -5236,7 +5237,7 @@
       window.fonts = window.StudioFonts();
       window.editor = window.StudioEditor({ fonts: window.fonts, download: (b, n) => downloadBlob(b, n) });
       window.online = window.StudioOnline({ texture: (f) => window.textures.use(f), video: async (f) => { window.editor.open(); await window.editor.add([f]); } });
-      window.brain = window.StudioBrain({ state, cars: window.cars, editor: window.editor, fonts: window.fonts, render: () => { state.obj3DDirty = true; render(); }, tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, scene: (i) => window.engine.scene(i), count: () => window.engine.COUNT, movie: (p) => window.engine.movie(p, {}), places: [].concat(Array.isArray(window.director.PLACES) ? window.director.PLACES : Object.keys(window.director.PLACES)), kinds: Object.keys(window.director.KINDS), render4k: () => CS.saveMovie(), say: (t) => window.helper.say(t), addProp: (name, i) => { const e = SE.add(name); if (e) { e.px = (i % 2 ? 1 : -1) * (0.5 + Math.random() * 0.5); e.pz = -(0.4 + Math.random() * 1.6) / CAM_HALF_H; state.obj3DDirty = true; render(); } } });
+      window.brain = window.StudioBrain({ mind: window.StudioMind(), state, cars: window.cars, editor: window.editor, fonts: window.fonts, render: () => { state.obj3DDirty = true; render(); }, tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, scene: (i) => window.engine.scene(i), count: () => window.engine.COUNT, movie: (p) => window.engine.movie(p, {}), places: [].concat(Array.isArray(window.director.PLACES) ? window.director.PLACES : Object.keys(window.director.PLACES)), kinds: Object.keys(window.director.KINDS), render4k: () => CS.saveMovie(), say: (t) => window.helper.say(t), addProp: (name, i) => { const e = SE.add(name); if (e) { e.px = (i % 2 ? 1 : -1) * (0.5 + Math.random() * 0.5); e.pz = -(0.4 + Math.random() * 1.6) / CAM_HALF_H; state.obj3DDirty = true; render(); } } });
       window.helper = window.StudioHelper({ brain: window.brain, state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 

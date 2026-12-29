@@ -89,16 +89,20 @@ window.StudioHelper = function (api) {
 
   const box = dialog('helperDialog', 'Ask the studio');
   const ask = el('textarea', 'field'), log = el('div', 'stack'), chips = el('div', 'chips'); log.setAttribute('role', 'log');
-  ask.rows = 2; ask.placeholder = 'Edit my video, 30 seconds, fast, for TikTok. Find a beach sunset. Build two punks at night.'; ask.setAttribute('aria-label', 'What do you want');
+  ask.rows = 2; ask.placeholder = 'Say it however you like, or paste text to put on your video.'; ask.setAttribute('aria-label', 'What do you want');
   const line = (who, words) => { const p = el('p', who === 'You' ? '' : 'hint', who + ': ' + words); log.prepend(p); return p; };
   async function send(text) {
     text = (text || ask.value).trim(); if (!text) return;
     ask.value = '';
+    // a yes or no to a guess, or a block of text pasted from somewhere else
+    const short = api.brain.answer(text) || api.brain.pasted(text);
+    if (short) { line('Studio', short); line('You', text.length > 120 ? text.slice(0, 120) + '…' : text); return short; }
     // tidy the words, then do each request in turn
     const parts = /^\s*(captions?|lines|words)\s*:/i.test(text) ? [text] : api.brain.split(api.brain.tidy(text)), said = [];
     for (const part of parts) {
       let say = /^\s*(find|search|look for|get me)\b|textur|^\s*(tips|editing)|^\s*(edit|cut|trim)\b.*\bvideo|tips for|laptop|quality/i.test(part) ? null : api.brain.run(part);
       if (say === null) { const r = act(part); if (!r.unknown) say = r.say; }
+      if (say === null) say = api.brain.guess(part);
       if (say !== null) said.push(say);
     }
     const r = { unknown: !said.length };
