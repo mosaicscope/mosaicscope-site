@@ -521,3 +521,41 @@ export const IN_CONTEXT = [
   [/\b(complimentary) (skills|colours|colors|roles|strengths)\b/i, "complimentary", "complementary", "“Complementary” means they complete each other."],
   [/\bdiscrete (enquiry|inquiry|conversation|manner)\b/i, "discrete", "discreet", "“Discreet” means careful and private."],
 ];
+
+// Grammar slips with one safe answer: [pattern, what it should be, why]
+const BASE = { went: "go", saw: "see", did: "do", came: "come", took: "take", made: "make", got: "get", had: "have", ran: "run", wrote: "write", gave: "give", ate: "eat", knew: "know", thought: "think", told: "tell", found: "find", left: "leave" };
+// only where a new clause starts, so "does she go", "let it work" and "I like it like that" are left alone
+const CLAUSE = "(?<=(?:^|[.!?;:\\n]\\s*|\\b(?:but|because|so|when|while|although|since|now)\\s+))";
+const NOT_AFTER = "(?<!\\b(?:of|in|on|about|with|from|for|to|between|among|under)\\s)";
+const third = (v) => (v === "have" ? "has" : v === "do" ? "does" : v === "go" ? "goes" : v === "try" ? "tries" : v === "say" ? "says" : v + "s");
+const swapLast = (m, word) => m.replace(/[\p{L}'’]+$/u, word);
+export const GRAMMAR = [
+  [new RegExp(CLAUSE + "\\b(?:she|he|it) (?:go|do|have|want|need|like|know|think|make|work|say|get|take|come|look|use|find|give|tell|feel|seem|help|show|live|play|try|mean|keep|start)\\b", "i"), (m) => swapLast(m, third(m.split(" ").pop().toLowerCase())), "He, she and it take a verb ending in -s."],
+  [/\bthey (?:is|has|does)\b/i, (m) => swapLast(m, { is: "are", has: "have", does: "do" }[m.split(" ").pop().toLowerCase()]), "“They” takes a plural verb."],
+  [/(?<!\band )\bI (?:has|is|are)\b/, (m) => swapLast(m, m.endsWith("has") ? "have" : "am"), "This doesn’t agree with “I”."],
+  [new RegExp(NOT_AFTER + "\\b(?:the|these|those|our|their) (?:results|findings|figures|numbers|students|reports|files|children|items|changes|costs|sales|rules|tests|members|sentences|answers|reasons) (?:was|is|has)\\b", "i"), (m) => swapLast(m, { was: "were", is: "are", has: "have" }[m.split(" ").pop().toLowerCase()]), "A plural needs a plural verb."],
+  [/\b(?:each of (?:the|these|those|our|their) \w+|neither of (?:them|these|those)|one of (?:the|these|those) \w+) (?:have|are|were)\b/i, (m) => swapLast(m, { have: "has", are: "is", were: "was" }[m.split(" ").pop().toLowerCase()]), "The subject is one, so the verb is singular."],
+  [/\bthe list of (?:\w+ )?\w+ (?:are|were)\b/i, (m) => swapLast(m, m.endsWith("are") ? "is" : "was"), "The subject is the list, which is singular."],
+  [/\bthere (?:is|was) (?:many|several|two|three|four|five|a few|a number of)\b/i, (m) => m.replace(/ is /i, " are ").replace(/ was /i, " were "), "More than one thing needs “are”."],
+  [/\b(?:am|is|are|was|were) agree\b/i, () => "agree", "“Agree” is already the verb."],
+  [/\b(?:did not|didn['’]t|does not|doesn['’]t|do not|don['’]t) (?:went|saw|came|took|made|got|had|ran|wrote|gave|ate|knew|thought|told)\b/i, (m) => swapLast(m, BASE[m.split(" ").pop().toLowerCase()]), "After “did” or “does”, use the plain form."],
+  [/\b(?:I|you|we|they|he|she|it) (?:can|could|will|would|should|must|might) (?:sings|goes|makes|works|helps|gets|takes|comes|knows|needs|wants|gives|shows|runs|says|does|has)\b/i, (m) => swapLast(m, { goes: "go", does: "do", has: "have" }[m.split(" ").pop().toLowerCase()] || m.split(" ").pop().slice(0, -1)), "After “can” or “will”, use the plain form."],
+  [/\b(?:I|you|we|they|he|she|it) (?:will|can|must|should|would|could|might) to\b/i, (m) => m.slice(0, -3), "No “to” after this verb."],
+  [/\bdepend(?:s|ed|ing)? of\b/i, (m) => m.slice(0, -2) + "on", "Things depend “on” something."],
+  [/\b(?:am|is|are|was|were|I['’]m) (?:very |really )?interesting in\b/i, (m) => m.replace(/interesting/i, "interested"), "You are “interested”; the thing is “interesting”."],
+  [/\b(?:more|most) (?:better|worse|best|worst|bigger|biggest|smaller|smallest|taller|tallest|easier|easiest|faster|fastest|stronger|strongest|higher|highest|lower|lowest)\b/i, (m) => m.split(" ")[1], "One comparing word is enough."],
+  [/\bdiscuss(?:ed|es|ing)? about\b/i, (m) => m.slice(0, -6), "You discuss something, without “about”."],
+  [/\blook(?:s|ed|ing)? forward to (?:hear|see|meet|work|receive)\b/i, (m) => swapLast(m, { hear: "hearing", see: "seeing", meet: "meeting", work: "working", receive: "receiving" }[m.split(" ").pop().toLowerCase()]), "After “look forward to”, use -ing."],
+  [/\byesterday,? (?:I|we|they|he|she) (?:go|goes|come|comes|see|sees|get|gets|buy|buys|take|takes|make|makes)\b/i, (m) => swapLast(m, { go: "went", goes: "went", come: "came", comes: "came", see: "saw", sees: "saw", get: "got", gets: "got", buy: "bought", buys: "bought", take: "took", takes: "took", make: "made", makes: "made" }[m.split(" ").pop().toLowerCase()]), "Yesterday is in the past."],
+  [/\bsince (?:\d+|two|three|four|five|six|seven|eight|nine|ten|many|several) (?:years|months|weeks|days|hours)\b(?! ago)/i, (m) => "for" + m.slice(5), "Use “for” with a length of time."],
+  [/\bif (?:I|you|we|they|he|she) would have\b/i, (m) => m.replace(/would have/i, "had"), "After “if”, use “had”."],
+  [/\b(?:have|has|had) came\b/i, (m) => swapLast(m, "come"), "After “have”, use “come”."],
+  [/\b(?:to|for|with|from|To|For|With|From) [A-Z]\p{L}+ and I\b(?=[.,;!?]|$)/u, (m) => swapLast(m, "me"), "After this word, use “me”."],
+  [/\bwhich effect(?= (?:the|our|their|my|his|her)\b)/i, () => "which affect", "“Affect” is the verb."],
+  [/\bsuggest(?:ed|s)? me to\b/i, (m) => m.replace(/ me to$/i, " that I"), "Say “suggested that I”."],
+  [/\bexplain (?:me|us|him|them) (?=(?:this|that|the|how|why|what)\b)/i, (m) => m.replace(/explain /i, "explain to "), "You explain something “to” someone."],
+  [/\b(?:I am|we are|they are|you are|he is|she is) used to (?:work|get|wake|drive|live)\b/i, (m) => swapLast(m, { work: "working", get: "getting", wake: "waking", drive: "driving", live: "living" }[m.split(" ").pop().toLowerCase()]), "“Used to” something takes -ing."],
+  [/\ban (?=(?:university|unit|union|unique|user|usual|useful|European|one-)\b)/i, () => "a ", "This word starts with a consonant sound."],
+  [/\b(?:fewer|less|more) \w+ then(?= (?:expected|usual|ever|planned)\b)/i, (m) => swapLast(m, "than"), "Comparisons use “than”."],
+  [/\b(?:informations|advices|furnitures|equipments|feedbacks|softwares|homeworks)\b/i, (m) => m.slice(0, -1), "This word has no plural."],
+];

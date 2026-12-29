@@ -403,3 +403,10 @@ ins { background: #1a7f3733; } del { background: #cf222e33; }
   .convert select { max-width: 100%; }
 }
 @media (pointer: coarse) { input[type=color], #ribbon input[type=color] { width: 36px; height: 36px; } }
+/* on a phone the bar under the page shows only when there is something to tell you */
+@media (max-width: 800px) {
+  .foot:has(.hint:not([hidden])) { display: flex; }
+  .foot:has(.hint:not([hidden])) > :not(.hint) { display: none; }
+  .foot .hint { margin: 0; font-size: 14px; text-align: left; }
+}
+body.focus .foot:has(.hint:not([hidden])) { display: none; }

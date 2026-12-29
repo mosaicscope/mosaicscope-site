@@ -104,3 +104,7 @@ The last change to a paragraph, cell or slide wins.
 
 ## Third-party
 `vendor/` is pdf.js (Apache 2.0). `lang/words.txt` is from `wordlist-english` (MIT).
+
+## Proofreading and fact check
+
+While you write, the line under the page points out a grammar slip or a better way to build the sentence, with a one-tap fix. It also compares names and figures with the Wikipedia article on that name and speaks up when a figure differs. Only the name is sent; turn it off in the assistant's controls. It cannot prove a sentence true, and rules can be wrong.

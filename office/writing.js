@@ -1,5 +1,5 @@
 // The writing engine: spelling, grammar, flow, rewriting and prediction. Runs entirely on this device.
-import { REDUNDANT, LONGWINDED, MISHEARD, CLICHES, UNSUPPORTED, IN_CONTEXT } from "./phrases.js";
+import { REDUNDANT, LONGWINDED, MISHEARD, CLICHES, UNSUPPORTED, IN_CONTEXT, GRAMMAR } from "./phrases.js";
 import { catches } from "./rules.js";
 let tiers = null, rank = null, byLength = null;
 
@@ -205,7 +205,7 @@ export function check(text, { spelling = true, grammar = true, style = true } = 
     scan(/ +(?=[,.;:!?](\s|$))/g, (m) => add(m.index, m[0].length, "grammar", "No space before punctuation.", [""]));
     scan(/[,;:](?=\p{L})/gu, (m) => add(m.index, 1, "grammar", "Add a space after this.", [m[0] + " "]));
     scan(/(?<=^|[.!?]\s+)(?<!\b(?:e\.g|i\.e|etc|vs|Dr|Mr|Ms|Mrs)\.\s+)[a-z](?=[a-z])/g, (m) => add(m.index, 1, "grammar", "Start the sentence with a capital.", [m[0].toUpperCase()]));
-    for (const [re, fix, message] of CONFUSED) scan(new RegExp(re.source, re.flags), (m) => add(m.index, m[0].length, "grammar", message, [matchCase(m[0], fix(m[0]))]));
+    for (const [re, fix, message] of [...CONFUSED, ...GRAMMAR]) scan(new RegExp(re.source, re.global ? re.flags : re.flags + "g"), (m) => add(m.index, m[0].length, "grammar", message, [matchCase(m[0], fix(m[0]))]));
   }
   if (style) {
     // a claim with a source or a figure in the same sentence is left alone

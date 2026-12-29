@@ -1,4 +1,5 @@
 // The quiet companion: underlines, next-word suggestions, and a side panel for checks, research and AI.
+import { claimOf, factCheck } from "./factcheck.js";
 import { el } from "./ui.js";
 import * as W from "./writing.js";
 import { SOURCES, STYLES, cite, inText } from "./research.js";
@@ -11,7 +12,7 @@ import { understandDocument } from "./understand.js";
 import { esc } from "./ooxml.js";
 
 const pref = (k, d) => (localStorage.getItem("mosaic-office-" + k) ?? d) === "1";
-export const prefs = { predict: pref("predict", "1"), underline: pref("underline", "1"), autocorrect: pref("autocorrect", "0"), suggest: pref("suggest", "0"), busyOnly: pref("busyOnly", "0"), coach: pref("coach", "1") };
+export const prefs = { predict: pref("predict", "1"), underline: pref("underline", "1"), autocorrect: pref("autocorrect", "0"), suggest: pref("suggest", "0"), busyOnly: pref("busyOnly", "0"), coach: pref("coach", "1"), facts: pref("facts", "1") };
 export const setPref = (k, v) => { prefs[k] = v; localStorage.setItem("mosaic-office-" + k, v ? "1" : "0"); };
 const TYPOS = { teh: "the", adn: "and", recieve: "receive", seperate: "separate", definately: "definitely", occured: "occurred", wich: "which", thier: "their", becuase: "because", wiht: "with", taht: "that", untill: "until", enviroment: "environment", goverment: "government", i: "I" };
 
@@ -161,28 +162,59 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
   // only the paragraph being written, so the same text is not learned again and again
   const lastLine = () => getSelection().anchorNode?.parentElement?.closest(BLOCKS)?.textContent || "";
 
-  /* one quiet line under the page: a better way to say the sentence just finished */
+  /* one quiet line under the page: what is wrong in the sentence just finished, a better way to say it, or a figure to check */
   const hint = el("button", { className: "hint", hidden: true, onmousedown: (e) => e.preventDefault() });
+  // grammar first, because a mistake matters more than style
+  function proofread(said) {
+    const found = prefs.underline ? W.check(said, { spelling: false, style: false }).filter((p) => p.fix[0] != null) : [];
+    if (!found.length) return prefs.coach ? coach(said) : null;
+    let rewrite = said, taken = said.length;
+    for (const p of [...found].sort((a, b) => b.at - a.at)) if (p.at + p.length <= taken) { rewrite = rewrite.slice(0, p.at) + p.fix[0] + rewrite.slice(p.at + p.length); taken = p.at; }
+    return { why: found[0].message, rewrite };
+  }
   function sentenceTip(e) {
-    if (!prefs.coach || e.inputType !== "insertText" || !/^[.!?]$/.test(e.data || "")) return;
+    if (e.inputType !== "insertText" || !/^[.!?]$/.test(e.data || "")) return;
     const s = getSelection(), node = s.anchorNode, foot = page.closest("main")?.querySelector(".foot");
     if (!foot || node?.nodeType !== 3) return;
     const end = s.anchorOffset, start = Math.max(0, ...[...node.data.slice(0, end - 1).matchAll(/[.!?]\s+/g)].map((m) => m.index + m[0].length));
-    const said = node.data.slice(start, end), tip = coach(said);
+    const said = node.data.slice(start, end), tip = proofread(said), here = page;
     hint.hidden = !tip;
-    if (!tip) return;
-    if (hint.parentElement !== foot) foot.append(hint);
-    hint.textContent = "✦ " + tip.why + " See it";
-    hint.onclick = () => {
-      const at = node.isConnected ? node.data.indexOf(said) : -1;
-      if (at < 0) return (hint.hidden = true);
-      const swap = () => { const r = document.createRange(); r.setStart(node, at); r.setEnd(node, at + said.length); page.focus(); s.removeAllRanges(); s.addRange(r); document.execCommand("insertText", false, tip.rewrite); hidePop(); hint.hidden = true; };
-      pop.replaceChildren(el("p", {}, tip.why), el("div", {}, tip.rewrite), el("button", { className: "primary", onmousedown: (ev) => ev.preventDefault(), onclick: swap }, "Use it"), el("button", { onclick: () => { hidePop(); hint.hidden = true; } }, "Keep mine"));
-      pop.hidden = false;
-      const box = hint.getBoundingClientRect();
-      pop.style.left = Math.max(8, Math.min(box.left, innerWidth - 260)) + "px";
-      pop.style.top = Math.max(8, box.top - pop.offsetHeight - 8) + "px";
+    const offer = (label, body, rewrite, use) => {
+      if (hint.parentElement !== foot) foot.append(hint);
+      hint.hidden = false;
+      hint.textContent = label;
+      hint.onclick = () => {
+        const at = node.isConnected ? node.data.indexOf(said) : -1;
+        if (at < 0) return (hint.hidden = true);
+        const swap = () => { const r = document.createRange(); r.setStart(node, at); r.setEnd(node, at + said.length); page.focus(); s.removeAllRanges(); s.addRange(r); document.execCommand("insertText", false, rewrite); hidePop(); hint.hidden = true; };
+        pop.replaceChildren(...body, ...(rewrite ? [el("button", { className: "primary", onmousedown: (ev) => ev.preventDefault(), onclick: swap }, use)] : []), el("button", { onclick: () => { hidePop(); hint.hidden = true; } }, "Keep mine"));
+        pop.hidden = false;
+        const box = hint.getBoundingClientRect();
+        pop.style.left = Math.max(8, Math.min(box.left, innerWidth - 260)) + "px";
+        pop.style.top = Math.max(8, box.top - pop.offsetHeight - 8) + "px";
+      };
     };
+    if (tip) offer("✦ " + tip.why + " See it", [el("p", {}, tip.why), el("div", {}, tip.rewrite)], tip.rewrite, "Use it");
+    // the fact check answers a moment later, and only speaks up when a figure differs
+    if (prefs.facts) factCheck(said).then((f) => {
+      if (f?.state !== "differs" || page !== here || !node.isConnected || !node.data.includes(said)) return;
+      offer(`✦ Check ${f.number.text}: Wikipedia gives ${f.found.text}. See it`, factBody(f), said.replace(f.number.text, f.found.text), "Use " + f.found.text);
+    }).catch(() => {});
+  }
+  const factBody = (f) => [el("p", {}, f.quote ? `“${f.quote}”` : "Wikipedia has nothing that settles this figure."), f.url ? el("p", {}, el("a", { href: f.url, target: "_blank", rel: "noopener" }, f.source + " · Wikipedia")) : null].filter(Boolean);
+
+  async function checkFacts(out) {
+    const claims = (getApi()?.text() || "").split(/(?<=[.!?])\s+|\n+/).filter(claimOf).slice(0, 12);
+    out.replaceChildren(el("p", { className: "dim" }, claims.length ? "Looking up the names…" : "No sentences with a name and a figure to check."));
+    const lines = [];
+    for (const c of claims) {
+      try {
+        const f = await factCheck(c);
+        const mark = f.state === "agrees" ? "✓ Matches Wikipedia" : f.state === "differs" ? `✗ Check ${f.number.text}: Wikipedia gives ${f.found.text}` : "? Could not confirm";
+        lines.push(el("div", { className: "tip" }, el("b", {}, mark), el("p", {}, f.sentence), ...(f.state === "differs" ? factBody(f) : [])));
+      } catch { lines.push(el("p", { className: "dim" }, "Wikipedia could not be reached.")); break; }
+      out.replaceChildren(...lines);
+    }
   }
 
   /* research */
@@ -284,6 +316,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
       ...memoryControls(field, box),
       box(prefs.predict, "Suggest words and phrases as I type", (v) => setPref("predict", v)),
       box(prefs.coach, "Offer a better way to build a sentence (one quiet line under the page)", (v) => { setPref("coach", v); hint.hidden = true; }),
+      box(prefs.facts, "Check names and figures against Wikipedia as I write (only the name is sent)", (v) => { setPref("facts", v); hint.hidden = true; }),
       box(prefs.underline, "Underline spelling, grammar and style", (v) => { setPref("underline", v); run(); }),
       box(prefs.autocorrect, "Fix common typos automatically", (v) => setPref("autocorrect", v)),
       box(prefs.suggest, "Look up sources while I write", (v) => setPref("suggest", v)),
@@ -358,6 +391,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
   }
 
   /* panel */
+  const factsOut = el("div", { className: "facts" });
   function checkView() {
     const api = getApi(), a = W.analyse(api?.text() || "");
     const u = understandDocument(api.text());
@@ -365,7 +399,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
       el("p", {}, el("b", {}, `${u.confidence === "sure" ? "" : "Looks like: "}${u.type[0].toUpperCase() + u.type.slice(1)}`), u.subjects.length ? ` · ${u.subjects.join(", ")}` : ""),
       u.missing.length ? el("p", { className: "dim" }, "Still to add: " + u.missing.join(", ") + ".") : el("p", { className: "dim" }, "All the usual parts are there."),
       el("button", { onclick: () => { tab = "research"; lastKey = u.queries[0] || ""; draw(); if (lastKey) search(lastKey, "papers"); } }, "Find sources for this"));
-    return [about, el("p", {}, el("b", {}, `${a.words} words`), ` · ease ${a.ease} (${a.level}) · grade ${a.grade}`), ...a.flow.map((f) => el("p", { className: "tip" }, f)),
+    return [about, el("button", { onclick: () => checkFacts(factsOut) }, "Check the facts"), factsOut, el("p", {}, el("b", {}, `${a.words} words`), ` · ease ${a.ease} (${a.level}) · grade ${a.grade}`), ...a.flow.map((f) => el("p", { className: "tip" }, f)),
       !page ? el("p", { className: "dim" }, "Underlines appear in documents. Use Tools for checks in sheets and slides.") : problems.length ? null : el("p", { className: "dim" }, "No spelling or grammar problems."),
       ...problems.slice(0, 60).map((p) => el("button", { className: "issue " + p.type, onclick: () => { p.block.el.scrollIntoView({ block: "center" }); const r = make(p); if (r) { getSelection().removeAllRanges(); getSelection().addRange(r); } paint(); } }, el("b", {}, p.word.slice(0, 40)), " " + p.message))];
   }
