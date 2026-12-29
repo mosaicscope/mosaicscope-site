@@ -96,10 +96,31 @@ window.StudioHelper = function (api) {
   const show = (list) => { picks.textContent = ''; picks.style.cssText = 'max-height:30vh;overflow:auto'; list.forEach(e => { const b = button(e.name, () => send(e.run ? e.key : e.say), 'btn small'); b.title = e.key; picks.append(b); }); };
   ask.addEventListener('input', () => { show(api.pool.find(ask.value)); });
   ask.addEventListener('keydown', (e) => { if (e.key === 'Tab' && ask.value.startsWith('/')) { const hit = api.pool.find(ask.value, 1)[0]; if (hit) { e.preventDefault(); ask.value = hit.key; } } });
+  // plain questions about where things are, getting walked through, files and the show
+  function holdHand(text) {
+    const t = text.toLowerCase().trim();
+    const named = api.guide.names.find(n => t === n.toLowerCase()); if (named) { box.d.close(); return api.guide.walk(named); }
+    const who = t.match(/^(?:please )?(?:add|make|create|i want) (?:me )?(?:a |an |another |a new )?(character|person|guy|girl|man|woman|child|kid|elder|hero|alien)$/);
+    if (who) { box.d.close(); api.show.add({ character: 'Woman', person: 'Woman', guy: 'Man', man: 'Man', girl: 'Woman', woman: 'Woman', child: 'Child', kid: 'Child', elder: 'Elder', hero: 'Hero', alien: 'Alien' }[who[1]]); return 'Added. Say "save this character" to keep them for your show.'; }
+    if (/^make it for me$/.test(t)) { show([{ name: 'A video', say: 'Make a video' }, { name: 'A photo better', say: 'fix my photo' }, { name: 'A 3D movie', say: 'Make a 3D movie' }, { name: 'My show', say: 'my show' }]); return 'What are we making?'; }
+    if (/walk me|hold my hand|guide me|teach me|step by step|i don'?t know (how|what|where)|i'?m (new|lost|confused)|help me (make|start|do)/.test(t)) {
+      const g = /video|film|edit/.test(t) && !/3d/.test(t) ? 'Make a video' : /photo|pic/.test(t) ? 'Fix a photo' : /character|person|face/.test(t) ? 'Make a character' : /show|series|episode/.test(t) ? 'Start a show' : /magazine/.test(t) ? 'Make a magazine' : /3d|movie|cartoon|animat/.test(t) ? 'Make a 3D movie' : null;
+      if (g) { box.d.close(); return api.guide.walk(g); }
+      show(api.guide.names.map(n => ({ name: n, say: n }))); return 'No problem, I will go one step at a time. What do you want to make?';
+    }
+    if (/(bring in|import|upload|open|load|add) (a |my |any )?(file|zip|model|stuff)/.test(t)) { api.anyFile.choose(); return 'Pick any file and I will put it where it belongs. You can also drag it onto the screen.'; }
+    if (/(save|keep) (this |my |the )?(character|person|guy|girl|them|him|her)/.test(t)) return api.show.hire();
+    if (/(next|new|another) episode|make an episode/.test(t)) { box.d.close(); api.show.episode().then(m => line('Studio', m), e => line('Studio', e.message)); return 'Making the next episode.'; }
+    if (/\bmy (show|series|cast)\b/.test(t)) { box.d.close(); api.show.open(); return 'Here is your show.'; }
+    if (/^(where('s| is| are| do)|how (do|can) (i|you)|show me (how|where)|find the|which button)/.test(t) && !/light|subtitle|vibe|cut|post|fast|cool/.test(t)) { const wasOpen = box.d.open; box.d.close(); const found = api.guide.show(t); if (found) return found; if (wasOpen) box.d.showModal(); }
+    return null;
+  }
   async function send(text) {
     text = (text || ask.value).trim(); if (!text) return;
     ask.value = '';
     picks.textContent = '';
+    const help = holdHand(text);
+    if (help) { line('Studio', help); line('You', text); return help; }
     const ready = await api.pool.answer(text, show);
     if (ready) { line('Studio', ready); line('You', text); return ready; }
     // a yes or no to a guess, or a block of text pasted from somewhere else
@@ -118,14 +139,15 @@ window.StudioHelper = function (api) {
     const p = line('Studio', llm ? 'Thinking…' : 'I don’t know that one. Try: paint the car flames, tips for YouTube, build a scene, or turn on the bigger brain below.'); line('You', text);
     if (llm) { try { p.textContent = 'Studio: ' + await think(text); } catch (e) { p.textContent = 'Studio: the model could not answer on this computer.'; } }
   }
-  ['/make tiktok', 'What lighting?', 'Show me vibes', 'Fix my photo'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
+  ['Walk me through it', 'Make it for me'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
   chips.append(button('What can you do?', () => send('help'), 'btn small'));
   const slide = el('input'); slide.type = 'range'; slide.min = 0; slide.max = 100; slide.value = creative; slide.setAttribute('aria-label', 'How creative'); slide.addEventListener('input', () => { creative = +slide.value; });
   const cl = el('label', 'fld', 'How creative: only what I say ←→ surprise me'); cl.append(slide);
   const ql = el('label', 'fld', 'This computer'), qs = el('select', 'field'); [['Light', 'Light: old laptop or phone'], ['Balanced', 'Balanced'], ['Best', 'Best: strong PC']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; qs.append(o); }); qs.value = quality; qs.setAttribute('aria-label', 'This computer'); qs.addEventListener('change', () => setQuality(qs.value)); ql.append(qs);
   const brain = button('Add a bigger brain (about 270 MB download)', async () => { brain.disabled = true; try { await loadBrain((n) => { brain.textContent = 'Downloading ' + n + '%'; }); brain.textContent = 'Bigger brain is on'; } catch (e) { brain.disabled = false; brain.textContent = 'It could not load here. Try again'; } }, 'btn block');
   const more = el('details', 'sec'), sum = el('summary'), body = el('div', 'sec-body stack'); sum.append(el('h3', '', 'Settings')); body.append(cl, ql, brain, button('Use another AI instead', () => { box.d.close(); api.otherAI(); }, 'btn block')); more.append(sum, body);
-  box.body.append(ask, button('Do it', () => send(), 'btn primary block'), el('p', 'hint', 'Shortcuts: /subs, /cut, /vibe, /light, /make, /speed 1-10, /cool 1-10'), picks, chips, log, more);
+  box.body.append(ask, button('Do it', () => send(), 'btn primary block'), picks, api.anyFile.button(), chips, log, more);
+  new MutationObserver(() => { while (log.children.length > 4) log.lastElementChild.remove(); }).observe(log, { childList: true });
   ask.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
   const open = () => { if (!box.d.open) box.d.showModal(); ask.focus(); };
   const save = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save photo'), mineBtn = button('Ask', open); mineBtn.title = 'Ask the studio'; if (save) save.before(mineBtn);
