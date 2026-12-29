@@ -227,6 +227,8 @@ async function openLink(address) {
 function linkPrompt() {
   ask("Open from a web link", [{ name: "url", label: "Address of a document, PDF, spreadsheet or page" }], "Open").then((v) => v?.url && openLink(v.url)).catch(fail);
 }
+// ready before the first keypress, loaded only when nothing else is going on
+setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => Writing.fetchWords().catch(() => {}), { timeout: 3000 }), 1500);
 const corrector = autocorrect(() => ({ words: Writing.memory.words, freq: Writing.memory.freq }));
 async function autoReference() {
   const api = editor.api;

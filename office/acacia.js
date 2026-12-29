@@ -5,6 +5,7 @@ import { chartImage } from "./charts.js";
 import { dataReport, dataDeck, dataSheet, textDeck, textReport, groceryDoc, chartParts } from "./compose.js";
 import { looksLikeRecipe } from "./grocery.js";
 import { describe } from "./understand.js";
+import { plainly } from "./plain.js";
 import { SOURCES, onTopic } from "./research.js";
 import { check } from "./writing.js";
 import { respond, docText, understand } from "./mind.js";
@@ -24,7 +25,7 @@ const MAKE = /\b(make|create|build|generate|produce|give me|turn|put|draft|prepa
 const NOT = /\b(don'?t|do not|no need to|without|instead of|not)\s+(?:\w+\s+){0,2}?(a |any |the )?(power ?point|slides?|deck|presentation|report|spread ?sheet|sheet|charts?|graphs?)\b/gi;
 
 export function intent(request) {
-  const t = request.trim().replace(NOT, " ").trim();
+  const t = plainly(request).trim().replace(NOT, " ").trim();
   const url = /\bhttps:\/\/\S+/.exec(t)?.[0];
   if (url && /^(open|import|pull|load|get|fetch|download)\b/i.test(t)) return { kind: "open", url: url.replace(/[).,]+$/, "") };
   // "how do I make a chart" is a question about the app, not an order
@@ -186,6 +187,7 @@ const followUp = (request, history) => {
 export async function command(request, env, state) {
   if (!request.trim()) return { text: "Ask me something, or tell me what to make.", understood: "nothing asked" };
   const what = intent(request), history = state.history || [];
+  request = plainly(request);
   if (what.kind === "open") { await env.openLink(what.url); return { text: "Opened it here.", understood: "open a link" }; }
   if (what.kind === "read" || what.kind === "bring") return read(what.kind, env);
   if (what.kind === "grocery") return grocery(request, what, env);

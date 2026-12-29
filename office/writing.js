@@ -13,7 +13,27 @@ export function loadWords(text) {
   for (const w of rank.keys()) (byLength[w.length] ||= []).push(w);
 }
 export const ready = () => !!rank;
-export async function fetchWords() { if (!rank) loadWords(await (await fetch("lang/words.txt")).text()); }
+// the same, a few thousand words at a time, so the screen never stalls
+export async function loadWordsGently(text, pause = () => new Promise((ok) => setTimeout(ok))) {
+  const lists = [], seen = new Map(), lengths = [];
+  let until = Date.now() + 8;
+  for (const line of text.trim().split("\n")) {
+    const list = line.split(" "), tier = lists.push(list) - 1;
+    for (const w of list) {
+      const key = w.toLowerCase();
+      if (!seen.has(key)) (lengths[key.length] ||= []).push(key);
+      seen.set(key, tier);
+      if (Date.now() > until) { await pause(); until = Date.now() + 8; }
+    }
+  }
+  for (const w of "monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december".split(" ")) if (!seen.has(w)) { seen.set(w, 0); (lengths[w.length] ||= []).push(w); }
+  rank = seen; tiers = lists; byLength = lengths;
+}
+let fetching = null;
+export function fetchWords() {
+  if (rank) return Promise.resolve();
+  return (fetching ||= fetch("lang/words.txt").then((r) => { if (!r.ok) throw new Error("no word list"); return r.text(); }).then((t) => loadWordsGently(t)).catch((e) => { fetching = null; throw e; }));
+}
 
 /* ---------- what it has learned about you (kept in localStorage) ---------- */
 const dict = (from) => Object.assign(Object.create(null), from);
