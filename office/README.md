@@ -116,4 +116,4 @@ After changing any file in `office/`, run `node evolve/office-shell.mjs`. It upd
 - **Open model in this browser** (assistant controls, Brain): WebLLM runs Qwen or Llama on your device after one download from Hugging Face. Needs WebGPU.
 - **Your own server**: any OpenAI-compatible address (llama.cpp, LM Studio, Ollama).
 - **Second opinion**: the Check tab can send the text to LanguageTool's public server when you press the button.
-- **Auto-correct** ranks guesses by how often each word is used (`lang/common.txt`, from SUBTLEX-US).
+- **Auto-correct** ranks guesses by how often each word is used (`lang/common.txt`, from SUBTLEX-US). Known misspellings come from Wikipedia (CC BY-SA 4.0, `lang/LICENSE-misspellings.txt`). When unsure it shows choices: tap one, or Alt+1 to 3.
