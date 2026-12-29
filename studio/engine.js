@@ -69,8 +69,24 @@ wheels (for drive): ${list(window.cars.DRIVES)}
 speed: km/h, 10 to 160 (for crash)
 headlights: true or false
 
+TEXTURES (0 to 4, optional)
+target: car, person, props, world, ground
+pattern: ${window.textures ? window.textures.names.join(', ') : ''}
+
+VIDEO EDIT (optional; used when the person adds their own clips)
+shape: ${window.editor ? window.editor.SHAPES.join(', ') : ''}
+style: ${window.editor ? window.editor.STYLES.join(', ') : ''}
+colour: Auto, ${window.editor ? window.editor.COLOURS.join(', ') : ''}
+join: Auto, ${window.editor ? window.editor.JOINS.join(', ') : ''}
+length: seconds, 3 to 600
+pace: seconds per shot, 0 to let the studio choose
+speed: Auto, 0.5, 1, 1.5, 2
+order: Auto, As filmed, Best first
+bright, contrast: 50 to 150. saturation: 0 to 200. music, volume: 0 to 100
+captions: true or false. title, ending: words on screen
+
 SHAPE OF THE ANSWER
-{"title":"","place":"","light":"","mood":"","cam":"","shape":"","music":"","people":[{"kind":"","face":1,"body":"","act":""}],"lines":["spoken line, taking turns"],"props":["Oak Chair"],"cars":[{"style":"","action":"","ground":"","wheels":"","speed":60,"headlights":false}]}`;
+{"title":"","place":"","light":"","mood":"","cam":"","shape":"","music":"","people":[{"kind":"","face":1,"body":"","act":""}],"lines":["spoken line, taking turns"],"props":["Oak Chair"],"cars":[{"style":"","action":"","ground":"","wheels":"","speed":60,"headlights":false}],"textures":[{"target":"ground","pattern":"Sand"}],"edit":{"style":"Cinematic","length":30}}`;
   // "Oak Chair" or just "chair" becomes a prop the library has
   function propName(text) {
     const C = window.StudioCatalog, t = String(text).toLowerCase(), k = C.KINDS.findIndex(x => t.includes(x.toLowerCase())); if (k < 0) return null;
@@ -97,7 +113,9 @@ SHAPE OF THE ANSWER
     const people = (Array.isArray(o.people) ? o.people : []).slice(0, 4).map((p, i) => ({ kind: one(p && p.kind, Object.keys(api.kinds), i % 2 ? 'Man' : 'Woman'), act: one(p && p.act, L(ACTS), 'chat'), body: one(p && p.body, Object.keys(window.StudioBody.TYPES), ''), face: Math.max(0, Math.min(29, (parseInt(p && p.face, 10) || i * 9 + 1) - 1)) }));
     const C = window.StudioCatalog, props = (Array.isArray(o.props) ? o.props : []).map(String).map(n => propName(n)).filter(Boolean).slice(0, 8);
     const cars = (Array.isArray(o.cars) ? o.cars : []).slice(0, 1).map(c => carSpec(c || {}));
-    return { title: str(o.title, 40), place: one(o.place, Object.keys(api.places), 'Living room'), light: one(o.light, Object.keys(api.lights), 'Day'), mood: one(o.mood, L(MOODS), 'Calm'), props, cars, cam: one(o.cam, ['Steady', 'Handheld'], 'Steady'), shape: one(o.shape, ['Wide', 'Tall', 'Square'], 'Keep my photo'), music: one(o.music, L('Chill|Happy|Spooky|None'), 'Chill'), people: people.length ? people : [{ kind: 'Woman', act: 'chat', body: '', face: 0 }], lines: (Array.isArray(o.lines) ? o.lines : []).slice(0, 8).map(x => str(x, 140)).filter(Boolean), hits: '' };
+    return { title: str(o.title, 40), place: one(o.place, Object.keys(api.places), 'Living room'), light: one(o.light, Object.keys(api.lights), 'Day'), mood: one(o.mood, L(MOODS), 'Calm'), props, cars, cam: one(o.cam, ['Steady', 'Handheld'], 'Steady'), shape: one(o.shape, ['Wide', 'Tall', 'Square'], 'Keep my photo'), music: one(o.music, L('Chill|Happy|Spooky|None'), 'Chill'), people: people.length ? people : [{ kind: 'Woman', act: 'chat', body: '', face: 0 }], lines: (Array.isArray(o.lines) ? o.lines : []).slice(0, 8).map(x => str(x, 140)).filter(Boolean), hits: '',
+      textures: (Array.isArray(o.textures) ? o.textures : []).slice(0, 4).filter(x => x && window.textures && window.textures.names.includes(x.pattern)).map(x => ({ target: one(x.target, L('car|person|props|world|ground'), 'ground'), pattern: x.pattern })),
+      edit: o.edit && typeof o.edit === 'object' && !Array.isArray(o.edit) ? o.edit : null };
   }
 
   /* ---------------------------------------------------------------- ONE CLICK */
@@ -112,6 +130,8 @@ SHAPE OF THE ANSWER
       if (c && c.action === 'drive') window.cars.drive({ ...c, throttle: 70, steer: 0, brake: false });
       else if (c && c.action === 'crash') window.cars.crash({ model: c.model, speed: c.speed, into: 'all' });
       else if (c) { const e = window.cars.add(c.model); if (c.lights) window.cars.light(e, { head: true }); }
+      (plan.textures || []).forEach(x => window.textures.apply(x));
+      if (plan.edit && window.editor) window.editor.set(plan.edit);
       if (opt.render) { api.toast('Rendering in 4K. This can take a few minutes.'); api.toast(await api.render4k()); }
     } finally { busy = false; }
   }

@@ -943,6 +943,8 @@
   <script src="cars.js"></script>
   <script src="media.js"></script>
   <script src="textures.js"></script>
+  <script src="editor.js"></script>
+  <script src="online.js"></script>
   <script src="helper.js"></script>
   <script src="worldshare.js"></script>
   <script src="setkit.js"></script>
@@ -5224,7 +5226,9 @@
       window.cars = window.StudioCars({ state, ready: () => threeReady(), toast: (m) => showToast(m), make: make3DEntry, add: addEntry3D, scene: () => ensureRenderer3D().scene, unit: () => ({ x: CAM_HALF_H * (state.imgWidth / state.imgHeight || 1.5), y: CAM_HALF_H, z: CAM_HALF_H }), render: () => { state.obj3DDirty = true; render(); }, changed: () => { refresh3DPanel(); commitSoon(); }, play: (on) => CS.play(on), show: (f) => CS.showFrame(f), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, shake: (j) => window.director.handheld(j) });
       window.media = window.StudioMedia({});
       window.textures = window.StudioTextures({ state, ready: () => threeReady(), scene: () => ensureRenderer3D().scene, render: () => { state.obj3DDirty = true; render(); }, toast: (m) => showToast(m) });
-      window.helper = window.StudioHelper({ state, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });
+      window.editor = window.StudioEditor({ download: (b, n) => downloadBlob(b, n) });
+      window.online = window.StudioOnline({ texture: (f) => window.textures.use(f), video: async (f) => { window.editor.open(); await window.editor.add([f]); } });
+      window.helper = window.StudioHelper({ state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 
       FA = window.StudioFaces({

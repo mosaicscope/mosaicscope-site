@@ -24,9 +24,36 @@ window.StudioHelper = function (api) {
     api.render();
   }
 
+  // turns ordinary words into editor settings
+  function editWords(text) {
+    const t = text.toLowerCase(), o = {}, E = api.editor, has = (re) => re.test(t);
+    const long = t.match(/(\d+)\s*(seconds?|secs?|s\b|minutes?|mins?)/); if (long) o.length = +long[1] * (long[2][0] === 'm' ? 60 : 1);
+    if (has(/tiktok|reels?\b|shorts\b|vertical|tall|phone/)) o.shape = 'Tall 9:16'; else if (has(/instagram post|4:5/)) o.shape = 'Post 4:5'; else if (has(/square/)) o.shape = 'Square 1:1'; else if (has(/\b4k\b/)) o.shape = '4K wide'; else if (has(/youtube|wide|landscape/)) o.shape = 'Wide 16:9';
+    const style = E.STYLES.slice(1).find(s => t.includes(s.toLowerCase())) || (has(/hype|energetic|quick|punchy/) ? 'Fast' : has(/epic|film.?like|movie.?like/) ? 'Cinematic' : ''); if (style) o.style = style;
+    const colour = E.COLOURS.find(c => c !== 'Natural' && t.includes(c.toLowerCase())) || (has(/b&w|black & white/) ? 'Black and white' : ''); if (colour) o.colour = colour;
+    if (has(/slow.?mo|slow motion/)) o.speed = '0.5'; else if (has(/speed.?up|time.?lapse/)) o.speed = '2'; else if (has(/normal speed/)) o.speed = '1';
+    if (has(/fast cuts|quick cuts/)) o.pace = 0.8; else if (has(/long shots|slow cuts/)) o.pace = 6;
+    const join = E.JOINS.find(j => new RegExp('\\b' + j.toLowerCase() + 's? (transition|in)|' + j.toLowerCase() + ' transition').test(t)); if (join) o.join = join;
+    if (has(/brighter/)) o.bright = 118; if (has(/darker/)) o.bright = 82; if (has(/more colou?r|vivid/)) o.saturation = 135;
+    if (has(/no (captions|words|text)/)) o.captions = false; if (has(/no music|without music/)) o.music = 0; if (has(/mute|no sound/)) o.volume = 0;
+    const title = text.match(/(?:title|called|named)\s*[:\-]?\s*["“]([^"”]+)["”]/i); if (title) o.title = title[1];
+    const ending = text.match(/(?:end with|ending)\s*[:\-]?\s*["“]([^"”]+)["”]/i); if (ending) o.ending = ending[1];
+    if (has(/best (bit|part|shot)s? first|hook/)) o.order = 'Best first';
+    return o;
+  }
+  function edit(text) {
+    const o = editWords(text), E = api.editor; o.creativity = creative; E.set(o); E.open();
+    const chosen = Object.entries(o).filter(([k]) => k !== 'creativity').map(([k, v]) => k + ' ' + v).join(', ');
+    if (E.count()) { E.auto(); return { say: 'Cutting your film now' + (chosen ? ' (' + chosen + ')' : '') + '.' }; }
+    return { say: 'Editor is ready' + (chosen ? ' with ' + chosen : '') + '. Press "Add videos, photos or music" and I cut it for you.' };
+  }
+
   // understands what you typed; returns what it did, in words
   function act(text) {
     const t = text.toLowerCase(), X = api.textures;
+    const find = text.match(/^\s*(?:find|search|look for|get me)\s+(?:online\s+)?(?:for\s+)?(.+)/i);
+    if (find) { const sound = /music|sound|song|beat|loop/.test(t), q = find[1].replace(/\b(online|a|an|some|pictures?|photos?|images?|of|music|sounds?)\b/gi, ' ').replace(/\s+/g, ' ').trim() || find[1]; api.online.open(q, sound ? 'Openverse music and sounds' : 'Openverse pictures'); return { say: 'Searching the open libraries for “' + q + '”.' }; }
+    if (/\b(edit|cut|trim)\b.*\b(video|clips?|film|footage)\b|\b(video|reel|montage|clips|footage)\b|video editor/.test(t)) return edit(text);
     const site = Object.keys(POSTS).sort((a, b) => b.length - a.length).find(k => t.includes(k.toLowerCase())) || (/\bshorts\b/.test(t) ? 'YouTube Shorts' : /\breels?\b|insta/.test(t) ? 'Instagram' : '');
     if (site) { const [size, shape, tips] = POSTS[site]; api.size(+size); return { say: site + ': ' + shape + ' ' + tips.join(' ') + ' Your video will now save at ' + size + ' wide or tall.' }; }
     const pattern = X.names.find(n => t.includes(n.toLowerCase().split(' ')[0]));
@@ -62,7 +89,7 @@ window.StudioHelper = function (api) {
 
   const box = dialog('helperDialog', 'Ask the studio');
   const ask = el('textarea', 'field'), log = el('div', 'stack'), chips = el('div', 'chips'); log.setAttribute('role', 'log');
-  ask.rows = 2; ask.placeholder = 'Paint the car flames. Tips for Instagram. Build two punks and an alien at night.'; ask.setAttribute('aria-label', 'What do you want');
+  ask.rows = 2; ask.placeholder = 'Edit my video, 30 seconds, fast, for TikTok. Find a beach sunset. Build two punks at night.'; ask.setAttribute('aria-label', 'What do you want');
   const line = (who, words) => { const p = el('p', who === 'You' ? '' : 'hint', who + ': ' + words); log.prepend(p); return p; };
   async function send(text) {
     text = (text || ask.value).trim(); if (!text) return;
@@ -72,7 +99,7 @@ window.StudioHelper = function (api) {
     const p = line('Studio', llm ? 'Thinking…' : 'I don’t know that one. Try: paint the car flames, tips for YouTube, build a scene, or turn on the bigger brain below.'); line('You', text);
     if (llm) { try { p.textContent = 'Studio: ' + await think(text); } catch (e) { p.textContent = 'Studio: the model could not answer on this computer.'; } }
   }
-  ['Tips for Instagram', 'Tips for YouTube', 'Editing tips', 'Paint the car flames', 'Brick world', 'My laptop is slow'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
+  ['Edit my video for TikTok', '30 second cinematic video', 'Find rusty metal', 'Tips for Instagram', 'Tips for YouTube', 'Editing tips', 'Paint the car flames', 'Brick world', 'My laptop is slow'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
   const slide = el('input'); slide.type = 'range'; slide.min = 0; slide.max = 100; slide.value = creative; slide.setAttribute('aria-label', 'How creative'); slide.addEventListener('input', () => { creative = +slide.value; });
   const cl = el('label', 'fld', 'How creative: only what I say ←→ surprise me'); cl.append(slide);
   const ql = el('label', 'fld', 'This computer'), qs = el('select', 'field'); [['Light', 'Light: old laptop or phone'], ['Balanced', 'Balanced'], ['Best', 'Best: strong PC']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; qs.append(o); }); qs.value = quality; qs.setAttribute('aria-label', 'This computer'); qs.addEventListener('change', () => setQuality(qs.value)); ql.append(qs);
@@ -82,5 +109,5 @@ window.StudioHelper = function (api) {
   ask.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
   const open = () => { if (!box.d.open) box.d.showModal(); ask.focus(); };
   const save = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save photo'), mineBtn = button('Ask', open); mineBtn.title = 'Ask the studio'; if (save) save.before(mineBtn);
-  return { open, act, send, setQuality };
+  return { open, act, send, setQuality, editWords };
 };

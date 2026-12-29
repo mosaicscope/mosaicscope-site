@@ -95,5 +95,6 @@ window.StudioTextures = function (api) {
   box.body.append(top, button('Use my own picture', () => file.click(), 'btn primary block'), file, tiles, button('Put it back how it was', () => go('Original'), 'btn block'));
   const open = (what) => { if (what) target.value = what; if (!box.d.open) box.d.showModal(); };
   const host = document.getElementById('panel3D'), b = button('Textures', () => open(), 'btn block'); if (host) host.prepend(b);
-  return { open, apply, names: Object.keys(PATTERNS) };
+  const use = (file) => new Promise((ok, no) => { const img = new Image(); img.onload = () => { mine = img; URL.revokeObjectURL(img.src); open(); go('My picture'); ok(); }; img.onerror = () => no(new Error('That file is not a picture.')); img.src = URL.createObjectURL(file); });
+  return { open, apply, use, names: Object.keys(PATTERNS) };
 };
