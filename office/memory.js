@@ -1,4 +1,4 @@
-// Tui's long-term memory: your documents, notes you ask it to keep, answers you liked and pages it has
+// Acacia's long-term memory: your documents, notes you ask it to keep, answers you liked and pages it has
 // looked up, cut into chunks and searched by the words in them. Everything stays on this device.
 import { chunks, stem } from "./read.js";
 

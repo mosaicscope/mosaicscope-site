@@ -245,3 +245,20 @@ body.focus #dock { display: none; }
 }
 @media print { .nudge, #dock { display: none !important; } }
 .meta { font-size: 12px; margin: 8px 0 0; }
+
+/* page guides, chat and corrections */
+.page { background-image: repeating-linear-gradient(to bottom, transparent 0 1054px, #c9c9c9 1054px 1056px); background-repeat: repeat-y; }
+@media (max-width: 800px) { .page { background-image: none; } }
+@media print { .page { background-image: none; } }
+.panel-body.chat { display: flex; flex-direction: column; padding-bottom: 8px; overflow: hidden; }
+.log { flex: 1; min-height: 60px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.mine { align-self: flex-end; max-width: 88%; background: var(--accent); color: var(--ink); border-radius: 12px 12px 2px 12px; padding: 7px 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bot .answer { margin: 4px 0; overflow-wrap: anywhere; }
+.figure { width: 100%; border-radius: 8px; background: #fff; }
+.file { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 4px 0; }
+.file b { flex: 1 0 100%; }
+.composer textarea { resize: none; margin: 0; }
+.composer .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.composer .chips button { flex: none; }
+.composer > button { width: 100%; margin-top: 6px; }
+::highlight(fixed) { background: #c6ff3d88; }

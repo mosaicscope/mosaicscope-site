@@ -1,9 +1,9 @@
 # Mosaic Office
 
-Documents, spreadsheets, presentations and a calendar at `/office/`, with a writing companion called Tui. Plain ES modules, no build step.
+Documents, spreadsheets, presentations and a calendar at `/office/`, with a writing companion called Acacia. Plain ES modules, no build step.
 
-## Tui's brains
-Choose under Assistant -> Tui -> Controls. You can rename it there.
+## Acacia's brains
+Choose under Acacia -> Controls. You can rename it there.
 
 | Brain | What it needs | What it does |
 |---|---|---|
@@ -31,6 +31,19 @@ Press "Phone" (or "Send" on a small screen) and scan the code.
 `rules.js` is the list of slips (misspellings, doubled meanings, stock phrases, misheard sayings). `nudge.js` holds the pop-ups for things like a wrong weekday, a total that does not add up, hidden characters, a large accidental delete, or slide text too faint to see. Nothing shows until something is wrong; turn them off from Tools.
 
 "Scrub" deletes hidden characters, chat-window leftovers, markdown symbols and typographic tells. It does not promise any result from an AI detector.
+
+## The chat box
+"Acacia" (top bar, or the bottom bar on a phone) answers questions and builds files:
+`make slides and a report from Jan 40, Feb 55, Mar 70` · `chart this` · `make a report from my sales file` · `open https://…` · `now give me that as a spreadsheet`.
+Figures, observations and charts are calculated from your data. Commentary from a connected model is labelled as such.
+
+It looks in the open file, then its memory of your files (chunked, in this browser, size limit in Controls), then the web. Google's whole-web search API is closed, so web results come from Wikipedia, Crossref, your own SearXNG server, or Gemini's Google grounding.
+
+## Auto-correct
+Off until you turn it on in Controls. Runs in a background worker on this device; Ctrl+Z undoes a correction and it is not repeated. An optional spell server receives `{id, word}` over WebSocket and replies `{id, fix}`.
+
+## Opening web links
+Links that block browsers are fetched by `/api/office-fetch`, which needs cloud sign-in (the `OFFICE` binding) and only reaches public https addresses, up to 8 MB.
 
 ## Cloud
 Create a KV namespace, bind it to the Pages project as `OFFICE`, and redeploy. This turns on sync, accounts and share links. Without it files stay in the browser.

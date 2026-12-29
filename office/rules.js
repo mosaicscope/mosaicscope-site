@@ -582,7 +582,30 @@ withold>withhold
 wonderfull>wonderful
 `);
 
-export const PACKS = [["grammar", "Did you mean this?", MISHEARD], ["style", "This says the same thing twice.", REDUNDANT], ["style", "Overused phrase. Say it plainly.", CLICHES], ["spelling", "Misspelt.", MISSPELT]];
+export const WINDY = list(`
+make a decision>decide
+made a decision>decided
+give consideration to>consider
+take into consideration>consider
+is in agreement with>agrees with
+conduct an investigation into>investigate
+provide assistance to>help
+perform an analysis of>analyse
+come to the conclusion that>conclude that
+has the ability to>can
+have the ability to>can
+is able to make use of>can use
+in spite of the fact that>although
+despite the fact that>although
+owing to the fact that>because
+with the exception of>except
+in close proximity to>near
+on a daily basis>daily
+in the near future>soon
+for the reason that>because
+`);
+
+export const PACKS = [["grammar", "Did you mean this?", MISHEARD], ["style", "This says the same thing twice.", REDUNDANT], ["style", "Overused phrase. Say it plainly.", CLICHES], ["spelling", "Misspelt.", MISSPELT], ["style", "Muddled. This is the direct way.", WINDY]];
 export const CATCHES = PACKS.flatMap(([type, message, pairs]) => pairs.map(([wrong, right]) => ({ wrong, right, type, message })));
 const byWrong = new Map(CATCHES.map((c) => [c.wrong.toLowerCase(), c]));
 const pattern = new RegExp("(?<![\\p{L}\\p{N}])(?:" + [...byWrong.keys()].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "['’]").replace(/ /g, " +")).join("|") + ")(?![\\p{L}\\p{N}])", "giu");

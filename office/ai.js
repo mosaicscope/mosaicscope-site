@@ -1,11 +1,11 @@
-// Tui, the writing companion. Brains: built in (this device), a GGUF model running on your own
+// Acacia, the writing companion. Brains: built in (this device), a GGUF model running on your own
 // computer, your own AI server, or Gemini through /api/office-ai. Controls stay in this browser.
 import { styleProfile } from "./writing.js";
 import { think, terms } from "./brain.js";
 import { SOURCES } from "./research.js";
 import { chunks, relevant } from "./read.js";
 
-const DEFAULTS = { name: "Tui", brain: "builtin", url: "", key: "", tone: "natural", learn: true, budget: 10, memory: true, cacheMB: 200, research: true, searx: "", verify: false, shareMemory: false, local: "http://localhost:8080/v1", model: "", temperature: 0.7, maxTokens: 800, contextChars: 8000, ghost: false };
+const DEFAULTS = { name: "Acacia", brain: "builtin", url: "", key: "", tone: "natural", learn: true, budget: 10, memory: true, cacheMB: 200, research: true, searx: "", verify: false, shareMemory: false, local: "http://localhost:8080/v1", model: "", temperature: 0.7, maxTokens: 800, contextChars: 8000, ghost: false };
 const PROMPTS = {
   improve: "Rewrite the text so it is clearer and reads better. Keep the meaning and facts. Reply with only the rewritten text.",
   humanize: "Rewrite the text in a natural, human voice with varied sentence length. Do not add facts. Reply with only the rewritten text.",
@@ -77,6 +77,7 @@ async function askLocal(task, text, options) {
 }
 const load = () => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("mosaic-office-tui") || "{}") }; } catch { return { ...DEFAULTS }; } };
 export const controls = typeof localStorage === "undefined" ? { ...DEFAULTS } : load();
+if (controls.name === "Tui") controls.name = "Acacia";
 export function setControls(patch) { Object.assign(controls, patch); localStorage.setItem("mosaic-office-tui", JSON.stringify(controls)); }
 
 // Your own AI receives this JSON by POST and replies { "text": "...", "sources": [{title,url}] }.

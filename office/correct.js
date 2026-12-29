@@ -1,0 +1,78 @@
+// Auto-correct for fast, messy typing. Weighs slips by where the keys are, and learns from what you undo.
+const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+const PLACE = {};
+ROWS.forEach((row, r) => [...row].forEach((k, c) => (PLACE[k] = [r, c + r * 0.4])));
+const near = (a, b) => PLACE[a] && PLACE[b] && Math.hypot(PLACE[a][0] - PLACE[b][0], PLACE[a][1] - PLACE[b][1]) < 1.5;
+const LETTERS = "abcdefghijklmnopqrstuvwxyz'";
+
+export const LEVELS = { gentle: { max: 1, margin: 1.4, min: 4 }, normal: { max: 2, margin: 0.5, min: 3 }, strong: { max: 2, margin: 0, min: 2 } };
+// the slips people make most, fixed at once
+const SURE = { teh: "the", adn: "and", nad: "and", hte: "the", taht: "that", thta: "that", waht: "what", wiht: "with", yuo: "you", yoru: "your", recieve: "receive", becuase: "because", dont: "don't", cant: "can't", wont: "won't", im: "I'm", ive: "I've", isnt: "isn't", didnt: "didn't", doesnt: "doesn't", i: "I" };
+
+export function cost(typed, word, max = 2.6) {
+  const n = typed.length, m = word.length;
+  if (Math.abs(n - m) > 2) return 99;
+  let two = null, one = Array.from({ length: m + 1 }, (_, j) => j);
+  for (let i = 1; i <= n; i++) {
+    const row = [i];
+    let best = i;
+    for (let j = 1; j <= m; j++) {
+      const a = typed[i - 1], b = word[j - 1];
+      let v = Math.min(
+        one[j] + (a === typed[i - 2] ? 0.5 : 1), // a key hit twice costs little
+        row[j - 1] + (b === word[j - 2] ? 0.5 : b === "'" ? 0.2 : b === "e" && word[j] === "d" && j === m - 1 ? 0.4 : "aeiou".includes(b) ? 0.85 : 1), // missed double letters, apostrophes and vowels are common
+        one[j - 1] + (a === b ? 0 : near(a, b) ? 0.6 : "aeiou".includes(a) && "aeiou".includes(b) ? 0.7 : 1.1));
+      if (two && j > 1 && a === word[j - 2] && typed[i - 2] === b) v = Math.min(v, two[j - 2] + 0.6);
+      row.push(v);
+      if (v < best) best = v;
+    }
+    if (best > max) return 99;
+    two = one; one = row;
+  }
+  return one[m];
+}
+
+export function corrector(tiers, learned = {}) {
+  const rank = new Map(), buckets = new Map();
+  tiers.forEach((list, t) => list.forEach((w) => { const k = w.toLowerCase(); if (!rank.has(k)) { rank.set(k, t); const key = k.length; (buckets.get(key) || buckets.set(key, []).get(key)).push(k); } }));
+  const mine = new Set(learned.words || []), never = new Set(learned.never || []), always = { ...(learned.always || {}) }, freq = learned.freq || {};
+  const isWord = (w) => rank.has(w) || mine.has(w);
+  const score = (typed, w) => cost(typed, w) + (rank.get(w) ?? 3) * 0.12 - (freq[w] ? 0.3 : 0) - (mine.has(w) ? 0.3 : 0) + (w[0] === typed[0] ? 0 : 0.6);
+  // every string one slip away: cheap to make and check
+  function* edits(w) {
+    for (let i = 0; i <= w.length; i++) {
+      if (i < w.length) yield w.slice(0, i) + w.slice(i + 1);
+      if (i < w.length - 1) yield w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2);
+      for (const c of LETTERS) { if (i < w.length) yield w.slice(0, i) + c + w.slice(i + 1); yield w.slice(0, i) + c + w.slice(i); }
+    }
+  }
+  function fix(word, level = "normal") {
+    const rule = LEVELS[level];
+    if (!rule) return null;
+    const w = word.toLowerCase().replace(/’/g, "'");
+    const shape = (out) => (out.startsWith("I") ? out : word.length > 1 && word === word.toUpperCase() ? out.toUpperCase() : word[0] === word[0].toUpperCase() ? out[0].toUpperCase() + out.slice(1) : out);
+    if (never.has(w)) return null;
+    if (always[w]) return shape(always[w]);
+    if (SURE[w] && word !== SURE[w]) return shape(SURE[w]);
+    // leave real words, names, acronyms and anything with digits alone
+    if (w.length < rule.min || isWord(w) || /[^a-z']/.test(w) || (/^.+[A-Z]/.test(word) && word !== word.toUpperCase()) || (word.length < 6 && word === word.toUpperCase())) return null;
+    const squeezed = w.replace(/(.)\1{2,}/g, "$1$1"); // hellllo
+    if (squeezed !== w && isWord(squeezed)) return shape(squeezed);
+    const found = new Map();
+    for (const c of edits(squeezed)) if (isWord(c) && !found.has(c)) found.set(c, score(w, c));
+    if (rule.max > 1 && w.length > 3 && ![...found.keys()].some((c) => (rank.get(c) ?? 0) <= 1)) {
+      for (let n = w.length - 2; n <= w.length + 2; n++) for (const c of buckets.get(n) || []) { if ((c[0] !== w[0] && c[1] !== w[1]) || found.has(c)) continue; if (cost(w, c, 2.2) <= 2.2) found.set(c, score(w, c)); }
+    }
+    const best = [...found].sort((a, b) => a[1] - b[1]);
+    // two words run together
+    if (!best.length || best[0][1] > 1) for (let i = 1; i < w.length; i++) { const a = w.slice(0, i), b = w.slice(i); if ((a.length > 1 || a === "a" || a === "i") && b.length > 1 && (rank.get(a) ?? 9) <= 1 && (rank.get(b) ?? 9) <= 1) return shape((a === "i" ? "I" : a) + " " + b); }
+    if (!best.length || best[0][1] > 2.6) return null;
+    // only act when one word is clearly the closest
+    if (best[1] && best[1][1] - best[0][1] < rule.margin * 0.4) return null;
+    return shape(best[0][0]);
+  }
+  return {
+    fix,
+    learn: ({ reject, accept }) => { if (reject) { never.add(reject.toLowerCase()); delete always[reject.toLowerCase()]; } if (accept) always[accept[0].toLowerCase()] = accept[1]; },
+  };
+}

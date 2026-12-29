@@ -1,4 +1,4 @@
-// How Tui understands a request and decides where to look: the app itself, your open file,
+// How Acacia understands a request and decides where to look: the app itself, your open file,
 // its memory, then the web. It answers within a time budget and says where the answer came from.
 import { route, SKILLS } from "./skills.js";
 import { rank, sentences, chunks } from "./read.js";

@@ -19,6 +19,10 @@ import { qrImage, pack, unpack, local, LIMIT } from "./handoff.js";
 import { scrub, scrubNode, hidden } from "./scrub.js";
 import { memoryStore, idbBackend } from "./memory.js";
 import { docText } from "./mind.js";
+import { autocorrect, settings as typing, setTyping } from "./typing.js";
+import { buildReferences } from "./autoref.js";
+import * as Writing from "./writing.js";
+import { toDocx, toXlsx, toPptx } from "./ooxml.js";
 
 const APPS = {
   write: { name: "Write", what: "Documents", color: "#6fb1ff", mount: mountWrite, empty: () => ({ html: "<p><br></p>" }) },
@@ -168,7 +172,64 @@ async function catchUp() {
   for (const source of known.keys()) if (source.startsWith("doc:") && !docs.some((d) => "doc:" + d.id === source)) await memory.forget(source);
   docs.filter((d) => !(known.get("doc:" + d.id) >= d.updated)).forEach((d, i) => learnDoc(d, 1500 + i * 300));
 }
-const companion = assistant({ panel, getApi: () => editor?.api, getDoc: () => current, memory, tools: () => tools });
+/* ---------- files made or fetched by Acacia ---------- */
+async function createQuietly(type, name, data) {
+  if (type === "write") data.html = sanitize(data.html);
+  const doc = { id: newId(), type, title: name, data, updated: Date.now(), rev: null, dirty: true };
+  await store.put(doc);
+  learnDoc(doc);
+  if (!current && !location.hash) home();
+  scheduleSync(5000);
+  return doc.id;
+}
+async function downloadFile(id) {
+  if (current?.id === id) await flush();
+  const doc = await store.get(id);
+  if (!doc || doc.deleted) return show("Gone", "That file has been deleted.");
+  let blob, ext;
+  if (doc.type === "write") { const box = el("div", { className: "page" }); box.innerHTML = sanitize(doc.data.html); blob = await toDocx(box, doc.data); ext = "docx"; }
+  else if (doc.type === "slides") { blob = await toPptx(doc.data); ext = "pptx"; }
+  else { blob = await toXlsx(doc.data); ext = "xlsx"; }
+  download(doc.title.replace(/[\\/:*?"<>|]/g, " ").trim() + "." + ext, blob);
+}
+// open a file or page from a web address without leaving
+async function openLink(address) {
+  let url;
+  try { url = new URL(address.trim()); } catch { throw new Error("That is not a web address."); }
+  if (url.protocol !== "https:") throw new Error("Only https links can be opened.");
+  say("Fetching…");
+  let res = await fetch(url, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+  let type = res?.headers.get("Content-Type") || "";
+  if (!res?.ok) {
+    // the site does not allow browsers to read it directly, so ask our own server to fetch it
+    const k = savedCode() ? await cloudKeys() : null;
+    res = await fetch("/api/office-fetch", { method: "POST", headers: { "Content-Type": "application/json", ...(k ? { Authorization: "Bearer " + k.token } : {}) }, body: JSON.stringify({ url: url.href }) });
+    if (!res.ok) { say(""); throw new Error((await res.json().catch(() => ({}))).error || "That link could not be opened."); }
+    type = res.headers.get("X-Source-Type") || "";
+  }
+  let name = decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() || url.hostname).replace(/[\\/:]/g, " ");
+  const ext = /html/.test(type) ? "html" : /pdf/.test(type) ? "pdf" : /csv/.test(type) ? "csv" : "";
+  if (ext && !name.toLowerCase().endsWith("." + ext)) name += "." + ext;
+  await importFiles([new File([await res.blob()], name)]);
+}
+function linkPrompt() {
+  ask("Open from a web link", [{ name: "url", label: "Address of a document, PDF, spreadsheet or page" }], "Open").then((v) => v?.url && openLink(v.url)).catch(fail);
+}
+const corrector = autocorrect(() => ({ words: Writing.memory.words, freq: Writing.memory.freq }));
+async function autoReference() {
+  const api = editor.api;
+  if (api.type !== "write") return show("Auto reference", "Open a document first.");
+  say("Finding references…");
+  const { refs, claims } = await buildReferences(api.page.innerText, { onStep: say });
+  say("");
+  const atEnd = (html) => { api.page.focus(); getSelection().selectAllChildren(api.page); getSelection().collapseToEnd(); api.insertHTML(html); };
+  show("Auto reference", [
+    refs.length ? [el("h3", {}, `${refs.length} links and DOIs found`), refs.map((r) => el("p", {}, r.entry)), el("button", { className: "primary", onclick: () => { atEnd(`<h2>References</h2>${refs.map((r, i) => `<p>[${i + 1}] ${esc(r.entry)}</p>`).join("")}`); $("dialog").close(); } }, "Add reference list to the end")] : el("p", {}, "No links or DOIs in this document."),
+    claims.length ? [el("h3", {}, "Claims with no source. Read a source before citing it."), claims.map((c) => el("article", {}, el("p", {}, `“${c.claim.slice(0, 180)}”`), c.options.length ? c.options.map((o) => el("p", {}, el("a", { href: o.url, target: "_blank", rel: "noopener noreferrer" }, o.title), " ", el("button", { onclick: (e) => { atEnd(`<p>${esc(o.entry)}</p>`); e.target.textContent = "Added"; e.target.disabled = true; } }, "Add to end"))) : el("p", { className: "dim" }, "Nothing suitable found.")))] : null]);
+}
+const companion = assistant({ panel, getApi: () => editor?.api, getDoc: () => current, memory, tools: () => tools,
+  files: async () => (await store.all()).filter((d) => !d.deleted && d.data), create: createQuietly, openLink, downloadFile,
+  openFile: (id) => (location.hash = id) });
 companion.badge($("assist"));
 
 /* ---------- saving and versions ---------- */
@@ -373,6 +434,7 @@ async function importFiles(files) {
   }
   say("");
   if (last && list.length === 1) location.hash = last.id; else await home();
+  if (last?.type === "write" && docText(last).split(/\s+/).length > 800) setTimeout(() => offer({ id: "big:" + last.id, title: "That is a long file", detail: `${docText(last).split(/\s+/).length.toLocaleString()} words. Want the main points, actions and dates?`, label: "Yes, read it", fix: () => editor && companion.ai(editor.api, "explain") }), 1200);
   if (notes.length) show("About those files", notes.join("\n\n"));
 }
 async function backup() {
@@ -404,6 +466,7 @@ async function home() {
     el("div", { className: "new" }, Object.entries(APPS).map(([type, a]) => card("+ " + a.name, a.what, () => create(type, "Untitled " + { write: "document", sheet: "spreadsheet", slides: "presentation", cal: "calendar" }[type]).catch(fail), a.color)),
       card("Templates", `${DECKS.length} decks and more`, () => (location.hash = "templates"), "#f6b62c"),
       card("Open anything", "Or drop files here", () => chooseFile("").then((f) => f && importFiles([f]))),
+      card("From a link", "Open a file or page on the web", linkPrompt),
       card("Back up all", "Download every file", backup)),
     docs.length ? el("div", {}, el("input", { type: "search", placeholder: "Search names and contents", "aria-label": "Search files", oninput: (e) => fill(e.target.value) }),
       el("table", { className: "files" }, list)) : el("p", { className: "dim" }, "No files yet. Make one, pick a template, or drop a file anywhere on this page.")));
@@ -437,9 +500,9 @@ function close() {
   editor = null; current = null; goal = null;
   view.replaceChildren(); ribbon.replaceChildren();
   document.body.dataset.app = "";
-  ribbon.hidden = title.hidden = $("toolsBtn").hidden = $("assist").hidden = $("phone").hidden = $("dock").hidden = card.hidden = true;
+  ribbon.hidden = title.hidden = $("toolsBtn").hidden = $("phone").hidden = $("dock").hidden = card.hidden = true;
+  corrector.detach();
   clearTimeout(lookTimer);
-  panel.hidden = true;
   $("beside").hidden = true;
   document.body.classList.remove("focus");
 }
@@ -479,12 +542,10 @@ async function routeTo(doc) {
   edited = false;
   document.body.dataset.app = doc.type;
   ribbon.hidden = title.hidden = $("toolsBtn").hidden = $("phone").hidden = $("dock").hidden = false;
-  $("assist").hidden = doc.type === "cal";
   document.title = `${doc.title} · Mosaic ${app.name}`;
   title.value = doc.title;
   editor = app.mount({ doc, view, ribbon, changed });
-  if (doc.type === "write") { companion.attach(editor.api.page); watch(editor.api.page); }
-  $("dockAI").hidden = doc.type === "cal";
+  if (doc.type === "write") { companion.attach(editor.api.page); watch(editor.api.page); corrector.attach(editor.api.page); }
   setTimeout(look, 800);
   // history.replaceState does not fire hashchange
 }
@@ -575,6 +636,9 @@ for (const [group, name, fn] of [
   ["Devices", "Continue on phone or iPad (QR code)", () => handoff().catch(fail)],
   ["Clean", "Scrub: destroy hidden marks and AI leftovers", scrubDoc],
   ["Clean", "Turn rescue pop-ups on or off", () => { const on = !nudgesOn(); localStorage.setItem("mosaic-office-nudges", on ? "1" : "0"); card.hidden = true; say(on ? "Rescues on" : "Rescues off"); }],
+  ["Write", "Auto-correct: turn on or off", () => { setTyping({ level: typing.level === "off" ? "normal" : "off" }); corrector.attach(editor.api.page); say(typing.level === "off" ? "Auto-correct off" : "Auto-correct on"); }],
+  ["Write", "Auto reference this document", () => autoReference().catch(fail)],
+  ["Devices", "Open from a web link", () => linkPrompt()],
   ["Read", "Explain this document", () => companion.ai(editor.api, "explain")],
   ["Read", "Search everything I have written", async () => { const v = await ask("Search my memory", [{ name: "q", label: "What are you looking for?" }], "Search"); if (!v?.q) return; const found = await memory.recall(v.q, { limit: 8 }); show("From my memory", found.length ? found.map((f) => el("article", {}, f.source.startsWith("doc:") ? el("a", { href: "#" + f.source.slice(4), onclick: () => $("dialog").close() }, f.title) : el("b", {}, f.title), el("p", {}, f.text.slice(0, 280)))) : "Nothing found."); }],
 ]) tools.unshift({ app: "all", group, name, run: fn });

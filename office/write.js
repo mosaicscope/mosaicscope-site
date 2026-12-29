@@ -12,7 +12,10 @@ export function mountWrite({ doc, view, ribbon, changed }) {
   const stats = () => {
     const text = page.innerText.trim();
     const words = text ? text.split(/\s+/).length : 0;
-    count.textContent = `${words} words · ${text.length} characters · about ${Math.max(1, Math.round(words / 220))} min read`;
+    const tall = 1056, pages = Math.max(1, Math.ceil((page.scrollHeight - 4) / tall));
+    const s = getSelection(), box = s.rangeCount && page.contains(s.anchorNode) ? s.getRangeAt(0).getBoundingClientRect() : null;
+    const here = box?.height ? Math.min(pages, Math.floor((box.top - page.getBoundingClientRect().top) / tall) + 1) : 1;
+    count.textContent = `Page ${here} of ${pages} · ${words} words · ${text.length} characters · about ${Math.max(1, Math.round(words / 220))} min read`;
   };
   const save = () => { doc.data.html = page.innerHTML; stats(); changed(); };
   // menus and panels take focus; remember where the cursor was in the document

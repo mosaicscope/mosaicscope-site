@@ -1,4 +1,4 @@
-// What Tui knows how to do. Each skill: name | ways people ask | instruction for the model | built-in operation.
+// What Acacia knows how to do. Each skill: name | ways people ask | instruction for the model | built-in operation.
 // A connected model can do all of them; the built-in brain can do the ones with an operation.
 const RAW = `
 # Editing

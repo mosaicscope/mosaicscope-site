@@ -1,0 +1,132 @@
+// Acacia: the one chat box. It works out whether you want something made (slides, report, sheet, chart),
+// something looked up, or something changed, and remembers what you were just talking about.
+import { findTable, sheetRows, analyseTable } from "./data.js";
+import { chartImage } from "./charts.js";
+import { dataReport, dataDeck, dataSheet, textDeck, textReport } from "./compose.js";
+import { respond, docText, understand } from "./mind.js";
+import { think } from "./brain.js";
+import { askAI, controls } from "./ai.js";
+import { evaluator } from "./formula.js";
+
+const KINDS = [
+  ["slides", /\b(power ?point|slides?|slide ?deck|deck|presentation|pptx)\b/i],
+  ["report", /\b(report|write[- ]?up|word doc(?:ument)?|docx|document)\b/i],
+  ["sheet", /\b(spread ?sheet|excel|xlsx|sheet)\b/i],
+  ["chart", /\b(charts?|graphs?|plot)\b/i],
+  ["observe", /\b(observ\w*|analy[sz]\w*|insights?|trends?|what stands out|findings)\b/i],
+];
+const MAKE = /\b(make|create|build|generate|produce|give me|turn|put|draft|prepare|do|need|want|write|show|chart|graph|plot|analy[sz]e|observe)\b/i;
+
+export function intent(request) {
+  const t = request.trim();
+  const url = /\bhttps:\/\/\S+/.exec(t)?.[0];
+  if (url && /^(open|import|pull|load|get|fetch|download)\b/i.test(t)) return { kind: "open", url: url.replace(/[).,]+$/, "") };
+  // "how do I make a chart" is a question about the app, not an order
+  if (/^(how|why|what is|what's a|can you explain)\b/i.test(t) && !/\b(stands out|in (this|my) data)\b/i.test(t)) return { kind: "ask" };
+  const wanted = KINDS.filter(([, re]) => re.test(t)).map(([k]) => k);
+  if (wanted.length && (MAKE.test(t) || findTable(t))) {
+    const made = wanted.filter((k) => ["slides", "report", "sheet"].includes(k));
+    return { kind: "make", outputs: made.length ? made : [wanted.includes("chart") ? "chart" : "observe"] };
+  }
+  if (findTable(t)) return { kind: "make", outputs: ["observe"] };
+  if (/^(make (it|that) |now )?(shorter|longer|simpler|more formal|more casual|friendlier)\b|^(shorten|expand|simplify|formalise|formalize) (it|that)\b/i.test(t)) return { kind: "revise" };
+  return { kind: "ask" };
+}
+
+const titleFrom = (request, fallback) => {
+  const m = /\b(?:about|on|for|of|titled|called)\s+(?!(?:this|that|these|those|my|the data|it|them)\b)([^.:\n?!]{3,60})/i.exec(request);
+  const t = (m?.[1] || fallback || "Untitled").replace(/\b(from|using|with|data)\b.*$/i, "").trim() || fallback;
+  return t[0].toUpperCase() + t.slice(1);
+};
+
+// Where the material comes from, nearest first: what you typed, what you selected, the open file,
+// a file you named, then whatever we used last.
+export async function findSource(request, { doc, selection = "", text = "", memory, files = async () => [] }, state) {
+  const typed = findTable(request);
+  if (typed) return { rows: typed, name: "the figures you typed" };
+  const named = /\b(?:my|the) ([\w -]{2,40}?) (?:file|spreadsheet|sheet|document|doc|data|notes)\b/i.exec(request)?.[1];
+  const fromDoc = (d, body) => {
+    if (d.type === "sheet") { const s = d.data.sheets[d.data.active || 0], value = evaluator(d.data); const rows = sheetRows(s, (a) => { const v = value(d.data.active || 0, a); return v?.code ?? v; }); return rows.length > 1 ? { rows, name: d.title } : null; }
+    const rows = findTable(body);
+    return rows ? { rows, name: d.title } : body.trim().split(/\s+/).length > 15 ? { text: body, name: d.title } : null;
+  };
+  if (named && !/^(this|that|these)$/i.test(named)) {
+    const all = await files();
+    const hit = all.find((d) => d.title.toLowerCase().includes(named.toLowerCase()));
+    if (hit) return fromDoc(hit, docText(hit));
+  }
+  if (selection.trim()) return findTable(selection) ? { rows: findTable(selection), name: "your selection" } : { text: selection, name: "your selection" };
+  if (/\b(that|it|those|same)\b/i.test(request) && state.source) return state.source;
+  const here = doc && fromDoc(doc, text || docText(doc));
+  if (here) return here;
+  const pasted = request.split("\n").slice(1).join("\n").trim();
+  if (pasted.split(/\s+/).length > 15) return { text: pasted, name: "what you pasted" };
+  return state.source || null;
+}
+
+async function commentary(source) {
+  if (controls.brain === "builtin") return "";
+  try { return (await askAI("custom", analyseTable(source.rows).observations.join("\n"), { instruction: "In two short paragraphs, say what these observations could mean and what to check next. Do not add any number that is not listed.", signal: AbortSignal.timeout((+controls.budget || 10) * 1000) })).text; }
+  catch { return ""; }
+}
+
+async function make(outputs, request, env, state) {
+  const topic = /\b(?:about|on)\s+(?!(?:this|that|my|the data|it)\b)([^.\n?!]{3,60})/i.exec(request)?.[1];
+  let source = topic && !findTable(request) ? null : await findSource(request, env, state);
+  if (!source && topic) {
+    env.onStep?.("Reading up on " + topic);
+    const r = await think("slides", topic, env.search ? { search: env.search } : {});
+    source = { text: JSON.parse(r.text).map((s) => s.title + "\n" + s.notes).join("\n"), name: topic, sources: r.sources };
+  }
+  if (!source) return { text: "Give me something to work from: paste your figures (like “Jan 40, Feb 55, Mar 70”), open a file, name one (“my sales sheet”), or say what it is about." };
+  state.source = source;
+  const title = titleFrom(request, /^(the figures|your|what)/.test(source.name) ? "Data" : source.name);
+  const made = [], notes = [];
+  for (const out of outputs) {
+    env.onStep?.({ slides: "Building slides…", report: "Writing the report…", sheet: "Laying out the sheet…", chart: "Drawing…", observe: "Looking at the numbers…" }[out]);
+    if (out === "chart" || out === "observe") {
+      if (!source.rows) { notes.push("There are no figures to chart or analyse in that."); continue; }
+      const a = analyseTable(source.rows);
+      notes.push(a.observations.map((o) => "• " + o).join("\n"));
+      made.push({ image: await chartImage({ type: /\bpie\b/i.test(request) ? "pie" : /\bline\b/i.test(request) ? "line" : /\b(bar|column)\b/i.test(request) ? "bar" : a.chart, labels: a.labels.slice(0, 40), series: a.series.slice(0, 4), title }) });
+      continue;
+    }
+    let built;
+    if (source.rows) built = out === "slides" ? await dataDeck(source.rows, title) : out === "report" ? await dataReport(source.rows, title, await commentary(source)) : dataSheet(source.rows, title);
+    else if (out === "sheet") { notes.push("I need rows of figures to make a sheet."); continue; }
+    else built = out === "slides" ? textDeck(source.text, title) : textReport(source.text, title);
+    const type = { slides: "slides", report: "write", sheet: "sheet" }[out];
+    const id = await env.create(type, built.title, built.data);
+    made.push({ id, type, title: built.title });
+    if (built.observations && !notes.length) notes.push(built.observations.slice(0, 3).map((o) => "• " + o).join("\n"));
+  }
+  const files = made.filter((m) => m.id);
+  return { text: [files.length && `Done. I made ${files.map((f) => `${{ slides: "a presentation", write: "a report", sheet: "a spreadsheet" }[f.type]} “${f.title}”`).join(" and ")} from ${source.name}.`, ...notes].filter(Boolean).join("\n\n"), made, sources: source.sources || [], understood: "make " + outputs.join(" and ") };
+}
+
+// a follow-up like "and when is it?" only makes sense with the question before it
+const followUp = (request, history) => {
+  const last = [...history].reverse().find((m) => m.role === "you");
+  return last && /^(and|also|what about|how about)\b|\b(it|that|they|them|those|he|she)\b/i.test(request) && request.split(/\s+/).length < 9 ? `${request} (${last.text.slice(0, 160)})` : request;
+};
+
+export async function command(request, env, state) {
+  const what = intent(request), history = state.history || [];
+  if (what.kind === "open") { await env.openLink(what.url); return { text: "Opened it here.", understood: "open a link" }; }
+  if (what.kind === "make") return make(what.outputs, request, env, state);
+  const last = [...history].reverse().find((m) => m.role === "acacia");
+  if (what.kind === "revise" && last) {
+    const op = /short/i.test(request) ? "shorten" : /long|expand/i.test(request) ? "expand" : /formal/i.test(request) ? "formal" : "humanize";
+    const r = controls.brain === "builtin" ? await think(op, last.text) : await askAI("custom", last.text, { instruction: request, signal: AbortSignal.timeout((+controls.budget || 10) * 1000) });
+    return { text: r.text, understood: "change my last answer" };
+  }
+  const u = understand(request);
+  return respond(u.kind === "question" || u.kind === "memory" ? followUp(request, history) : request, env);
+}
+
+/* ---------- the conversation, kept on this device ---------- */
+const KEY = "mosaic-office-chat";
+export function loadChat() {
+  try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; }
+}
+export const saveChat = (history) => { try { localStorage.setItem(KEY, JSON.stringify(history.slice(-60).map(({ busy, made, ...m }) => ({ ...m, made: made?.filter((x) => x.id) })))); } catch { /* storage full */ } };

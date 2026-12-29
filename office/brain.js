@@ -1,4 +1,4 @@
-// Tui's built-in brain: rules, statistics and open sources. No server, no API key, no model.
+// Acacia's built-in brain: rules, statistics and open sources. No server, no API key, no model.
 // It rearranges, checks and looks things up; it does not invent new writing the way a large model does.
 import * as W from "./writing.js";
 import { SOURCES } from "./research.js";

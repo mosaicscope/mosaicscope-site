@@ -137,6 +137,7 @@ const CONFUSED = [
 ];
 const phraseRegex = (map) => new RegExp("\\b(" + Object.keys(map).sort((a, b) => b.length - a.length).join("|").replace(/'/g, "['’]") + ")\\b", "gi");
 const WORDY_RE = phraseRegex(WORDY), STIFF_RE = phraseRegex(STIFF);
+const LOOKALIKE = { а: "a", е: "e", о: "o", р: "p", с: "c", х: "x", у: "y", і: "i", ј: "j", ѕ: "s", А: "A", В: "B", Е: "E", К: "K", М: "M", Н: "H", О: "O", Р: "P", С: "C", Т: "T", Х: "X", ο: "o", α: "a", ν: "v", Α: "A", Ο: "O" };
 const fromMap = (map, m) => { const r = map[m.toLowerCase().replace(/’/g, "'")]; return r ? matchCase(m, r) : ""; };
 
 // Problems in one block of text: { at, length, type, message, fix: [replacements] }
@@ -146,6 +147,13 @@ export function check(text, { spelling = true, grammar = true, style = true } = 
   const scan = (re, fn) => { re.lastIndex = 0; for (let m; (m = re.exec(text)); ) { fn(m); if (!m[0]) re.lastIndex++; } };
   // the catch list goes first: it has a ready fix, so it wins over a plain "not in the dictionary"
   for (const c of catches(text)) if ({ spelling, grammar, style }[c.type]) add(c.at, c.length, c.type, c.message, [matchCase(text.slice(c.at, c.at + c.length), c.fix[0])]);
+  if (grammar) {
+    // text that arrived in the wrong encoding, and look-alike letters from another alphabet
+    scan(/â€™|â€˜|â€œ|â€\u009d|â€“|â€”|Ã©|Ã¨|Ã¼|Ã±|Â(?=[ £°])/g, (m) => add(m.index, m[0].length, "grammar", "Garbled characters.", [{ "â€™": "’", "â€˜": "‘", "â€œ": "“", "â€\u009d": "”", "â€“": "–", "â€”": "—", "Ã©": "é", "Ã¨": "è", "Ã¼": "ü", "Ã±": "ñ", "Â": "" }[m[0]]]));
+    scan(/(?=\p{L}*[\p{Script=Cyrillic}\p{Script=Greek}])(?=\p{L}*[A-Za-z])(?<!\p{L})\p{L}{3,}/gu, (m) => add(m.index, m[0].length, "grammar", "Mixed alphabets: a look-alike letter is hiding here.", [[...m[0]].map((c) => LOOKALIKE[c] || c).join("")]));
+    scan(/([!?,;:])\1+|(?<!\.)\.\.(?!\.)/g, (m) => add(m.index, m[0].length, "grammar", "Doubled punctuation.", [m[0][0]]));
+  }
+  if (style) scan(/[^.!?\n]+[.!?]?/g, (m) => { if ((m[0].match(/,/g) || []).length >= 4 && wordsOf(m[0]).length > 25) add(m.index + m[0].search(/\S/), m[0].trim().length, "style", "Muddled: this sentence is doing too much. Split it where the idea changes."); });
   if (spelling) scan(new RegExp(WORD), (m) => { if (!/[\d@\/\\]/.test(text[m.index - 1] || "") && !known(m[0])) add(m.index, m[0].length, "spelling", "Not in the dictionary."); });
   if (grammar) {
     scan(/\b([\p{L}]+)(\s+)\1\b/giu, (m) => { if (!["had", "that", "very"].includes(m[1].toLowerCase())) add(m.index, m[0].length, "grammar", "Repeated word.", [m[1]]); });
