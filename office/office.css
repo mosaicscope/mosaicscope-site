@@ -369,3 +369,5 @@ ins { background: #1a7f3733; } del { background: #cf222e33; }
 }
 .hint { margin-left: auto; background: none; border: 0; color: var(--accent); padding: 0; font: inherit; cursor: pointer; }
 .hint:hover { background: none; text-decoration: underline; }
+/* the page you are writing on needs no frame */
+.page:focus-visible, .mail-body.write:focus-visible, .gridwrap:focus-visible { outline: none; }
