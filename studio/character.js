@@ -1761,6 +1761,7 @@ window.StudioCharacter = function (api) {
     ui.ease.addEventListener('change', () => { mark(); selKeys.forEach(s => { s.k.ease = ui.ease.value; }); applyFrame(anim.frame); render(); drawTimeline(); });
     ui.keyTools = row(ui.ease, btn('Copy', copyKeys), btn('Delete', deleteKeys));
     ui.paste = btn('Paste keys', pasteKeys);
+    ui.dots = btn('Show keys', () => { showKeys = !showKeys; selKeys = []; drawTimeline(); }, BTN, 'Show every single key, for fine work');
     ui.mode = btn('Curves', () => { graph = !graph; drawTimeline(); }, BTN, 'Switch between the key list and the graph');
     const more = el('details', 'pop'), box = el('div'), sum = el('summary', BTN, 'Options');
     box.append(num('Length in frames', 'frames', 2, 7200), num('Frames per second', 'fps', 1, 60),
@@ -1772,11 +1773,11 @@ window.StudioCharacter = function (api) {
     more.addEventListener('keydown', ev => { if (ev.key === 'Escape') { more.open = false; sum.focus(); } });
     ui.close = btn('Close timeline', () => open(false), BTN + ' push');
     ui.bar = el('div', 'bar');
-    ui.bar.append(ui.play, btn('To start', () => showFrame(0)), ui.frame, ui.count, btn('Add key', keyAll, BTN, 'Save the selected object as it is now, at this frame'), ui.keyTools, ui.paste, ui.mode, more, ui.close);
+    ui.bar.append(ui.play, btn('To start', () => showFrame(0)), ui.frame, ui.count, btn('Add key', keyAll, BTN, 'Save the selected object as it is now, at this frame'), ui.keyTools, ui.paste, ui.dots, ui.mode, more, ui.close);
     ui.time = ui.wrap = el('div', 'time');
     ui.canvas = el('canvas');
     ui.canvas.setAttribute('role', 'img');
-    ui.canvas.setAttribute('aria-label', 'Timeline. Use the frame slider to move through it with the keyboard.');
+    ui.canvas.setAttribute('aria-label', 'Timeline. Drag a block to move it, drag its right end to change its speed. Use the frame slider to move through it with the keyboard.');
     ui.wrap.append(ui.canvas);
     ui.canvas.addEventListener('pointerdown', timelineDown);
     dock.append(ui.bar, ui.time);
@@ -1986,8 +1987,8 @@ window.StudioCharacter = function (api) {
   }
 
   /* ---------------------------------------------------------------- TIMELINE AND GRAPH */
-  let graph = false, selKeys = [], openRows = new Set(), pickedRow = null, rows = [], keyClip = null;
-  const RH = 24, TOP = 24, LW = 160;
+  let graph = false, showKeys = false, selKeys = [], openRows = new Set(), pickedRow = null, rows = [], keyClip = null;
+  const RH = 30, TOP = 24, LW = 160;
   const COLORS = ['#f87171', '#4ade80', '#60a5fa', '#fbbf24', '#c084fc', '#22d3ee', '#fb923c'];
 
   function buildRows() {
@@ -2014,6 +2015,16 @@ window.StudioCharacter = function (api) {
   const fOf = (x) => (x - LW) / plotW() * anim.frames;
   const isSel = (id, k) => selKeys.some(s => s.k === k && s.id === id);
 
+  function clipsOf(r) {
+    const at = [...new Set(r.ids.flatMap(id => anim.keys[id].map(k => k.f)))].sort((a, b) => a - b), gap = Math.max(12, anim.fps * 0.75), out = [];
+    at.forEach(f => { const c = out[out.length - 1]; if (c && f - c.to <= gap) c.to = f; else out.push({ from: f, to: f }); });
+    return out;
+  }
+  const clipBox = (c) => { const a = xOf(c.from) - 5; return [a, Math.max(14, xOf(c.to) + 5 - a)]; };
+  const clipKeys = (r, c) => r.ids.flatMap(id => anim.keys[id].filter(k => k.f >= c.from && k.f <= c.to).map(k => ({ id, k })));
+  const CLIP = [[/face$/, '#8b5cf6', 'Face'], [/body$/, '#2563eb', 'Movement'], [/^Camera$/, '#0f766e', 'Camera'], [/^Light/, '#a16207', 'Light'], [/^Text/, '#be185d', 'Text'], [/^Photo$/, '#c2410c', 'Photo']];
+  const clipLook = (r) => CLIP.find(q => q[0].test(r.label)) || [null, r.sub ? '#475569' : '#4b5563', r.sub ? r.label : 'Object'];
+
   let view = null;
   function drawTimeline() {
     if (!ui.play) return;
@@ -2022,12 +2033,15 @@ window.StudioCharacter = function (api) {
     const none = !rows.length && !phone();
     if (ui.canvas.classList.contains('hidden') !== none) { ui.canvas.classList.toggle('hidden', none); ui.wrap.classList.toggle('empty', none); window.dispatchEvent(new Event('resize')); }
     ui.mode.classList.toggle('hidden', !rows.length);
+    ui.dots.classList.toggle('hidden', !rows.length || graph);
+    ui.dots.textContent = showKeys ? 'Simple view' : 'Show keys';
     ui.keyTools.classList.toggle('hidden', !selKeys.length);
+    ui.ease.classList.toggle('hidden', !showKeys && !graph);
     ui.paste.classList.toggle('hidden', !keyClip);
     if (!ui.canvas.offsetParent) return;
     const w = ui.canvas.clientWidth, h = Math.max(ui.wrap.clientHeight - 2, graph ? 120 : TOP + rows.length * RH + 6), dpr = window.devicePixelRatio || 1;
     ui.canvas.width = w * dpr; ui.canvas.height = h * dpr; ui.canvas.style.height = h + 'px';
-    ui.mode.textContent = graph ? 'Key list' : 'Curves';
+    ui.mode.textContent = graph ? 'Back' : 'Curves';
     if (selKeys[0] && document.activeElement !== ui.ease) ui.ease.value = selKeys[0].k.ease;
     const x = ui.canvas.getContext('2d');
     x.scale(dpr, dpr);
@@ -2041,8 +2055,20 @@ window.StudioCharacter = function (api) {
       const y = TOP + i * RH, on = pickedRow === r.gid;
       if (on) { x.fillStyle = '#3a3a3a'; x.fillRect(0, y, w, RH); }
       x.fillStyle = '#333333'; x.fillRect(0, y + RH - 1, w, 1);
-      if (!r.sub) { x.fillStyle = '#bdbdbd'; x.fillText(openRows.has(r.gid) ? '▾' : '▸', 5, y + 16); }
-      clipLabel(r.label, y + 16, on || !r.sub, r.sub ? 10 : 0);
+      if (!r.sub) { x.fillStyle = '#bdbdbd'; x.fillText(openRows.has(r.gid) ? '▾' : '▸', 5, y + 19); }
+      clipLabel(r.label, y + 19, on || !r.sub, r.sub ? 10 : 0);
+      if (!showKeys) {
+        const [, colour, word] = clipLook(r);
+        clipsOf(r).forEach(c => {
+          const [px, wide] = clipBox(c), picked = clipKeys(r, c).every(q => isSel(q.id, q.k));
+          x.fillStyle = colour; x.beginPath(); x.roundRect(px, y + 4, wide, RH - 9, 6); x.fill();
+          if (picked) { x.strokeStyle = '#fbbf24'; x.lineWidth = 2; x.stroke(); }
+          const text = word + '  ' + ((c.to - c.from) / anim.fps).toFixed(1) + ' s';
+          if (x.measureText(text).width < wide - 18) { x.fillStyle = '#ffffff'; x.fillText(text, px + 8, y + 19); }
+          if (wide > 24) { x.fillStyle = 'rgba(255,255,255,0.55)'; x.fillRect(px + wide - 6, y + 9, 2, RH - 19); }
+        });
+        return;
+      }
       const seen = new Map();
       r.ids.forEach(id => anim.keys[id].forEach(k => seen.set(k.f, seen.get(k.f) || isSel(id, k))));
       seen.forEach((s, f) => { const px = xOf(f), py = y + RH / 2; x.fillStyle = s ? '#fbbf24' : r.sub ? '#60a5fa' : '#93c5fd'; x.beginPath(); x.moveTo(px, py - 5); x.lineTo(px + 5, py); x.lineTo(px, py + 5); x.lineTo(px - 5, py); x.fill(); });
@@ -2117,6 +2143,21 @@ window.StudioCharacter = function (api) {
       else {
         pickedRow = r.gid;
         if (x < LW - 6) { if (!r.sub) { if (openRows.has(r.gid)) openRows.delete(r.gid); else openRows.add(r.gid); } drawTimeline(); return; }
+        if (!showKeys) {
+          const c = clipsOf(r).find(q => { const [px, wide] = clipBox(q); return x >= px && x <= px + wide; });
+          if (!c) { selKeys = []; mv = m => showFrame(fOf(at(m)[0])); }
+          else {
+            const mine = clipKeys(r, c), [px, wide] = clipBox(c), stretch = wide > 24 && x > px + wide - 10 && c.to > c.from, from = mine.map(q => q.k.f), grab = fOf(x);
+            selKeys = mine; mark();
+            mv = m => {
+              const d = fOf(at(m)[0]) - grab;
+              if (stretch) { const by = clamp((c.to - c.from + d) / (c.to - c.from), 0.15, (anim.frames - c.from) / (c.to - c.from)); mine.forEach((q, i) => { q.k.f = Math.round(c.from + (from[i] - c.from) * by); }); }
+              else { const step = clamp(Math.round(d), -c.from, anim.frames - c.to); mine.forEach((q, i) => { q.k.f = from[i] + step; }); }
+            };
+            up = () => { mine.forEach(q => { if ((anim.keys[q.id] || []).includes(q.k)) settle(q.id, q.k); }); selKeys = mine.filter(q => (anim.keys[q.id] || []).includes(q.k)); applyFrame(anim.frame); render(); };
+            drawTimeline();
+          }
+        } else {
         const near = [];
         r.ids.forEach(id => anim.keys[id].forEach(k => near.push({ id, k, d: Math.abs(xOf(k.f) - x) })));
         near.sort((a, b) => a.d - b.d);
@@ -2130,6 +2171,7 @@ window.StudioCharacter = function (api) {
           up = () => { selKeys.forEach(s => settle(s.id, s.k)); applyFrame(anim.frame); render(); };
           drawTimeline();
         } else { selKeys = []; mv = m => showFrame(fOf(at(m)[0])); }
+        }
       }
     }
     c.setPointerCapture(ev.pointerId);
@@ -2145,7 +2187,7 @@ window.StudioCharacter = function (api) {
   function settle(id, k) { anim.keys[id] = anim.keys[id].filter(q => q === k || q.f !== k.f).sort((a, b) => a.f - b.f); }
   function moveKey(id, k, f) { if (anim.keys[id].some(q => q !== k && q.f === f)) return; k.f = f; anim.keys[id].sort((a, b) => a.f - b.f); }
   function deleteKeys() {
-    if (!selKeys.length) { say('Click a key first.'); return; }
+    if (!selKeys.length) { say('Click a block or a key first.'); return; }
     mark();
     selKeys.forEach(s => { anim.keys[s.id] = (anim.keys[s.id] || []).filter(k => k !== s.k); if (!anim.keys[s.id].length) delete anim.keys[s.id]; });
     selKeys = [];
