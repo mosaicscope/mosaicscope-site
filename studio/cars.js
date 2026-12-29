@@ -12,10 +12,23 @@ window.StudioCars = function (api) {
   // twenty silly ones: a name and the shape that sits where the body would be
   const GOOFY = ['Banana', 'Hot dog', 'Toaster', 'Rubber duck', 'Cheese wedge', 'Teapot', 'Bathtub', 'Cupcake', 'Shark', 'Hedgehog', 'Pineapple', 'Ice cream', 'Sofa', 'Wellington boot', 'Piano', 'Snail', 'Flying saucer', 'Watermelon', 'Frog', 'Monster wheels'];
   const BASE = STYLES.length * PAINT.length, COUNT = BASE + GOOFY.length;
+  // each silly body gets its own chassis: wheel size, height off the axles, where the axles sit (fraction of its
+  // length), how hard the springs are (bounces a second), how soon it stops bouncing (0-1), how much it leans, and why
+  const RIDE = {
+    'Banana': [0.34, 0.14, [0.27, -0.27], 1.9, 0.18, 1.6, 'rocks on its curve'], 'Hot dog': [0.3, 0.12, [0.34, 0, -0.34], 2.4, 0.3, 1, 'six wheels hold the long sausage'],
+    'Toaster': [0.32, 0.18, [0.33, -0.33], 3.2, 0.35, 0.8, 'short and stiff, it hops'], 'Rubber duck': [0.33, 0.2, [0.22, -0.24], 1.3, 0.12, 2, 'floats about like it is on water'],
+    'Cheese wedge': [0.3, 0.08, [0.33, -0.31], 3.4, 0.55, 0.5, 'low and flat like a racer'], 'Teapot': [0.34, 0.2, [0.24, -0.24], 1.5, 0.16, 2.2, 'round and top heavy, it sloshes'],
+    'Bathtub': [0.36, 0.18, [0.34, -0.34], 1.4, 0.2, 1.8, 'sways like the water in it'], 'Cupcake': [0.34, 0.16, [0.28, -0.28], 1.6, 0.1, 2.4, 'tall icing wobbles for ages'],
+    'Shark': [0.32, 0.12, [0.3, -0.24], 2.6, 0.4, 1, 'glides low and smooth'], 'Hedgehog': [0.24, 0.07, [0.3, 0, -0.3], 4, 0.45, 0.7, 'six little feet patter'],
+    'Pineapple': [0.36, 0.22, [0.25, -0.25], 1.8, 0.2, 2, 'tall, so it tips in corners'], 'Ice cream': [0.3, 0.16, [0.3, -0.28], 1.7, 0.14, 2.2, 'the scoops nod about'],
+    'Sofa': [0.2, 0.08, [0.36, -0.36], 3.8, 0.7, 0.6, 'on tiny casters, it barely moves'], 'Wellington boot': [0.38, 0.16, [0.32, -0.3], 1.5, 0.25, 1.9, 'soft rubber, squashes and leans'],
+    'Piano': [0.3, 0.2, [0.34, -0.02, -0.34], 2.8, 0.75, 0.5, 'very heavy, three axles, no bounce'], 'Snail': [0.22, 0.06, [0.36, 0.08, -0.2], 1.1, 0.8, 0.6, 'oozes along, never hurried'],
+    'Flying saucer': [0.22, 0.55, [0.3, -0.3], 0.8, 0.06, 0.4, 'hovers on long soft struts'], 'Watermelon': [0.34, 0.14, [0.26, -0.26], 2, 0.2, 2.6, 'round, so it rolls side to side'],
+    'Frog': [0.36, 0.26, [0.28, -0.3], 1.6, 0.08, 1.4, 'long legs that keep jumping'], 'Monster wheels': [0.78, 0.55, [0.36, -0.36], 1.2, 0.18, 2, 'huge wheels and long travel'] };
   const nameOf = (i) => i >= BASE ? GOOFY[i - BASE] + ' car' : PAINT[(i + Math.floor(i / 20) * 7) % 20][0] + ' ' + STYLES[Math.floor(i / 20)][0] + ' ' + (i % 20 + 1);
   function spec(i) {
     i = ((i % COUNT) + COUNT) % COUNT;
-    if (i >= BASE) { const k = i - BASE, b = spec(1 * PAINT.length + k); return { ...b, i, style: 'Goofy', name: nameOf(i), goofy: GOOFY[k], wr: GOOFY[k] === 'Monster wheels' ? b.wr * 2.1 : b.wr, L: 4.2, H: 0.75, W: 1.8 }; }
+    if (i >= BASE) { const k = i - BASE, b = spec(1 * PAINT.length + k); const [wr, lift, axles, hz, damp, lean, note] = RIDE[GOOFY[k]]; return { ...b, i, style: 'Goofy', name: nameOf(i), goofy: GOOFY[k], wr, L: 4.2, H: 0.75, W: 1.8, axles, ride: { lift, hz, damp, lean, note } }; }
     const [style, L, H, W, c0, c1, ch, wr, mass] = STYLES[Math.floor(i / 20)], v = (k, a) => 1 + (rnd(i * 13 + k) - 0.5) * a;
     return { i, style, name: nameOf(i), L: L * v(1, 0.3), H: H * v(2, 0.3), W: W * v(3, 0.16), c0: Math.max(0.02, c0 + (rnd(i + 4) - 0.5) * 0.1), c1: Math.min(0.99, c1 + (rnd(i + 5) - 0.5) * 0.1), ch: ch * v(6, 0.35), wr: wr * v(7, 0.3), mass: mass * v(8, 0.2), paint: PAINT[(i + Math.floor(i / 20) * 7) % 20][1], i20: i % 20 };
   }
@@ -39,8 +52,8 @@ window.StudioCars = function (api) {
   // the silly bodies, made of simple shapes. The main colour counts as paint, so textures go on it too
   function goofy(s, shell, paint, sill) {
     const t = T(), { L, W, goofy: kind } = s, y = sill + 0.45;
-    // hide the ordinary body, glass and roof: everything sitting above the sills, bar the lamps
-    shell.children.slice().forEach(q => { q.geometry.computeBoundingBox(); const high = q.position.y + (q.geometry.boundingBox.min.y + q.geometry.boundingBox.max.y) / 2 > sill + 0.12, lit = q.material.emissive && q.material.emissive.getHex(); if (q.material === paint || (high && !lit)) q.visible = false; });
+    // the ordinary body and its fittings all go: each silly car brings its own
+    shell.children.slice().forEach(q => { q.visible = false; });
     const mat = (color) => { const mt = new t.MeshPhysicalMaterial({ color, roughness: 0.35, clearcoat: 0.8 }); return mt; };
     const put = (geo, color, x, yy, z, sx, sy, sz, rx, ry, rz) => { const main = color === null, mt = main ? paint : mat(color); const q = new t.Mesh(geo, mt); q.position.set(x, yy, z); q.scale.set(sx || 1, sy || 1, sz || 1); q.rotation.set(rx || 0, ry || 0, rz || 0); q.userData.soft = true; shell.add(q); return q; };
     const ball = (r) => new t.SphereGeometry(r, 36, 24), tube = (a, b, h) => new t.CylinderGeometry(a, b, h, 36, 12), cube = (a, b, c) => new t.BoxGeometry(a, b, c, 8, 6, 6), cone = (r, h) => new t.ConeGeometry(r, h, 36, 10), ring = (r, w, arc) => new t.TorusGeometry(r, w, 14, 48, arc || Math.PI * 2);
@@ -68,14 +81,14 @@ window.StudioCars = function (api) {
     else if (kind === 'Monster wheels') { tint('#8a2ac8'); put(cube(2.6, 0.6, 1.6), null, 0, y + 0.7, 0); put(ball(0.8), null, -0.2, y + 1.15, 0, 1.2, 0.85, 0.95); for (let i = 0; i < 5; i++) put(cone(0.16, 0.5), '#f2cc1a', -0.9 + i * 0.42, y + 1.9 - Math.abs(i - 2) * 0.14, 0); eyes(1.35, y + 0.95, 0.45, 0.3); }
   }
   function build(i) {
-    const t = T(), s = spec(i), g = new t.Group(), { L, H, W, wr, style } = s, m = (o) => new t.MeshPhysicalMaterial(o);
+    const t = T(), s = spec(i), g = new t.Group(); let { L, H, W, wr, style } = s; const m = (o) => new t.MeshPhysicalMaterial(o);
     const paint = m({ color: s.paint, roughness: 0.18 + rnd(i) * 0.2, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 }), glass = m({ color: '#1b2a3c', roughness: 0.02, metalness: 0.85, clearcoat: 1 }), black = m({ color: '#141518', roughness: 0.75 }), rubber = m({ color: '#1b1c1e', roughness: 0.92 }), chrome = m({ color: '#dfe3e8', roughness: 0.14, metalness: 1 });
     paint.userData.part = 'paint';
     const lamp = m({ color: '#fffbe8', emissive: '#fff2c0', emissiveIntensity: 0.9, roughness: 0.05 }), tail = m({ color: '#b3101c', emissive: '#7a060e', roughness: 0.1, clearcoat: 1 }), amber = m({ color: '#e08a10', emissive: '#5a3000' }), amberL = amber.clone(), amberR = amber.clone(), reverse = m({ color: '#e8eef4', emissive: '#000000', roughness: 0.1 }), under = m({ color: '#101010', emissive: '#000000' });
     const add = (geo, mat, x, y, z, soft) => { const q = new t.Mesh(geo, mat); q.position.set(x || 0, y || 0, z || 0); if (soft) q.userData.soft = true; g.add(q); return q; };
     const box = (lx, ly, lz, mat, x, y, z, r) => { const geo = new t.BoxGeometry(lx, ly, lz, 4, 4, 8), P = geo.attributes.position, v = new t.Vector3(), R = Math.min(r === undefined ? 0.03 : r, lx / 2, ly / 2, lz / 2); for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k); const c = new t.Vector3(Math.max(-lx / 2 + R, Math.min(lx / 2 - R, v.x)), Math.max(-ly / 2 + R, Math.min(ly / 2 - R, v.y)), Math.max(-lz / 2 + R, Math.min(lz / 2 - R, v.z))), d = v.clone().sub(c); if (d.lengthSq() > 1e-9) v.copy(c).add(d.setLength(R)); P.setXYZ(k, v.x, v.y, v.z); } geo.computeVertexNormals(); geo.translate(x, y, z); return add(geo, mat, 0, 0, 0, true); };
     const clear = Math.max(wr * 0.62, 0.14), sill = clear, belt = clear + H, cx = (a) => L / 2 - a * L;
-    const axles = L > 6 ? [0.31, -0.22, -0.36] : L < 2.7 ? [0.32, -0.32] : [0.31 + rnd(i + 2) * 0.03, -0.31 - rnd(i + 3) * 0.02], arch = wr * 1.16, flat = /Bus|Van|Box|Ambulance|Camper/.test(style);
+    let axles = L > 6 ? [0.31, -0.22, -0.36] : L < 2.7 ? [0.32, -0.32] : [0.31 + rnd(i + 2) * 0.03, -0.31 - rnd(i + 3) * 0.02], arch = wr * 1.16, flat = /Bus|Van|Box|Ambulance|Camper/.test(style);
     const nose = flat ? 0.04 : style === 'Supercar' ? 0.55 : 0.18 + rnd(i + 9) * 0.22, tailDrop = flat ? 0.02 : /Coupe|Muscle|Supercar/.test(style) ? 0.08 : 0.12 + rnd(i + 10) * 0.12, hips = rnd(i + 14) * 0.05;
     const taper = (u) => { const e = Math.max(0, Math.abs(u - 0.5) * 2 - (flat ? 0.86 : 0.6)) / (flat ? 0.14 : 0.4); return 1 - (flat ? 0.1 : 0.22) * e * e; };
     const bodyAt = (u, x) => {
@@ -136,9 +149,28 @@ window.StudioCars = function (api) {
     if (style === 'Hot rod') { box(L * 0.2, H * 0.4, W * 0.34, chrome, L * 0.2, belt + 0.05, 0, 0.05); [1, -1].forEach(k => { for (let c = 0; c < 4; c++) add(new t.CylinderGeometry(0.035, 0.035, 0.3, 12), chrome, L * 0.13 + c * 0.11, belt, k * W * 0.26, true).rotation.x = k * 0.9; }); }
     // Everything so far rides on the springs
     const shell = new t.Group(); g.children.slice().forEach(q => { if (q.isMesh) shell.add(q); }); g.add(shell);
+    let track = null; const springs = [];
+    if (s.goofy) {
+      // build the body, measure it, then hang it at its own height over its own axles
+      const before = new Set(shell.children); goofy(s, shell, paint, sill);
+      const body = shell.children.filter(q => !before.has(q)), bb = new t.Box3(); body.forEach(q => bb.expandByObject(q, true));
+      const up = wr + s.ride.lift - bb.min.y, mid = (bb.min.x + bb.max.x) / 2;
+      body.forEach(q => { q.position.y += up; q.position.x -= mid; });
+      L = s.L = bb.max.x - bb.min.x; axles = s.axles;
+      const half = Math.max(0.5, (bb.max.z - bb.min.z) / 2), wz = Math.min(1.15, half * 0.92 + wr * 0.3); W = s.W = wz * 2; track = wz - wr * 0.2;
+      // its own lamps, on the ends of this body
+      // each lamp is set where the body's surface actually is, found by looking in from in front or behind
+      shell.updateMatrixWorld(true);
+      const ray = new t.Raycaster(), low = wr + s.ride.lift + 0.22, dot = (mt, x, z, r) => { let at = null; for (const h of [low, low + 0.25, low + 0.5, low - 0.1]) { ray.set(new t.Vector3(Math.sign(x) * 6, h, z), new t.Vector3(-Math.sign(x), 0, 0)); const hit = ray.intersectObjects(body, false)[0]; if (hit) { at = hit.point; break; } } const q = new t.Mesh(new t.SphereGeometry(r || 0.09, 16, 12), mt); q.position.set(at ? at.x : x * 0.6, at ? at.y : low, at ? at.z : z * 0.5); shell.add(q); };
+      [1, -1].forEach(k => { dot(lamp, L * 0.42, k * half * 0.55, 0.11); dot(tail, -L * 0.45, k * half * 0.5); dot(k > 0 ? amberR : amberL, L * 0.4, k * half * 0.8, 0.07); dot(reverse, -L * 0.46, k * half * 0.25, 0.06); });
+      const glow = new t.Mesh(new t.BoxGeometry(L * 0.6, 0.04, half), under); glow.position.y = wr + s.ride.lift * 0.5; shell.add(glow);
+      // coil springs from each axle up into the body
+      const tall = s.ride.lift + 0.12, coil = new t.TubeGeometry(new t.CatmullRomCurve3([...Array(73)].map((_, k) => new t.Vector3(Math.cos(k / 12 * Math.PI * 2) * 0.09, k / 72 * tall, Math.sin(k / 12 * Math.PI * 2) * 0.09))), 140, 0.022, 6);
+      const red = m({ color: '#d8262f', metalness: 0.6, roughness: 0.3 });
+      axles.forEach(a => [1, -1].forEach(k => { const q = add(coil, red, a * L, wr, k * Math.min(half * 0.7, wz * 0.6)); q.userData.ax = a * L; q.userData.tall = tall; springs.push(q); }));
+    }
     axles.forEach(a => { const rod = add(new t.CylinderGeometry(wr * 0.09, wr * 0.09, W * 0.86, 16), black, a * L, wr, 0); rod.rotation.x = Math.PI / 2; add(new t.SphereGeometry(wr * 0.22, 16, 12), black, a * L, wr, 0); });
     add(new t.CylinderGeometry(wr * 0.07, wr * 0.07, (axles[0] - axles[axles.length - 1]) * L, 12), chrome, (axles[0] + axles[axles.length - 1]) * L / 2, wr, 0).rotation.z = Math.PI / 2;
-    if (s.goofy) goofy(s, shell, paint, sill);
     const wheels = [], tw2 = wr * 0.62, spokes = 5 + (i % 6), rimMat = rnd(i + 22) < 0.25 ? black : chrome;
     const tyre = new t.LatheGeometry([[wr * 0.64, -tw2 / 2], [wr * 0.9, -tw2 / 2], [wr, -tw2 * 0.3], [wr, tw2 * 0.3], [wr * 0.9, tw2 / 2], [wr * 0.64, tw2 / 2]].map(p => new t.Vector2(...p)), 40);
     axles.forEach(a => [1, -1].forEach(side => {
@@ -148,9 +180,9 @@ window.StudioCars = function (api) {
       part(new t.TorusGeometry(wr * 0.6, wr * 0.045, 10, 40), rimMat, side * tw2 * 0.42);
       for (let k = 0; k < spokes; k++) { const an = k / spokes * Math.PI * 2, q = part(new t.BoxGeometry(wr * 0.55, wr * (spokes > 7 ? 0.08 : 0.13), 0.03), rimMat, side * tw2 * 0.36); q.position.x = Math.cos(an) * wr * 0.33; q.position.y = Math.sin(an) * wr * 0.33; q.rotation.z = an; }
       part(new t.CylinderGeometry(wr * 0.15, wr * 0.15, 0.06, 20), rimMat, side * tw2 * 0.45).rotation.x = Math.PI / 2;
-      w.position.set(a * L, wr, side * (W / 2 * taper(a + 0.5) - tw2 * 0.34)); g.add(w); w.userData = { front: a > 0, side }; wheels.push(w);
+      w.position.set(a * L, wr, side * (track !== null ? track : W / 2 * taper(a + 0.5) - tw2 * 0.34)); g.add(w); w.userData = { front: a > 0, side }; wheels.push(w);
     }));
-    g.userData.wheels = wheels; g.userData.shell = shell; g.userData.lamps = { head: [lamp], tail: [tail], left: [amberL], right: [amberR], reverse: [reverse], under: [under] };
+    g.userData.springs = springs; g.userData.wheels = wheels; g.userData.shell = shell; g.userData.lamps = { head: [lamp], tail: [tail], left: [amberL], right: [amberR], reverse: [reverse], under: [under] };
     return { group: g, spec: s };
   }
   // The nearest spot, stepping back from the middle, where a new car touches nothing
@@ -162,7 +194,7 @@ window.StudioCars = function (api) {
   function add(i, x, ry) {
     const { group, spec: s } = build(i), size = new (T().Box3)().setFromObject(group).getSize(new (T().Vector3)()), u = api.unit();
     const e = api.make(s.name, 'model', group, { s: Math.max(size.x, size.y, size.z) });
-    e.car = s; e.wheels = group.userData.wheels; e.shell = group.userData.shell; e.lamps = group.userData.lamps; e.beams = group.userData.beams; e.lights = { head: false, left: false, right: false, hazard: false, under: false, colour: '#00d0ff' }; e.ry = ry || 0; e.px = (x || 0) / u.x; if (x === undefined) e.pz = freeDepth(size) / u.z; e.py = (FLOOR + size.y / 2) / u.y;
+    e.car = s; e.wheels = group.userData.wheels; e.shell = group.userData.shell; e.springs = group.userData.springs; e.lamps = group.userData.lamps; e.beams = group.userData.beams; e.lights = { head: false, left: false, right: false, hazard: false, under: false, colour: '#00d0ff' }; e.ry = ry || 0; e.px = (x || 0) / u.x; if (x === undefined) e.pz = freeDepth(size) / u.z; e.py = (FLOOR + size.y / 2) / u.y;
     api.add(e); api.changed();
     return e;
   }
@@ -195,6 +227,8 @@ window.StudioCars = function (api) {
     const S = others.map(b => ({ b, x: b.c.x, y: b.c.y, z: b.c.z, vx: 0, vy: 0, vz: 0, w: 0, rz: 0, spin: 0, hit: false, heavy: b.mass > 700 }));
     const L = car.car.L, W = car.car.W, wr = car.car.wr, base = L * 0.64, track = [], dirt = [], tele = { ground: o.ground, wheels: o.wheels, top: 0, slip: 0, hit: null, thrown: 0, braked: false };
     let x = C.c.x, z = C.c.z, yaw = 0, v = 0, spin = 0, pitch = 0, roll = 0, seed = 1;
+    const ride = car.car.ride, sus = { h: ride ? -0.08 : 0, hv: 0, p: 0, pv: 0, r: 0, rv: 0 };
+    if (ride) tele.ride = ride.note;
     for (let f = 0; f < frames; f++) {
       let braking = false, slipNow = 0;
       for (let k = 0; k < 4; k++) {
@@ -213,7 +247,16 @@ window.StudioCars = function (api) {
         const steer = o.steer / 100 * 0.55, turn = v / base * Math.tan(steer), most = grip * 9.81 / Math.max(1, v), yawRate = Math.max(-most, Math.min(most, turn)) + (share[1] === 1 ? Math.sign(steer) * slip * 0.06 : 0);
         yaw += yawRate * dt; x += Math.cos(yaw) * v * dt; z -= Math.sin(yaw) * v * dt;
         spin += (v + slip * 1.6) * dt / wr; slipNow = Math.max(slipNow, slip + Math.max(0, Math.abs(turn) - most) * v * 0.3 + (brakeNow && v > 1 ? 2 : 0));
-        pitch += (Math.max(-0.07, Math.min(0.07, (v - was) / dt * 0.007)) - pitch) * 0.12; roll += (Math.max(-0.09, Math.min(0.09, yawRate * v * 0.008)) - roll) * 0.1;
+        if (ride) {
+          // the body is a weight on springs: it overshoots, and settles as fast as its dampers allow
+          const k = (2 * Math.PI * ride.hz) ** 2, d = 2 * ride.damp * 2 * Math.PI * ride.hz, rough = (o.ground === 'Asphalt' ? 0.25 : 1) * Math.min(1, v / 5) * 2.2, bump = (Math.sin(time * 21.7) + Math.sin(time * 34.3 + 1)) * rough;
+          sus.hv += (bump - k * sus.h - d * sus.hv) * dt; sus.h += sus.hv * dt;
+          const wantP = Math.max(-0.12, Math.min(0.12, (v - was) / dt * 0.008 * ride.lean)), wantR = Math.max(-0.16, Math.min(0.16, yawRate * v * 0.009 * ride.lean + Math.sin(time * 13) * rough * 0.008 * ride.lean));
+          sus.pv += (k * (wantP - sus.p) - d * sus.pv) * dt; sus.p += sus.pv * dt; sus.rv += (k * (wantR - sus.r) - d * sus.rv) * dt; sus.r += sus.rv * dt;
+          pitch = Math.max(-0.14, Math.min(0.14, sus.p)); roll = Math.max(-0.2, Math.min(0.2, sus.r));
+        } else {
+  pitch += (Math.max(-0.07, Math.min(0.07, (v - was) / dt * 0.007)) - pitch) * 0.12; roll += (Math.max(-0.09, Math.min(0.09, yawRate * v * 0.008)) - roll) * 0.1;
+        }
         S.forEach(q => {
           const b = q.b; if (child(b.e)) return;
           const dx = q.x - x, dz = q.z - z, c = Math.cos(yaw), s2 = Math.sin(yaw), ahead = dx * c - dz * s2, side = dx * s2 + dz * c;
@@ -235,7 +278,7 @@ window.StudioCars = function (api) {
         dirt.push({ f, p: [x + c * ax + s2 * az, FLOOR + 0.05, z - s2 * ax + c * az], v: [-c * back * (0.4 + r(1)) + (r(2) - 0.5) * 1.6, 0.6 + r(3) * (1 + back * 0.4), s2 * back * (0.4 + r(4)) + (r(5) - 0.5) * 1.6] });
       }
       tele.top = Math.max(tele.top, v * 3.6); tele.slip = Math.max(tele.slip, slipNow);
-      track.push({ car: { x, z, yaw, pitch, roll, spin, steer: o.steer / 100 * 0.55, braking, bounce: Math.sin(f * 1.9) * 0.012 * Math.min(1, v / 6) * (o.ground === 'Asphalt' ? 0.2 : 1) }, rest: S.map(q => q.hit ? { x: q.x, y: q.y, z: q.z, rz: q.rz } : null) });
+      track.push({ car: { x, z, yaw, pitch, roll, spin, steer: o.steer / 100 * 0.55, braking, bounce: ride ? Math.max(-ride.lift * 0.7, Math.min(0.25, sus.h)) : Math.sin(f * 1.9) * 0.012 * Math.min(1, v / 6) * (o.ground === 'Asphalt' ? 0.2 : 1) }, rest: S.map(q => q.hit ? { x: q.x, y: q.y, z: q.z, rz: q.rz } : null) });
     }
     // Each grain is followed once: it falls, and stops against anyone and anything in the way
     const boxes = others.map(b => new t.Box3().setFromObject(b.e.root));
@@ -265,6 +308,7 @@ window.StudioCars = function (api) {
     const u = api.unit(), now = sim.track[f], C = sim.car, c = now.car, t = T(), e = C.e;
     e.px = c.x / u.x; e.pz = c.z / u.z; e.ry = c.yaw * 180 / Math.PI;
     if (e.shell) { e.shell.rotation.set(c.roll, 0, c.pitch); e.shell.position.y = c.bounce; }
+    (e.springs || []).forEach(q => { q.scale.y = Math.max(0.25, (q.userData.tall + c.bounce + q.userData.ax * c.pitch) / q.userData.tall); });
     (e.wheels || []).forEach(w => { w.rotation.set(0, w.userData.front ? c.steer : 0, -c.spin); });
     lamps(e, f, c.braking);
     sim.bodies.forEach((b, i) => {
@@ -445,5 +489,5 @@ window.StudioCars = function (api) {
     section('Lights', switches), out, el('p', 'hint', 'Cars are made up, with no real brands. Crashes are a game-style simulation. A car always stops short of a child.'));
   const open = () => { if (!box.d.open) box.d.showModal(); };
   document.getElementById('panel3D').prepend(button('Cars and crashes', open, 'btn primary block'));
-  return { open, add, crash, drive, light, GROUND, DRIVES, STYLES: STYLES.map(s => s[0]).concat('Goofy'), GOOFY, BASE, seek, clear, build, spec, nameOf, COUNT, get last() { return sim && sim.tele; } };
+  return { open, add, crash, drive, light, GROUND, DRIVES, STYLES: STYLES.map(s => s[0]).concat('Goofy'), GOOFY, RIDE, BASE, seek, clear, build, spec, nameOf, COUNT, get last() { return sim && sim.tele; } };
 };

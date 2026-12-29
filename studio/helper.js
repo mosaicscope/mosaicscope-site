@@ -97,7 +97,7 @@ window.StudioHelper = function (api) {
     // tidy the words, then do each request in turn
     const parts = api.brain.split(api.brain.tidy(text)), said = [];
     for (const part of parts) {
-      let say = /^\s*(find|search|look for|get me)\b|textur|^\s*(tips|editing)|\b(edit|cut|trim)\b.*\bvideo|tips for|laptop|quality/i.test(part) ? null : api.brain.run(part);
+      let say = /^\s*(find|search|look for|get me)\b|textur|^\s*(tips|editing)|^\s*(edit|cut|trim)\b.*\bvideo|tips for|laptop|quality/i.test(part) ? null : api.brain.run(part);
       if (say === null) { const r = act(part); if (!r.unknown) say = r.say; }
       if (say !== null) said.push(say);
     }
@@ -106,7 +106,7 @@ window.StudioHelper = function (api) {
     const p = line('Studio', llm ? 'Thinking…' : 'I don’t know that one. Try: paint the car flames, tips for YouTube, build a scene, or turn on the bigger brain below.'); line('You', text);
     if (llm) { try { p.textContent = 'Studio: ' + await think(text); } catch (e) { p.textContent = 'Studio: the model could not answer on this computer.'; } }
   }
-  ['Surprise me', 'Edit my video for TikTok', 'Add a banana car', 'Find rusty metal'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
+  ['Fix my photo', 'What should I do next?', 'Surprise me', 'Add a banana car'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
   chips.append(button('What can you do?', () => send('help'), 'btn small'));
   const slide = el('input'); slide.type = 'range'; slide.min = 0; slide.max = 100; slide.value = creative; slide.setAttribute('aria-label', 'How creative'); slide.addEventListener('input', () => { creative = +slide.value; });
   const cl = el('label', 'fld', 'How creative: only what I say ←→ surprise me'); cl.append(slide);
