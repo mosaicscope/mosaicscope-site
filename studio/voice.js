@@ -615,5 +615,6 @@ registerProcessor('vox-live', class extends AudioWorkletProcessor {
   // A finished song from the list, sung from frame f0 in the voice this person already has
   async function sing(K, e, name, f0) { const T = TUNES[name]; e.song = { notes: beats(T), words: T.words, bpm: T.bpm, hold: false, glide: 0.05 }; await dictionary(); const l = songLine(e.song); await make(vox(e), l); own(e); return lay(K, e, l, f0); }
 
+  window.StudioRecs = RECS;
   return { preset, sing, beats: loudness, tab, lay, addRec, make, now, own, vox, silent, track, missing, prepare, dictionary, canTalk, isAI, hush, closeRoll: () => { if (roll) roll.close(); }, tell: (f) => { tell = f; }, PRESETS };
 };

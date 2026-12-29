@@ -5,6 +5,8 @@
   <meta name="description" content="mosaicStudios: edit photos in your browser. Adjust colour and light, add filters, text and 3D characters." />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>mosaicStudios photo editor</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1e1e1e">
   <!-- three.js for 3D objects (stage 3). Loaded as modules; the editor waits for window.ThreeKit. -->
   <script type="importmap">
   { "imports": {
@@ -933,6 +935,7 @@
   <script src="expressions.js"></script>
   <script src="gameexport.js"></script>
   <script src="catalog.js"></script>
+  <script src="maker.js"></script>
   <script src="presets.js"></script>
   <script src="creatures.js"></script>
   <script src="weapons.js"></script>
@@ -954,6 +957,15 @@
   <script src="show.js"></script>
   <script src="anyfile.js"></script>
   <script src="guide.js"></script>
+  <script src="portraits.js"></script>
+  <script src="music.js"></script>
+  <script src="hub.js"></script>
+  <script src="ui.js"></script>
+  <script src="project.js"></script>
+  <script src="commands.js"></script>
+  <script src="welcome.js"></script>
+  <script src="walks.js"></script>
+  <script src="mocap.js"></script>
   <script src="helper.js"></script>
   <script src="worldshare.js"></script>
   <script src="setkit.js"></script>
@@ -5149,7 +5161,7 @@
         return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
       }
 
-      const CS = window.StudioCharacter({
+      const CS = window.StudioCharacter({ layer3D: () => ensureRenderer3D().renderer.domElement,
         state, render, refresh3DPanel, sel3D, initBones, applyFK, syncFK, applyLook, rigChanged, skinnedMeshes,
         ensureRenderer3D, place3D, threeReady, uvToScreen, viewportContainer, glCanvas, updateCanvasLayout,
         drawTexts, updateTextPanel, selectedText, downloadBlob, buildZip, import3DFile,
@@ -5225,6 +5237,12 @@
       XP = window.StudioExpressions({ target: () => FP.target(), values: (e) => FP.values(e), pose: (e) => FP.pose(e), done: () => FP.done() });
       window.StudioPresets.panel({ start: (I) => CS.start(I), last: () => MV.lastStart(), showToast: (m) => showToast(m) });
       window.StudioCreatures.panel({ start: (I) => CS.start(I) });
+      { const who = () => { const s = state.objs3D.find(q => q.id === state.sel3D); return s && s.bodyRig ? s : state.objs3D.find(q => q.bodyRig && !q.hide); };
+        const inked = (e) => { state.obj3DDirty = true; render(); };
+        window.maker = window.StudioMaker.panel({ ready: () => threeReady(), build: (n) => SE.build(n), addProp: (n) => SE.add(n), toast: (m) => showToast(m),
+          beard: (n) => (FP.beard(n) ? n + ' added.' : 'Pick a character first.'),
+          tattoo: (spot, name) => { const e = who(); if (!e) return 'Pick a character with a body first.'; e.body.tattoos = (e.body.tattoos || []).filter(t => t.spot !== spot).concat({ spot, name }).slice(-4); inked(e); return name + ' on ' + spot.toLowerCase() + '.'; },
+          clearTattoos: () => { const e = who(); if (!e) return 'Pick a character first.'; e.body.tattoos = []; inked(e); return 'Tattoos removed.'; } }); }
       window.StudioCatalog.panel({ add: (n) => SE.add(n), build: (n) => SE.build(n), ready: () => threeReady() });
       window.weapons = window.StudioWeapons({ state, render, showToast: (m) => showToast(m), rayAt: (p) => S3.rayAt(p), viewport: viewportContainer, active: () => activeTool === 'three' || activeTool === 'animate', scene: () => ensureRenderer3D().scene, give: (n) => FP.give(n), addPerson: () => FP.addHead('Man'), show: (f) => CS.showFrame(f), play: (on) => CS.play(on), save: () => CS.saveMovie() });
       window.worldShare = window.StudioWorldShare({ state, set: () => SE, ready: () => threeReady(), showToast: (m) => showToast(m), commit: () => commitSoon(), download: (b, n) => downloadBlob(b, n), lastVideo: () => lastVideo,
@@ -5247,7 +5265,20 @@
       window.anyFile = window.StudioAnyFile({ editor: window.editor, show: window.show, open: handleIncomingFile, model: import3DFile, toast: showToast, tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, scene: (t) => window.engine.movie(window.engine.clean(t), {}),
         character: async (f) => { const i = document.getElementById('facesFile'), d = new DataTransfer(); d.items.add(f); i.files = d.files; i.dispatchEvent(new Event('change')); } });
       window.guide = window.StudioGuide();
-      window.helper = window.StudioHelper({ guide: window.guide, anyFile: window.anyFile, show: window.show, pool: window.StudioPool({ editor: window.editor, features: window.brain.FEATURES }), brain: window.brain, state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });
+      const pickTool = (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); };
+      const saveFile = (what, n) => { const a = document.createElement('a'); a.href = typeof what === 'string' ? what : URL.createObjectURL(what); a.download = n; a.click(); };
+      window.project = window.StudioProject({ state, snapshot: () => window.studioCore.snapshot(), restore: (s) => window.studioCore.restore(s), reset: () => window.studioCore.reset(), make3DEntry, lightEntry: (k, x) => S3.lightEntry(k, x), faces: () => FP, applyLook: (e) => applyLook(e),
+        ready3D: async () => { for (let i = 0; i < 100 && !window.ThreeKit; i++) await new Promise(r => setTimeout(r, 100)); if (!threeReady()) return false; ensureRenderer3D(); return true; },
+        photo: (img, name) => { uploadSourceImage(img, name); document.getElementById('sampleHint').classList.add('hidden'); }, seek: (f) => CS.showFrame(f), download: (b, n) => downloadBlob(b, n), toast: (m) => showToast(m) });
+      window.commands = window.StudioCommands({ save: () => window.project.save(), open: () => window.project.open(), animating: () => activeTool === 'animate',
+        play: () => CS.play(), step: (d) => CS.showFrame(state.anim.frame + d), marker: () => CS.marker() });
+      window.welcome = window.StudioWelcome({ ready3D: async () => { for (let i = 0; i < 100 && !window.ThreeKit; i++) await new Promise(r => setTimeout(r, 100)); return threeReady(); }, toast: (m) => showToast(m) });
+      window.walks = window.StudioWalks({ kit: CS.motion });
+      window.mocap = window.StudioMocap({ kit: CS.motion, redraw: () => { state.obj3DDirty = true; render(); } });
+      window.portraits = window.StudioPortraits({ redraw: () => { state.obj3DDirty = true; render(); }, state, faces: () => FA, addHead: (n) => FP.addHead(n), tool: pickTool, show: window.show, editor: window.editor, open: handleIncomingFile, download: saveFile });
+      window.music = window.StudioMusic({ editor: window.editor, download: saveFile });
+      window.helper = window.StudioHelper({ guide: window.guide, anyFile: window.anyFile, show: window.show, pool: (window.pool = window.StudioPool({ editor: window.editor, features: window.brain.FEATURES })), brain: window.brain, state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });
+      window.hub = window.StudioHub({ engine: window.engine, editor: window.editor, pool: window.pool, portraits: window.portraits, music: window.music, tool: pickTool, toast: (m) => showToast(m), ask: () => window.helper.open() });
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 
       FA = window.StudioFaces({
@@ -6670,6 +6701,7 @@
         showToast(back ? 'Undone' : 'Redone');
       }
       document.getElementById('btnUndo').addEventListener('click', () => stepHistory(true));
+      window.studioCore = { snapshot: () => { commitHistory(); if (!current) resetHistory(); return takeSnapshot(); }, restore: (s) => { if (!current) resetHistory(); restoreSnapshot(s); }, reset: () => resetHistory() };
       document.getElementById('btnRedo').addEventListener('click', () => stepHistory(false));
 
       /* -------------------------------------------------------------------

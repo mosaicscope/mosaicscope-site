@@ -184,18 +184,20 @@ window.StudioFaces = function (api) {
   }
   // A small picture of the head, made on the side
   let cam = null;
-  function portrait(e, size = 112) {
+  function portrait(e, size = 112, o = {}) {
     const T = three(), R = api.renderer(), r = R.renderer, was = new T.Vector2(), alpha = r.getClearAlpha(), col = new T.Color(); r.getSize(was); r.getClearColor(col);
     if (!cam) cam = new T.PerspectiveCamera(24, 1, 0.01, 50);
     FP.check(e); e.root.updateMatrixWorld(true);
     const m = (e.bodyRig ? e.headRig.group : e.root).matrixWorld, at = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(e.headRig.group.matrixWorld);
-    cam.position.copy(at(1.6, -0.02, 7.4)); cam.up.set(0, 1, 0).transformDirection(m); cam.lookAt(at(0, -0.05, 0)); cam.updateMatrixWorld(true);
+    const far = 7.55 / (o.zoom || 1), a = (o.turn === undefined ? 12 : o.turn) * Math.PI / 180;
+    cam.position.copy(at(Math.sin(a) * far, -0.02 + (o.height || 0), Math.cos(a) * far)); cam.up.set(0, 1, 0).transformDirection(m); cam.lookAt(at(0, -0.05, 0));
+    if (o.on) { cam.position.set(o.on.x + (o.from ? o.from[0] : 0), o.on.y + (o.from ? o.from[1] : 0), o.on.z + (o.from ? o.from[2] : 2)); cam.up.set(0, 1, 0); cam.lookAt(o.on); } cam.updateMatrixWorld(true);
     const others = state.objs3D.filter(q => q !== e && q.root.visible), c = document.createElement('canvas'); others.forEach(q => { q.root.visible = false; });
     const cv = R.catcher.visible, ev = e.root.visible; R.catcher.visible = false; e.root.visible = true;
-    r.setSize(size, size, false); r.setClearColor('#56606c', 1); r.clear(); r.render(R.scene, cam);
+    r.setSize(size, size, false); r.setClearColor(o.back || '#56606c', 1); r.clear(); r.render(R.scene, cam);
     c.width = c.height = size; c.getContext('2d').drawImage(r.domElement, 0, 0, size, size);
     r.setClearColor(col, alpha); r.setSize(was.x, was.y, false); others.forEach(q => { q.root.visible = true; }); R.catcher.visible = cv; e.root.visible = ev; state.obj3DDirty = true;
-    return c.toDataURL('image/jpeg', 0.8);
+    return c.toDataURL('image/jpeg', size > 200 ? 0.95 : 0.8);
   }
   function save(e) { if (!e || !e.head) return; const l = saved(), c = pack(e); l.unshift(c); if (keep(l)) { api.showToast(e.name + ' is saved. Find them under My characters.'); sync(); } api.render(); return c; }
   function use(c, e) { if (e) { unpack(e, c); api.settled(); return e; } const q = FP.addHead('Woman', n => unpack(n, c)); if (q && q.body) Object.assign(q, { s: 1.62, py: 0 }); api.settled(); return q; }
