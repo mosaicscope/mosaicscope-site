@@ -1,4 +1,4 @@
-/* 6,000 props for MosaicScope Studio: 60 shapes, each in 10 finishes and 10 builds. A build changes the
+/* 6,500 props for MosaicScope Studio: 60 shapes, each in 10 finishes and 10 builds. A build changes the
    proportions, the number of pieces and the details, so no two are the same. One unit is one metre.
    Primitives are those of setkit.js: B box, C cylinder or cone, O ball, H turned shape, T tube, R ring, K rock, A group. */
 window.StudioCatalog = (function () {
@@ -72,7 +72,12 @@ window.StudioCatalog = (function () {
     Bench: (o, p, q, d) => { const w = 0.8 + 1.0 * d(1), h = 0.35 + 0.15 * d(2), k = 2 + (d(3) * 3 | 0), back = d(4) < 0.6; two(s => { o.B(s * (w / 2 - 0.08), 0, 0, 0.06, h, 0.34, ...q, 0.015); if (back) o.B(s * (w / 2 - 0.08), h, -0.17, 0.06, 0.4, 0.05, ...q, 0.012); }); n(k, i => o.B(0, h, -0.13 + i * 0.3 / k, w, 0.035, 0.26 / k, ...p, 0.008)); if (back) n(k - 1, i => o.B(0, h + 0.16 + i * 0.11, -0.19, w, 0.07, 0.025, ...p, 0.008)); },
     Sword: (o, p, q, d) => { const L = 0.5 + 0.6 * d(1), w = 0.025 + 0.035 * d(2), t = d(3) * 3 | 0; o.C(0, 0, 0, 0.14, 0.1, 0.06, '#8a8478', 'c'); o.O(0, 0.08, 0, 0.035, 0.035, 0.035, ...q); o.C(0, 0.1, 0, 0.018, 0.02, 0.16, '#4a2a1c', 'k'); o.B(0, 0.26, 0, 0.12 + 0.18 * d(4), 0.035, 0.04, ...q, 0.01); if (t === 0) o.S([[-w, 0], [w, 0], [w * 0.9, L * 0.85], [0, L], [-w * 0.9, L * 0.85]], 0.012, [0, 0.29, 0], ...p, 0.004); else if (t === 1) o.S([[-w, 0], [w, 0], [w * 2.6, L * 0.75], [w * 1.2, L], [w * 0.6, L * 0.72], [-w * 0.6, L * 0.35]], 0.012, [0, 0.29, 0], ...p, 0.004); else n(6, (i) => o.S([[-w, 0], [w, 0], [w * 1.8, L / 7], [-w * 0.4, L / 6]], 0.012, [0, 0.29 + i * L / 6.4, 0], ...p, 0.003)); o.O(0, 0.27, 0.025, 0.018, 0.018, 0.012, '#d8263c', 'g'); },
     'Toy blaster': (o, p, q, d) => { const L = 0.25 + 0.35 * d(1), r = 0.025 + 0.02 * d(2), y = 0.2; o.B(0, 0, 0, 0.3, 0.03, 0.12, '#4f3220', 'w', 0.01); o.T([[-0.06, 0.02, 0], [-0.04, y, 0]], 0.028, ...q); o.B(0, y - 0.02, 0, 0.2, 0.09, 0.06, ...p, 0.02); o.T([[0.08, y + 0.03, 0], [0.08 + L, y + 0.03, 0]], r, ...q); n(2 + (d(3) * 4 | 0), i => o.R(0.12 + i * L / 6, y + 0.03, 0, r * 1.5, 0.007, ...p, 'x')); o.O(0.09 + L, y + 0.03, 0, r * 0.7, r * 1.3, r * 1.3, '#ff8a1c', 'g'); if (d(4) < 0.6) o.C(-0.02, y + 0.07, 0, 0.045, 0.045, 0.05, ...q, 8); o.R(0.0, y - 0.035, 0, 0.03, 0.006, ...q, 'z'); if (d(5) < 0.5) o.T([[-0.1, y + 0.03, 0], [-0.2, y + 0.01, 0], [-0.22, y - 0.08, 0]], 0.022, ...p); },
-    Chainsaw: (o, p, q, d) => { const L = 0.35 + 0.35 * d(1), y = 0.14; o.B(-0.1, 0.02, 0, 0.3, 0.2, 0.17, ...p, 0.04); o.B(L / 2 + 0.05, y - 0.045, 0, L, 0.09, 0.015, '#b8bcc4', 's', 0.006); o.O(L + 0.05, y, 0, 0.045, 0.045, 0.008, '#b8bcc4', 's'); n(Math.round(L * 40), (i, t) => { [y + 0.048, y - 0.06].forEach(h => o.B(0.07 + t * (L - 0.04), h, 0, 0.018, 0.012, 0.022, '#3a3d45', 's')); }); o.T([[-0.2, 0.2, 0], [-0.17, 0.32, 0], [-0.02, 0.32, 0], [0.02, 0.21, 0]], 0.016, ...q); o.T([[-0.02, 0.22, -0.11], [0.0, 0.3, 0], [-0.02, 0.22, 0.11]], 0.012, ...q); o.C(-0.14, 0.2, 0.05, 0.03, 0.03, 0.03, ...q); o.R(-0.12, 0.11, 0.09, 0.04, 0.008, ...q, 'z'); }
+    Chainsaw: (o, p, q, d) => { const L = 0.35 + 0.35 * d(1), y = 0.14; o.B(-0.1, 0.02, 0, 0.3, 0.2, 0.17, ...p, 0.04); o.B(L / 2 + 0.05, y - 0.045, 0, L, 0.09, 0.015, '#b8bcc4', 's', 0.006); o.O(L + 0.05, y, 0, 0.045, 0.045, 0.008, '#b8bcc4', 's'); n(Math.round(L * 40), (i, t) => { [y + 0.048, y - 0.06].forEach(h => o.B(0.07 + t * (L - 0.04), h, 0, 0.018, 0.012, 0.022, '#3a3d45', 's')); }); o.T([[-0.2, 0.2, 0], [-0.17, 0.32, 0], [-0.02, 0.32, 0], [0.02, 0.21, 0]], 0.016, ...q); o.T([[-0.02, 0.22, -0.11], [0.0, 0.3, 0], [-0.02, 0.22, 0.11]], 0.012, ...q); o.C(-0.14, 0.2, 0.05, 0.03, 0.03, 0.03, ...q); o.R(-0.12, 0.11, 0.09, 0.04, 0.008, ...q, 'z'); },
+    'Traffic cone': (o, p, q, d) => { const h = 0.3 + 0.5 * d(1), r = h * (0.16 + 0.08 * d(2)); o.B(0, 0, 0, r * 2.6, 0.04, r * 2.6, ...q, 0.01); o.C(0, 0.04, 0, r, r * 0.12, h, ...p, 24); n(1 + (d(3) * 3 | 0), i => { const t = 0.3 + i * 0.22, w = r * (1 - 0.88 * t) + 0.004; o.C(0, 0.04 + h * t, 0, w, w - 0.012, h * 0.08, '#f4f4f4', 'g', 24); }); },
+    'Fire hydrant': (o, p, q, d) => { const h = 0.35 + 0.35 * d(1), r = 0.08 + 0.06 * d(2); o.C(0, 0, 0, r * 1.5, r * 1.4, 0.05, ...q); o.C(0, 0.05, 0, r, r * 0.92, h, ...p, 28); o.O(0, h + 0.05, 0, r, r * 0.6, r, ...p); o.C(0, h + r * 0.55, 0, 0.02, 0.02, 0.05, ...q, 6); two(s => o.O(s * r, h * 0.62, 0, 0.045, 0.045, 0.045, ...q)); n(4 + (d(3) * 6 | 0), i => o.O(C(i) * r * 1.25, 0.05, S(i) * r * 1.25, 0.012, 0.012, 0.012, ...q)); },
+    'Trash can': (o, p, q, d) => { const h = 0.5 + 0.4 * d(1), r = 0.18 + 0.1 * d(2), k = 8 + (d(3) * 16 | 0); o.C(0, 0, 0, r * 0.88, r, h, ...p, 32); round(k, r * 0.97, (x, z) => o.T([[x * 0.9, 0.04, z * 0.9], [x, h - 0.04, z]], 0.008, ...q)); o.C(0, h, 0, r * 1.08, r * 1.08, 0.04, ...q, 32); o.O(0, h + 0.05, 0, r * 0.7, 0.05 + 0.06 * d(4), r * 0.7, ...p); o.O(0, h + 0.13, 0, 0.03, 0.02, 0.03, ...q); },
+    'Street lamp': (o, p, q, d) => { const h = 1.8 + 1.2 * d(1), arms = 1 + (d(2) * 3 | 0); o.C(0, 0, 0, 0.12, 0.08, 0.2, ...p); o.C(0, 0.2, 0, 0.045, 0.03, h, ...p, 16); round(arms, 0.3 + 0.15 * d(3), (x, z) => { o.T([[0, h, 0], [x * 0.7, h + 0.22, z * 0.7], [x, h + 0.12, z]], 0.018, ...p); o.C(x, h, z, 0.1, 0.05, 0.1, ...q); o.O(x, h - 0.01, z, 0.055, 0.05, 0.055, '#ffe9a8', 'L'); }); },
+    'Road barrier': (o, p, q, d) => { const w = 0.7 + 0.9 * d(1), h = 0.4 + 0.3 * d(2), k = 3 + (d(3) * 5 | 0); two(s => { o.B(s * w * 0.45, 0, 0, 0.07, 0.04, 0.4, ...q, 0.01); o.B(s * w * 0.45, 0.03, 0, 0.05, h, 0.05, ...q); }); n(k, i => o.B(-w / 2 + (i + 0.5) * w / k, h - 0.16, 0, w / k, 0.16, 0.05, ...(i % 2 ? q : p), 0.01)); o.B(0, h * 0.35, 0, w, 0.08, 0.035, ...p, 0.01); two(s => o.O(s * w * 0.45, h + 0.08, 0, 0.04, 0.04, 0.04, '#ffb020', 'L')); }
   };
   const KINDS = Object.keys(F), ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'], COUNT = KINDS.length * FINISH.length * ROMAN.length;
   const nameOf = (i) => { i = ((i % COUNT) + COUNT) % COUNT; return FINISH[Math.floor(i / 10) % 10][0] + ' ' + KINDS[Math.floor(i / 100)] + ' ' + ROMAN[i % 10]; };
@@ -83,9 +88,9 @@ window.StudioCatalog = (function () {
     return [c, (o, col) => { const d = (i) => rnd(q.k * 1009 + q.v * 131 + i * 17 + 1); F[KINDS[q.k]](o, [col, k], [c2, j], d); }];
   };
 
-  /* ---------------------------------------------------------------- THE BOX OF 6,000 */
+  /* ---------------------------------------------------------------- THE BOX OF 6,500 */
   function panel(api) {
-    const { el, button, dialog } = window.StudioPresets, box = dialog('propsDialog', '6,000 props');
+    const { el, button, dialog } = window.StudioPresets, box = dialog('propsDialog', '6,500 props');
     let kind = 0, finish = -1, page = 0, find = '', shot = null;
     const search = el('input', 'field'), shape = el('select', 'field'), fin = el('select', 'field'), grid = el('div', 'bigbox-grid thumbs'), pager = el('div', 'row'), where = el('span', 'hint');
     search.placeholder = 'Search, for example gilded crown'; search.setAttribute('aria-label', 'Search props'); shape.setAttribute('aria-label', 'Shape'); fin.setAttribute('aria-label', 'Finish');
@@ -118,7 +123,7 @@ window.StudioCatalog = (function () {
       pager.replaceChildren(button('Back', () => { page = (page + pages - 1) % pages; fill(); }), where, button('More', () => { page = (page + 1) % pages; fill(); }));
     }
     const open = () => { if (!api.ready()) return; box.d.showModal(); fill(); };
-    document.getElementById('btnSetAdd').after(button('6,000 props', open, 'btn block'));
+    document.getElementById('btnSetAdd').after(button('6,500 props', open, 'btn block'));
     return { open };
   }
   return { KINDS, FINISH, COUNT, nameOf, parse, spec, panel };
