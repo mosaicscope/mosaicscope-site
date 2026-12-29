@@ -1,0 +1,86 @@
+/* The studio helper: one small button. Type what you want in plain words.
+   It works on its own; a bigger brain (on this computer, or your own server) is optional. */
+window.StudioHelper = function (api) {
+  const { state } = api, { el, button, dialog } = window.StudioPresets;
+  const POSTS = {
+    YouTube: ['3840', 'Wide (16:9). 4K, 24 or 30 frames a second.', ['Show the best moment in the first 5 seconds.', 'Use a title under 60 characters that says what happens.', 'Put one clear face on the thumbnail with big words.']],
+    'YouTube Shorts': ['1920', 'Tall (9:16), 1080 by 1920, under 60 seconds.', ['Start mid-action with no intro.', 'Keep words away from the bottom and right edge.', 'End so it loops back to the start.']],
+    Instagram: ['1920', 'Reels: tall (9:16). Posts: 4:5 or square, 1080 wide.', ['Hook people in the first 2 seconds.', 'Add captions, because many watch with sound off.', 'Three to five hashtags that really fit.']],
+    TikTok: ['1920', 'Tall (9:16), 1080 by 1920.', ['Say or show the point in the first second.', 'Keep it 15 to 30 seconds.', 'Keep the middle of the screen for the action.']],
+    Facebook: ['1920', 'Square or 4:5 for the feed, 1080 wide.', ['Big captions: it starts muted.', 'Lead with a question people want to answer.', 'Upload the video itself, not a link to it.']]
+  };
+  const EDIT_TIPS = ['Cut as soon as the point has landed.', 'Change the camera when someone new speaks.', 'Keep one colour mood for the whole film.', 'Let music sit well under the voices.', 'Watch it once with the sound off: it should still make sense.'];
+  const MODEL = 'HuggingFaceTB/SmolLM2-360M-Instruct';
+  let llm = null, creative = 30, quality = 'Balanced';
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+  function setQuality(level) {
+    quality = level;
+    if (!api.ready()) return;
+    const R = api.renderer(), on = level !== 'Light';
+    R.renderer.shadowMap.enabled = on;
+    R.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
+    api.size(level === 'Light' ? 1280 : level === 'Balanced' ? 1920 : 3840);
+    api.render();
+  }
+
+  // understands what you typed; returns what it did, in words
+  function act(text) {
+    const t = text.toLowerCase(), X = api.textures;
+    const site = Object.keys(POSTS).sort((a, b) => b.length - a.length).find(k => t.includes(k.toLowerCase())) || (/\bshorts\b/.test(t) ? 'YouTube Shorts' : /\breels?\b|insta/.test(t) ? 'Instagram' : '');
+    if (site) { const [size, shape, tips] = POSTS[site]; api.size(+size); return { say: site + ': ' + shape + ' ' + tips.join(' ') + ' Your video will now save at ' + size + ' wide or tall.' }; }
+    const pattern = X.names.find(n => t.includes(n.toLowerCase().split(' ')[0]));
+    if (pattern && /texture|paint|wrap|make|put|cover|turn/.test(t)) {
+      const target = /\bcars?\b|truck/.test(t) ? 'car' : /people|person|cloth|shirt|outfit|everyone|him\b|her\b|them\b/.test(t) ? 'person' : /ground|floor|road/.test(t) ? 'ground' : /world|set|room|wall|house/.test(t) ? 'world' : /prop|thing/.test(t) ? 'props' : 'selected';
+      const n = X.apply({ target, pattern });
+      return { say: n ? 'Put ' + pattern.toLowerCase() + ' on ' + (target === 'selected' ? 'what you picked' : 'the ' + target) + '.' : 'There is nothing there to paint yet. Add it, or pick it, then ask again.' };
+    }
+    if (/textur/.test(t)) { X.open(); return { say: 'Here are the textures.' }; }
+    if (/magazine|zine/.test(t)) { api.tool('magazine'); return { say: 'Opened Magazine. Pick a preset, drop your photo in, then change the headline to six words or fewer.' }; }
+    if (/slow|lag|laptop|old computer|faster/.test(t)) { setQuality('Light'); return { say: 'Set to Light: no shadows, smaller video. Change it back any time.' }; }
+    if (/best quality|4k|high.?end/.test(t)) { setQuality('Best'); return { say: 'Set to Best: shadows and 4K video.' }; }
+    if (/tips?|edit|improve|better/.test(t)) return { say: EDIT_TIPS.join(' ') };
+    if (/\b(build|scene|movie|film)\b|alien|punk|car|man|woman/.test(t) && text.trim().split(/\s+/).length > 2) {
+      const plan = api.words(text);
+      // the more creative it is allowed to be, the more it adds by itself
+      if (creative > 40 && !plan.props.length) plan.props = [...Array(Math.round(creative / 30))].map(() => api.randomProp());
+      if (creative > 60) { plan.light = pick(api.lights); plan.mood = pick(['Happy', 'Angry', 'Sad', 'Surprised', 'Smug', 'Calm']); }
+      api.movie(plan).then(() => { if (creative > 75) X.apply({ target: pick(['car', 'person', 'ground']), pattern: pick(X.names) }); });
+      return { say: 'Building “' + plan.title + '” now.' };
+    }
+    return { say: '', unknown: true };
+  }
+
+  async function loadBrain(report) {
+    const lib = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5');
+    llm = await lib.pipeline('text-generation', MODEL, { dtype: 'q4', device: navigator.gpu ? 'webgpu' : 'wasm', progress_callback: (p) => { if (p.status === 'progress' && /onnx/.test(p.file)) report(Math.round(p.progress)); } });
+  }
+  async function think(text) {
+    const out = await llm([{ role: 'system', content: 'You help make short films, videos and magazines. Answer in under 80 words.' }, { role: 'user', content: text }], { max_new_tokens: 160, do_sample: creative > 0, temperature: 0.2 + creative / 100 });
+    return out[0].generated_text.slice(-1)[0].content;
+  }
+
+  const box = dialog('helperDialog', 'Ask the studio');
+  const ask = el('textarea', 'field'), log = el('div', 'stack'), chips = el('div', 'chips'); log.setAttribute('role', 'log');
+  ask.rows = 2; ask.placeholder = 'Paint the car flames. Tips for Instagram. Build two punks and an alien at night.'; ask.setAttribute('aria-label', 'What do you want');
+  const line = (who, words) => { const p = el('p', who === 'You' ? '' : 'hint', who + ': ' + words); log.prepend(p); return p; };
+  async function send(text) {
+    text = (text || ask.value).trim(); if (!text) return;
+    ask.value = '';
+    const r = act(text);
+    if (!r.unknown) { line('Studio', r.say); line('You', text); return; }
+    const p = line('Studio', llm ? 'Thinking…' : 'I don’t know that one. Try: paint the car flames, tips for YouTube, build a scene, or turn on the bigger brain below.'); line('You', text);
+    if (llm) { try { p.textContent = 'Studio: ' + await think(text); } catch (e) { p.textContent = 'Studio: the model could not answer on this computer.'; } }
+  }
+  ['Tips for Instagram', 'Tips for YouTube', 'Editing tips', 'Paint the car flames', 'Brick world', 'My laptop is slow'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
+  const slide = el('input'); slide.type = 'range'; slide.min = 0; slide.max = 100; slide.value = creative; slide.setAttribute('aria-label', 'How creative'); slide.addEventListener('input', () => { creative = +slide.value; });
+  const cl = el('label', 'fld', 'How creative: only what I say ←→ surprise me'); cl.append(slide);
+  const ql = el('label', 'fld', 'This computer'), qs = el('select', 'field'); [['Light', 'Light: old laptop or phone'], ['Balanced', 'Balanced'], ['Best', 'Best: strong PC']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; qs.append(o); }); qs.value = quality; qs.setAttribute('aria-label', 'This computer'); qs.addEventListener('change', () => setQuality(qs.value)); ql.append(qs);
+  const brain = button('Add a bigger brain (about 270 MB download)', async () => { brain.disabled = true; try { await loadBrain((n) => { brain.textContent = 'Downloading ' + n + '%'; }); brain.textContent = 'Bigger brain is on'; } catch (e) { brain.disabled = false; brain.textContent = 'It could not load here. Try again'; } }, 'btn block');
+  const more = el('details', 'sec'), sum = el('summary'), body = el('div', 'sec-body stack'); sum.append(el('h3', '', 'Settings')); body.append(cl, ql, brain, button('Use another AI instead', () => { box.d.close(); api.otherAI(); }, 'btn block')); more.append(sum, body);
+  box.body.append(ask, button('Do it', () => send(), 'btn primary block'), chips, log, more);
+  ask.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+  const open = () => { if (!box.d.open) box.d.showModal(); ask.focus(); };
+  const save = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save photo'), mineBtn = button('Ask', open); mineBtn.title = 'Ask the studio'; if (save) save.before(mineBtn);
+  return { open, act, send, setQuality };
+};
