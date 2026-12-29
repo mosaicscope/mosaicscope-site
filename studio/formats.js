@@ -16,8 +16,32 @@ window.StudioFormats = (function () {
     for (let i = 0, n = v.getUint16(at, le); i < n && at + 14 + i * 12 <= d.length; i++) { const e = at + 2 + i * 12; if (v.getUint16(e, le) === 0x0112) return v.getUint16(e + 8, le); }
     return 1;
   }
+  // Develop the sensor data itself, with LibRaw running on this computer
+  async function develop(file) {
+    const url = 'https://cdn.jsdelivr.net/npm/libraw-wasm@1.6.0/dist/worker.js', mine = URL.createObjectURL(new Blob(['import "' + url + '";'], { type: 'text/javascript' }));
+    const worker = new Worker(mine, { type: 'module' }), waiting = new Map(); let n = 0;
+    const call = (fn, args, move) => new Promise((res, rej) => { const id = n++; waiting.set(id, { res, rej }); worker.postMessage({ id, fn, args }, move || []); });
+    worker.onmessage = ({ data }) => { const w = waiting.get(data && data.id); if (!w) return; waiting.delete(data.id); data.error ? w.rej(new Error(data.error)) : w.res(data.out); };
+    let timer;
+    const slow = new Promise((res, rej) => { timer = setTimeout(() => rej(new Error('took too long')), 90000); worker.onerror = () => rej(new Error('the raw reader did not load')); });
+    try {
+      return await Promise.race([slow, (async () => {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        await call('open', [bytes, { useCameraWb: true, outputBps: 8, outputColor: 1 }], [bytes.buffer]);
+        const img = await call('imageData', []);
+        if (!img || !img.width || img.data.length < img.width * img.height * 3) throw new Error('nothing came out');
+        const c = sheet(img.width, img.height), x = c.getContext('2d'), out = x.createImageData(img.width, img.height), step = img.colors || 3;
+        for (let i = 0, j = 0; j < out.data.length; i += step, j += 4) { out.data[j] = img.data[i]; out.data[j + 1] = img.data[i + 1]; out.data[j + 2] = img.data[i + 2]; out.data[j + 3] = 255; }
+        x.putImageData(out, 0, 0); return jpeg(c);
+      })()]);
+    } finally { clearTimeout(timer); worker.terminate(); URL.revokeObjectURL(mine); }
+  }
+  // the full read first; if this camera is one it cannot read, the camera's own picture inside the file
+  async function raw(file, say) {
+    try { return await develop(file); } catch (e) { if (say) say('Using the camera’s own picture from ' + file.name + '.'); return preview(file); }
+  }
   // Raw files carry the camera's own finished picture inside. Take the biggest one that opens.
-  async function raw(file) {
+  async function preview(file) {
     const d = new Uint8Array(await file.arrayBuffer()), starts = [];
     for (let i = 0; i < d.length - 3; i++) if (d[i] === 0xff && d[i + 1] === 0xd8 && d[i + 2] === 0xff) starts.push(i);
     let best = null;
@@ -57,7 +81,7 @@ window.StudioFormats = (function () {
   async function open(file, say) {
     if (!needs(file)) return file;
     if (say) say('Reading ' + file.name + '…');
-    const out = await (RAW.test(file.name) ? raw : HEIC.test(file.name) ? heic : PSD.test(file.name) ? psd : tiff)(file);
+    const out = await (RAW.test(file.name) ? raw : HEIC.test(file.name) ? heic : PSD.test(file.name) ? psd : tiff)(file, say);
     return out === file ? file : named(file, out);
   }
   const ACCEPT = '.heic,.heif,.hif,.psd,.psb,.tif,.tiff,.cr2,.cr3,.crw,.nef,.nrw,.arw,.srf,.sr2,.dng,.raf,.orf,.rw2,.pef,.srw,.raw,.rwl,.iiq,.3fr,.fff,.erf,.mef,.mos,.mrw,.x3f,.kdc,.dcr,.gpr';
