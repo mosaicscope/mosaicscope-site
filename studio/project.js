@@ -149,7 +149,7 @@ window.StudioProject = function (api) {
   const top = button('Projects', open); top.title = 'Save or open your work (Ctrl+S saves)';
   (document.querySelector('header') || document.body).append(top);
   // on a narrow screen the top bar wraps onto a second line instead of running off the side
-  const css = el('style', '', '@media (max-width: 760px) { header { flex-wrap: wrap; height: auto !important; row-gap: 6px } }');
+  const css = el('style', '', '@media (max-width: 1180px) { header { flex-wrap: wrap; height: auto !important; row-gap: 6px } }');
   document.head.append(css);
   // after a crash or a closed tab, offer the last autosave
   setTimeout(async () => {
