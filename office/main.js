@@ -566,6 +566,8 @@ async function open() {
   close();
   const id = location.hash.slice(1);
   document.title = "Mosaic Office";
+  // on a phone the chat covers the whole screen, so it steps aside when you go somewhere
+  if (matchMedia("(max-width: 800px)").matches) companion.toggle(false);
   if (id === "templates") return gallery();
   if (["research", "pdf", "convert"].includes(id)) return (await import("./studio.js")).mountStudio(id, { view, create: (type, title, data) => create(type, title, data), fetchLink, say });
   if (id.startsWith("s=")) return openShared(id.slice(2));

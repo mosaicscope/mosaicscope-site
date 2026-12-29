@@ -394,3 +394,12 @@ ins { background: #1a7f3733; } del { background: #cf222e33; }
 .pdf-field { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
 .convert { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .convert p { flex-basis: 100%; margin: 0; }
+
+/* phones: finger-sized colour wells, the chat reachable where there is no bottom bar, nothing wider than the screen */
+@media (max-width: 800px) {
+  body:has(#dock[hidden]) #assist { display: inline-block; }
+  .studio form input { flex-basis: 100%; }
+  .studio, .studio li, .studio blockquote, .convert b { overflow-wrap: anywhere; }
+  .convert select { max-width: 100%; }
+}
+@media (pointer: coarse) { input[type=color], #ribbon input[type=color] { width: 36px; height: 36px; } }
