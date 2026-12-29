@@ -25,7 +25,8 @@ import { scrub, scrubNode, hidden } from "./scrub.js";
 import { memoryStore, idbBackend } from "./memory.js";
 import { docText } from "./mind.js";
 import { autocorrect, settings as typing, setTyping } from "./typing.js";
-import { readLine, smartOn } from "./smart.js";
+import { readLine, readOnline, smartOn } from "./smart.js";
+import { deepCheck } from "./languagetool.js";
 import { buildReferences } from "./autoref.js";
 import { evaluator } from "./formula.js";
 import * as Writing from "./writing.js";
@@ -232,7 +233,15 @@ function linkPrompt() {
 }
 // ready before the first keypress, loaded only when nothing else is going on
 setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => Writing.fetchWords().catch(() => {}), { timeout: 3000 }), 1500);
-const corrector = autocorrect(() => ({ words: Writing.memory.words, freq: Writing.memory.freq }), (line) => (smartOn(controls.brain, typing.smart) ? readLine(line, askAI) : null));
+const corrector = autocorrect(() => ({ words: Writing.memory.words, freq: Writing.memory.freq }), (line, quick) => {
+  // each fallback in turn: your AI model, then the online checker; the built-in reading stands if neither helps
+  const model = smartOn(controls.brain, typing.smart), online = typing.online === true && navigator.onLine;
+  if (!model && !online) return null;
+  return (async () => {
+    const read = model ? await readLine(line, askAI).catch(() => null) : null;
+    return read ?? (online ? readOnline(line, quick, deepCheck) : null);
+  })();
+});
 async function autoReference() {
   const api = editor.api;
   if (api.type !== "write") return show("Auto reference", "Open a document first.");
@@ -244,7 +253,7 @@ async function autoReference() {
     refs.length ? [el("h3", {}, `${refs.length} links and DOIs found`), refs.map((r) => el("p", {}, r.entry)), el("button", { className: "primary", onclick: () => { atEnd(`<h2>References</h2>${refs.map((r, i) => `<p>[${i + 1}] ${esc(r.entry)}</p>`).join("")}`); $("dialog").close(); } }, "Add reference list to the end")] : el("p", {}, "No links or DOIs in this document."),
     claims.length ? [el("h3", {}, "Claims with no source. Read a source before citing it."), claims.map((c) => el("article", {}, el("p", {}, `“${c.claim.slice(0, 180)}”`), c.options.length ? c.options.map((o) => el("p", {}, el("a", { href: o.url, target: "_blank", rel: "noopener noreferrer" }, o.title), " ", el("button", { onclick: (e) => { atEnd(`<p>${esc(o.entry)}</p>`); e.target.textContent = "Added"; e.target.disabled = true; } }, "Add to end"))) : el("p", { className: "dim" }, "Nothing suitable found.")))] : null]);
 }
-const companion = assistant({ panel, getApi: () => editor?.api, getDoc: () => current, memory, tools: () => tools,
+const companion = assistant({ nextWord: (w) => corrector.next(w), panel, getApi: () => editor?.api, getDoc: () => current, memory, tools: () => tools,
   files: async () => (await flush(), await store.all()).filter((d) => !d.deleted && d.data), create: createQuietly, openLink, downloadFile,
   openFile: (id) => (location.hash = id) });
 companion.badge($("assist"));

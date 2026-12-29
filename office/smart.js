@@ -17,3 +17,21 @@ export async function readLine(line, ask) {
   const { text } = await ask("custom", line, { instruction: ASK, maxTokens: Math.min(400, 40 + Math.ceil(line.length / 2)), signal: AbortSignal.timeout(30000) });
   return sane(line, text);
 }
+
+// The online fallback: LanguageTool's fixes laid over the built-in reading. Its server allows about
+// twenty calls a minute, so calls are spaced out, and after a "busy" reply it is left alone a while.
+let next = 0;
+export async function readOnline(line, quick, check, now = Date.now) {
+  if (now() < next) return null;
+  next = now() + 3200;
+  let found;
+  try { found = await check(quick, "en-GB"); }
+  catch (e) { if (/busy/.test(e.message)) next = now() + 60000; return null; }
+  let out = quick, edge = quick.length;
+  for (const m of [...found].sort((a, b) => b.at - a.at)) {
+    if (m.fix == null || m.at + m.length > edge) continue;
+    out = out.slice(0, m.at) + m.fix + out.slice(m.at + m.length);
+    edge = m.at;
+  }
+  return out === quick ? null : sane(line, out);
+}

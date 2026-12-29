@@ -8,7 +8,7 @@ const LETTERS = "abcdefghijklmnopqrstuvwxyz'";
 const GLUE = new Set(["of", "to", "it", "is", "in"]);
 const SMALL = new Set("a i an as at be by do go he if in is it me my no of on or so to up us we am".split(" "));
 // the line reader's dials: cost of a slip, weight on word pairs, and how widely it looks
-export const TUNING = { slip: 6, blend: 0.9, backoff: -0.4, rare: 60000, beam: 10, choices: 24, reach: 2.3, real: 0.8, double: 0.4, brush: 0.6, extra: 1.15, miss: 0.75, vowel: 0.5, near: 0.6, wrong: 1.7, swap: 0.5, first: 0.15, split: 1.8, join: 0.5, listed: 0.3, common: 0.6, fits: 0.8 };
+export const TUNING = { slip: 6, blend: 0.9, backoff: -0.4, rare: 60000, beam: 10, choices: 24, reach: 2.3, real: 0.8, double: 0.4, brush: 0.6, extra: 1.15, miss: 0.75, vowel: 0.5, near: 0.6, wrong: 1.7, swap: 0.5, first: 0.15, split: 1.8, join: 0.5, listed: 0.3, common: 0.6, fits: 0.8, wider: 1.45 };
 const COMMON = 300, EXTRA = 0.2, ALONE = 0.5;
 const PAIR = 0.3, SOUND = 0.15, HEARD = 3.2;
 export const LEVELS = { gentle: { max: 1, margin: 1.4, min: 4, limit: 0.75 }, normal: { max: 2, margin: 0.5, min: 3, limit: 1.45 }, strong: { max: 2, margin: 0, min: 3, limit: 2.1 } };
@@ -95,7 +95,9 @@ export function corrector(tiers, learned = {}, common = [], pairs = [], listed =
     const found = new Map();
     for (const c of edits(squeezed)) if (isWord(c) && !found.has(c)) found.set(c, score(w, c, prev));
     if (far && w.length > 3 && ![...found.keys()].some((c) => (rank.get(c) ?? 0) <= 1)) {
-      for (let n = w.length - 2; n <= w.length + 2; n++) for (const c of buckets.get(n) || []) { if ((c[0] !== w[0] && c[1] !== w[1]) || found.has(c)) continue; const reach = w.length >= 8 ? 2.8 : 2.2; if (cost(w, c, reach) <= reach) found.set(c, score(w, c, prev)); }
+      const reach = w.length >= 8 ? 2.8 : 2.2;
+      // the tree search finds the neighbours quickly; the single-word prices then decide
+      for (const [c] of search(w, reach + 0.3)) { if ((c[0] !== w[0] && c[1] !== w[1]) || found.has(c) || Math.abs(c.length - w.length) > 2 || !rank.has(c)) continue; if (cost(w, c, reach) <= reach) found.set(c, score(w, c, prev)); }
     }
     // the same sound, a little further off than spelling alone would look
     if (far && w.length >= 5) for (const c of soundsLike(sound(w))) if (!found.has(c) && (c[0] === w[0] || c[1] === w[1]) && cost(w, c, HEARD) <= HEARD) found.set(c, score(w, c, prev));
@@ -143,44 +145,60 @@ export function corrector(tiers, learned = {}, common = [], pairs = [], listed =
   const usual = (w) => SMALL.has(w) || (used.get(w) ?? 1e9) < 9000;
   // only short real words are second-guessed: that is where a slip makes another word ("nad", "wan")
   const odd = (w) => (w.length === 1 && w !== "a" && w !== "i") || !usual(w) && !PROPER.has(w) && !mine.has(w) && !KEEP.has(w) && !(isWord(w) && (w.length > 4 || (w.length === 4 && used.has(w)) || w.includes("'")));
-  let tree = null;
+  // The words as a tree of letters, so all words that start alike are measured together.
+  let tree = null, rows = [], table = null, priced = "";
+  const code = (c) => (c === "'" ? 26 : c >= "a" && c <= "z" ? c.charCodeAt(0) - 97 : 27);
   function grow() {
-    tree = new Map();
-    const add = (w) => { let node = tree; for (const c of w) { let next = node.get(c); if (!next) node.set(c, (next = new Map())); node = next; } node.word = w; };
+    const root = { kids: new Map() };
+    const add = (w) => { let node = root; for (const c of w) { let next = node.kids.get(c); if (!next) node.kids.set(c, (next = { kids: new Map() })); node = next; } node.word = w; };
     for (const w of rank.keys()) if (used.has(w) || rank.get(w) <= 1) add(w);
     for (const w of PROPER.keys()) add(w);
     for (const w of [...mine, ...KEEP, "i'm", "don't", "can't", "it's", "i've", "i'll", "he's", "she's", "that's", "what's", "you're", "we're", "they're", "isn't", "didn't", "doesn't", "won't", "wasn't", "couldn't", "wouldn't", "shouldn't", "haven't", "aren't", "let's", "there's", "who's", "i'd"]) add(w);
+    // flat lists are far quicker to walk than maps
+    const pack = (node) => ({ word: node.word, next: [...node.kids].map(([c, kid]) => ({ c: code(c), ...pack(kid) })) });
+    tree = pack(root);
+  }
+  // what typing one letter for another costs, worked out once for the current dials
+  function price() {
+    const key = [T.near, T.wrong, T.vowel, T.miss].join();
+    if (key === priced) return;
+    priced = key;
+    table = new Float64Array(28 * 28);
+    const letters = "abcdefghijklmnopqrstuvwxyz'?";
+    for (const a of letters) for (const c of letters) table[code(a) * 28 + code(c)] = a === c ? 0 : near(a, c) ? T.near : SAME.has(a + c) || ("aeiou".includes(a) && "aeiou".includes(c)) ? 0.7 : T.wrong;
   }
   // Damerau distance walked down the tree, with each kind of slip priced by how often fingers make it
   function search(typed, max) {
     if (!tree) grow();
-    const n = typed.length, out = [];
-    const extra = new Float64Array(n + 1);
-    for (let i = 1; i <= n; i++) { const a = typed[i - 1]; extra[i] = a === typed[i - 2] || a === typed[i] ? T.double : near(a, typed[i - 2]) || near(a, typed[i]) ? T.brush : a === "'" ? 0.3 : T.extra; }
-    const walk = (node, above, higher, last) => {
-      for (const [c, next] of node) {
-        if (typeof c !== "string") continue;
-        const miss = c === last ? 0.45 : c === "'" ? 0.15 : "aeiou".includes(c) ? T.vowel : T.miss;
-        const row = new Float64Array(n + 1);
-        row[0] = above[0] + miss;
-        let low = row[0];
+    price();
+    const n = typed.length, out = [], t = new Int8Array(n), extra = new Float64Array(n + 1), missing = new Float64Array(28);
+    for (let c = 0; c < 28; c++) missing[c] = c === 26 ? 0.15 : "aeiou".includes("abcdefghijklmnopqrstuvwxyz'?"[c]) ? T.vowel : T.miss;
+    for (let i = 1; i <= n; i++) { const a = typed[i - 1]; t[i - 1] = code(a); extra[i] = a === typed[i - 2] || a === typed[i] ? T.double : near(a, typed[i - 2]) || near(a, typed[i]) ? T.brush : a === "'" ? 0.3 : T.extra; }
+    while (rows.length < n + 24 || rows[0].length < n + 1) rows = Array.from({ length: n + 40 }, () => new Float64Array(Math.max(64, n + 1)));
+    const top = rows[0];
+    top[0] = 0;
+    for (let i = 1; i <= n; i++) top[i] = top[i - 1] + extra[i];
+    const walk = (node, depth, last) => {
+      const above = rows[depth - 1], higher = depth > 1 ? rows[depth - 2] : null, row = rows[depth];
+      for (const next of node.next) {
+        const c = next.c, miss = c === last ? 0.45 : missing[c];
+        let left = above[0] + miss, low = left;
+        row[0] = left;
         for (let i = 1; i <= n; i++) {
-          const a = typed[i - 1];
-          let v = above[i - 1] + (a === c ? 0 : near(a, c) ? T.near : SAME.has(a + c) || ("aeiou".includes(a) && "aeiou".includes(c)) ? 0.7 : T.wrong);
-          const gone = above[i] + miss, added = row[i - 1] + extra[i];
+          const a = t[i - 1];
+          let v = above[i - 1] + table[a * 28 + c];
+          const gone = above[i] + miss, added = left + extra[i];
           if (gone < v) v = gone;
           if (added < v) v = added;
-          if (higher && i > 1 && a === last && typed[i - 2] === c && higher[i - 2] + T.swap < v) v = higher[i - 2] + T.swap;
-          row[i] = v;
+          if (higher !== null && i > 1 && a === last && t[i - 2] === c && higher[i - 2] + T.swap < v) v = higher[i - 2] + T.swap;
+          row[i] = left = v;
           if (v < low) low = v;
         }
         if (next.word !== undefined && row[n] <= max) out.push([next.word, row[n] + (next.word[0] === typed[0] ? 0 : T.first)]);
-        if (low <= max) walk(next, row, above, c);
+        if (low <= max && depth < rows.length - 1) walk(next, depth + 1, c);
       }
     };
-    const top = new Float64Array(n + 1);
-    for (let i = 1; i <= n; i++) top[i] = top[i - 1] + extra[i];
-    walk(tree, top, null, "");
+    walk(tree, 1, -1);
     return out;
   }
   // how far a guess may stray, by the length of what was typed
@@ -236,6 +254,19 @@ export function corrector(tiers, learned = {}, common = [], pairs = [], listed =
     const q = prev ? odds.get(prev + " " + w) : undefined;
     return q === undefined ? alone + T.backoff : Math.log(T.blend * Math.exp(-q) + (1 - T.blend) * Math.exp(alone));
   };
+  // fallback: a word that is still not a word gets a second, wider search, judged by its neighbours
+  function rescue(words) {
+    return words.map((w, i) => {
+      if (w.length < 4 || w.length > 24 || isWord(w) || mine.has(w) || KEEP.has(w) || PROPER.has(w) || w.includes(" ")) return w;
+      let best = null, score = -Infinity;
+      for (const [c, d] of search(w, stretch(w) * T.wider)) {
+        if (!usual(c)) continue;
+        const s = likely(words[i - 1] || "", c) + (words[i + 1] ? likely(c, words[i + 1]) : 0) - T.slip * 0.6 * d;
+        if (s > score) { score = s; best = c; }
+      }
+      return best || w;
+    });
+  }
   function decode(words) {
     // beam[i]: best ways of reading the first i typed words, keyed by the last word written
     const beam = Array.from({ length: words.length + 1 }, () => new Map());
@@ -276,7 +307,9 @@ export function corrector(tiers, learned = {}, common = [], pairs = [], listed =
       const flush = () => {
         if (!run.length) return;
         const typed = run.map((t) => t.toLowerCase().replace(/’/g, "'"));
-        const read = decode(typed);
+        // straight after a number, a mangled "percent" is percent
+        const said = typed.map((w, k) => (k === 0 && /\d$/.test(out.trimEnd()) && /^pe?r/.test(w) && !isWord(w) && cost(w, "percent", 3) <= 3 ? "percent" : w));
+        const read = rescue(decode(said).join(" ").split(" "));
         if (read.join(" ") === typed.join(" ")) out += run.map((t, k) => (k ? gaps[k - 1] : "") + (dress(typed[k]) !== typed[k] ? dress(typed[k]) : t)).join("");
         else {
           const line = read.map((w) => (typed.includes(w) && run[typed.indexOf(w)] !== w ? run[typed.indexOf(w)] : dress(w))).join(" ");
@@ -297,11 +330,23 @@ export function corrector(tiers, learned = {}, common = [], pairs = [], listed =
       return out + gap;
     }).join("");
   }
+  // the word most likely to come next, only when one clearly leads
+  let followers = null;
+  function next(prev) {
+    if (!followers) {
+      followers = new Map();
+      for (const [key, p] of odds) { const [a, b] = key.split(" "), had = followers.get(a); if (p <= 2.5 && (!had || p < had[1])) followers.set(a, [b, p]); }
+    }
+    const best = followers.get(String(prev).toLowerCase().replace(/’/g, "'"));
+    return best ? dress(best[0]) : "";
+  }
   return {
+    next,
     tidy,
     options,
     fix,
     suggest,
+    warm: () => { if (!tree) grow(); price(); soundsLike(""); },
     tune: (patch) => { Object.assign(T, patch); seen.clear(); halves.clear(); },
     learn: ({ reject, accept }) => { if (reject) { never.add(reject.toLowerCase()); delete always[reject.toLowerCase()]; } if (accept) always[accept[0].toLowerCase()] = accept[1]; },
   };

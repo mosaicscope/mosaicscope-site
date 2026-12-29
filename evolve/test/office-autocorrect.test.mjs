@@ -65,3 +65,9 @@ test("joining pieces never swallows a word, and the dials apply", () => {
   assert.equal(engine.tidy("see you on thursday"), "see you on Thursday");
   engine.tune({ slip: 6, common: 0.6 });
 });
+
+test("percent after a number, and the next word only when one clearly leads", () => {
+  assert.ok(engine.tidy("at least 90 percenrt sure").includes("90 percent"));
+  assert.equal(typeof engine.next("thank"), "string");
+  assert.equal(engine.next("qzxv"), "");
+});
