@@ -37,7 +37,8 @@ window.StudioEngine = function (api) {
   /* ---------------------------------------------------------------- ANY AI */
   // Everything an AI needs to know about what this studio can put in a scene
   const ACTS = 'chat|idle|walk|run|dance|punch|jump|wave|cheer|sneak', MOODS = 'Happy|Angry|Sad|Surprised|Smug|Calm';
-  const list = (o) => (Array.isArray(o) ? o : Object.keys(o)).join(', ');
+  const names = (o) => (Array.isArray(o) ? o : Object.keys(o));
+  const list = (o) => names(o).join(', ');
   const PROMPT = (idea) => `You are directing a short 3D film in a studio with a fixed library. Reply with ONE JSON object and nothing else.
 
 IDEA: ${idea || 'surprise me'}
@@ -113,7 +114,7 @@ SHAPE OF THE ANSWER
     const people = (Array.isArray(o.people) ? o.people : []).slice(0, 4).map((p, i) => ({ kind: one(p && p.kind, Object.keys(api.kinds), i % 2 ? 'Man' : 'Woman'), act: one(p && p.act, L(ACTS), 'chat'), body: one(p && p.body, Object.keys(window.StudioBody.TYPES), ''), face: Math.max(0, Math.min(29, (parseInt(p && p.face, 10) || i * 9 + 1) - 1)) }));
     const C = window.StudioCatalog, props = (Array.isArray(o.props) ? o.props : []).map(String).map(n => propName(n)).filter(Boolean).slice(0, 8);
     const cars = (Array.isArray(o.cars) ? o.cars : []).slice(0, 1).map(c => carSpec(c || {}));
-    return { title: str(o.title, 40), place: one(o.place, Object.keys(api.places), 'Living room'), light: one(o.light, Object.keys(api.lights), 'Day'), mood: one(o.mood, L(MOODS), 'Calm'), props, cars, cam: one(o.cam, ['Steady', 'Handheld'], 'Steady'), shape: one(o.shape, ['Wide', 'Tall', 'Square'], 'Keep my photo'), music: one(o.music, L('Chill|Happy|Spooky|None'), 'Chill'), people: people.length ? people : [{ kind: 'Woman', act: 'chat', body: '', face: 0 }], lines: (Array.isArray(o.lines) ? o.lines : []).slice(0, 8).map(x => str(x, 140)).filter(Boolean), hits: '',
+    return { title: str(o.title, 40), place: one(o.place, names(api.places), 'Living room'), light: one(o.light, names(api.lights), 'Day'), mood: one(o.mood, L(MOODS), 'Calm'), props, cars, cam: one(o.cam, ['Steady', 'Handheld'], 'Steady'), shape: one(o.shape, ['Wide', 'Tall', 'Square'], 'Keep my photo'), music: one(o.music, L('Chill|Happy|Spooky|None'), 'Chill'), people: people.length ? people : [{ kind: 'Woman', act: 'chat', body: '', face: 0 }], lines: (Array.isArray(o.lines) ? o.lines : []).slice(0, 8).map(x => str(x, 140)).filter(Boolean), hits: '',
       textures: (Array.isArray(o.textures) ? o.textures : []).slice(0, 4).filter(x => x && window.textures && window.textures.names.includes(x.pattern)).map(x => ({ target: one(x.target, L('car|person|props|world|ground'), 'ground'), pattern: x.pattern })),
       edit: o.edit && typeof o.edit === 'object' && !Array.isArray(o.edit) ? o.edit : null };
   }

@@ -121,6 +121,8 @@ window.StudioEditor = function (api) {
       if (shot.to - shot.from < 0.3) break;
       used[k].push(shot); shot.at = k; shots.push(shot); total += (shot.to - shot.from) / shot.speed;
     }
+    // photos can simply stay up longer to reach the length asked for
+    const stills = shots.filter(q => q.clip.img); if (stills.length && total < o.length - 0.4) { const more = Math.min(6, (o.length - total) / stills.length); stills.forEach(q => { q.to += more; total += more; }); }
     // story order by default; short posts open on the strongest shot
     if (o.order !== 'As chosen') shots.sort((a, b) => a.at - b.at || a.from - b.from);
     if (shots.length > 2 && (o.order === 'Best first' || (o.order === 'Auto' && short))) { const best = shots.reduce((a, b) => b.score > a.score ? b : a); shots.splice(shots.indexOf(best), 1); shots.unshift(best); }
@@ -250,8 +252,44 @@ window.StudioEditor = function (api) {
   }
   const fold = (title, ...kids) => { const d = el('details', 'sec'), s = el('summary'), b = el('div', 'sec-body stack'); s.append(el('h3', '', title)); b.append(...kids); d.append(s, b); return d; };
   const grid = (...kids) => { const g = el('div', 'grid2'); g.append(...kids); return g; };
-  function showCuts() {
+  // the timeline: drag a block to move it, drag its right edge to make it longer or shorter
+  const track = el('div'); track.setAttribute('role', 'list'); track.setAttribute('aria-label', 'Timeline'); track.style.cssText = 'display:flex;gap:3px;overflow-x:auto;padding:4px 0;touch-action:pan-x;min-height:58px';
+  const PX = 46, len = (q) => (q.to - q.from) / q.speed, most = (q) => q.clip.v ? q.clip.dur : 600;
+  const moveShot = (i, j) => { j = clamp(j, 0, cuts.length - 1); if (j === i) return i; cuts.splice(j, 0, cuts.splice(i, 1)[0]); return j; };
+  const trimShot = (q, seconds) => { q.to = clamp(q.from + seconds * q.speed, q.from + 0.3 * q.speed, most(q)); };
+  function drawTrack(focus) {
+    track.textContent = '';
+    cuts.forEach((q, i) => {
+      const block = el('div'), edge = el('span');
+      block.tabIndex = 0; block.setAttribute('role', 'listitem'); block.setAttribute('aria-label', 'Shot ' + (i + 1) + ', ' + q.clip.name + ', ' + len(q).toFixed(1) + ' seconds. Arrows move it, shift and arrows change its length, delete removes it.');
+      block.textContent = (i + 1) + ' · ' + len(q).toFixed(1) + 's';
+      block.style.cssText = 'position:relative;flex:0 0 ' + Math.max(48, len(q) * PX) + 'px;height:52px;border-radius:6px;background:hsl(' + (clips.indexOf(q.clip) * 67 + 210) % 360 + ',45%,32%);color:#fff;font-size:12px;padding:6px;cursor:grab;touch-action:none;user-select:none;overflow:hidden';
+      edge.style.cssText = 'position:absolute;right:0;top:0;bottom:0;width:14px;background:#ffffff55;cursor:ew-resize';
+      block.append(edge);
+      block.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); block.setPointerCapture(e.pointerId);
+        const trimming = e.target === edge, x0 = e.clientX, was = len(q); let dx = 0;
+        const move = (m) => { dx = m.clientX - x0; if (trimming) { trimShot(q, was + dx / PX); block.style.flexBasis = Math.max(48, len(q) * PX) + 'px'; block.firstChild.textContent = (i + 1) + ' · ' + len(q).toFixed(1) + 's'; } else block.style.transform = 'translateX(' + dx + 'px)'; };
+        const up = () => {
+          block.removeEventListener('pointermove', move); block.removeEventListener('pointerup', up); block.removeEventListener('pointercancel', up);
+          if (!trimming && Math.abs(dx) > 8) { const at = block.offsetLeft + dx + block.offsetWidth / 2; const j = [...track.children].filter(o => o !== block && o.offsetLeft + o.offsetWidth / 2 < at).length; moveShot(i, j); }
+          else if (!trimming) { size(); frame(q, SET.joinTime); }
+          showCuts();
+        };
+        block.addEventListener('pointermove', move); block.addEventListener('pointerup', up); block.addEventListener('pointercancel', up);
+      });
+      block.addEventListener('keydown', (e) => {
+        const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; let j = i;
+        if (step && e.shiftKey) trimShot(q, len(q) + step * 0.2); else if (step) j = moveShot(i, i + step); else if (e.key === 'Delete') cuts.splice(i, 1); else return;
+        e.preventDefault(); showCuts(Math.min(j, cuts.length - 1));
+      });
+      track.append(block);
+    });
+    if (focus !== undefined && track.children[focus]) track.children[focus].focus();
+  }
+  function showCuts(focus) {
     list.textContent = '';
+    drawTrack(focus);
     cuts.forEach((q, i) => {
       const field = (label, node) => { const l = el('label', 'fld', label); node.setAttribute('aria-label', label + ' for shot ' + (i + 1)); l.append(node); return l; };
       const num = (value, fn) => { const n = el('input', 'field'); n.type = 'number'; n.step = '0.1'; n.min = '0'; n.value = value.toFixed(1); n.addEventListener('change', () => { fn(+n.value); showCuts(); }); return n; };
@@ -272,7 +310,7 @@ window.StudioEditor = function (api) {
     button('Add music (any format)', () => musicPick.click(), 'btn block'), musicPick, tunes,
     grid(control('shape', 'Shape', Object.keys(SHAPES)), control('length', 'Length (s)', [10, 15, 30, 45, 60, 90, 180]), control('style', 'Style', Object.keys(STYLES)), control('title', 'Title')),
     button('Make my film', tryIt(make), 'btn primary block'),
-    view, grid(button('Watch', tryIt(() => play(say)), 'btn block'), button('Stop', stop, 'btn block')),
+    view, track, grid(button('Watch', tryIt(() => play(say)), 'btn block'), button('Stop', stop, 'btn block')),
     button('Save the film', tryIt(() => save(say)), 'btn primary block'), status,
     fold('More AI settings', grid(
       control('pace', 'Seconds per shot (0 = AI)', [0, 0.8, 1.4, 2, 3, 4, 6]), control('speed', 'Clip speed', ['Auto', 0.5, 1, 1.5, 2]),
@@ -289,5 +327,5 @@ window.StudioEditor = function (api) {
   const host = document.getElementById('panel3D'), b = button('Video editor', open, 'btn block'); if (host) host.prepend(b);
   // setting things from outside: the Ask box and other AIs use this
   function set(o) { Object.keys(o).forEach(k => { if (k in SET) SET[k] = typeof SET[k] === 'number' ? (isFinite(+o[k]) ? +o[k] : SET[k]) : typeof SET[k] === 'boolean' ? !!o[k] : String(o[k]); }); if (!SHAPES[SET.shape]) SET.shape = 'Wide 16:9'; if (!(SET.style in STYLES)) SET.style = 'Let the AI choose'; if (SET.colour !== 'Auto' && !(SET.colour in COLOURS)) SET.colour = 'Auto'; if (SET.join !== 'Auto' && !JOINS.includes(SET.join)) SET.join = 'Auto'; SET.length = clamp(SET.length, 3, 600); controls.forEach(f => f()); }
-  return { open, set, settings: () => ({ ...SET }), add: take, addFile, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, cuts: () => cuts, status: () => status.textContent };
+  return { open, set, settings: () => ({ ...SET }), add: take, addFile, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, track, cuts: () => cuts, status: () => status.textContent };
 };
