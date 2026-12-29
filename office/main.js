@@ -23,6 +23,8 @@ import { memoryStore, idbBackend } from "./memory.js";
 import { docText } from "./mind.js";
 import { autocorrect, settings as typing, setTyping } from "./typing.js";
 import { buildReferences } from "./autoref.js";
+import { mountStudio } from "./studio.js";
+import { evaluator } from "./formula.js";
 import * as Writing from "./writing.js";
 import { toDocx, toXlsx, toPptx } from "./ooxml.js";
 
@@ -195,11 +197,11 @@ async function downloadFile(id) {
   if (doc.type === "write") { const box = el("div", { className: "page" }); box.innerHTML = sanitize(doc.data.html); blob = await toDocx(box, doc.data); ext = "docx"; }
   else if (doc.type === "slides") { blob = await toPptx(doc.data); ext = "pptx"; }
   else if (doc.type === "mail") { blob = new Blob([toMbox(doc.data.messages)], { type: "application/mbox" }); ext = "mbox"; }
-  else { blob = await toXlsx(doc.data); ext = "xlsx"; }
+  else { blob = await toXlsx(doc.data, evaluator(doc.data)); ext = "xlsx"; }
   download(doc.title.replace(/[\\/:*?"<>|]/g, " ").trim() + "." + ext, blob);
 }
 // open a file or page from a web address without leaving
-async function openLink(address) {
+async function fetchLink(address) {
   let url;
   try { url = new URL(address.trim()); } catch { throw new Error("That is not a web address."); }
   if (url.protocol !== "https:") throw new Error("Only https links can be opened.");
@@ -216,7 +218,11 @@ async function openLink(address) {
   let name = decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() || url.hostname).replace(/[\\/:]/g, " ");
   const ext = /html/.test(type) ? "html" : /pdf/.test(type) ? "pdf" : /csv/.test(type) ? "csv" : "";
   if (ext && !name.toLowerCase().endsWith("." + ext)) name += "." + ext;
-  await importFiles([new File([await res.blob()], name)]);
+  say("");
+  return new File([await res.blob()], name, { type: type.split(";")[0] });
+}
+async function openLink(address) {
+  await importFiles([await fetchLink(address)]);
 }
 function linkPrompt() {
   ask("Open from a web link", [{ name: "url", label: "Address of a document, PDF, spreadsheet or page" }], "Open").then((v) => v?.url && openLink(v.url)).catch(fail);
@@ -511,6 +517,9 @@ async function home() {
     el("div", { className: "new" }, Object.entries(APPS).map(([type, a]) => card("+ " + a.name, a.what, () => create(type, "Untitled " + { write: "document", sheet: "spreadsheet", slides: "presentation", cal: "calendar", mail: "mailbox" }[type]).catch(fail), a.color)),
       card("Templates", `${DECKS.length} decks and more`, () => (location.hash = "templates"), "#f6b62c"),
       card("Open anything", "Or drop files here", () => chooseFiles("").then(importFiles).catch(fail)),
+      card("Research", "Ask many books and the web at once", () => (location.hash = "research"), "#7aa2f7"),
+      card("PDF tools", "Edit, merge, sign and redact", () => (location.hash = "pdf"), "#e06c75"),
+      card("Convert", "Any file to any format, or download a link", () => (location.hash = "convert"), "#98c379"),
       card("From a link", "Open a file or page on the web", linkPrompt),
       card("Back up all", "Download every file", backup)),
     docs.length ? el("div", {}, el("input", { type: "search", placeholder: "Search names and contents", "aria-label": "Search files", oninput: (e) => fill(e.target.value) }),
@@ -557,6 +566,7 @@ async function open() {
   const id = location.hash.slice(1);
   document.title = "Mosaic Office";
   if (id === "templates") return gallery();
+  if (["research", "pdf", "convert"].includes(id)) return mountStudio(id, { view, create: (type, title, data) => create(type, title, data), fetchLink, say });
   if (id.startsWith("s=")) return openShared(id.slice(2));
   if (id.startsWith("join=")) return arrive(id.slice(5));
   if (id.startsWith("d=")) {

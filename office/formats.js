@@ -134,7 +134,7 @@ async function pdfText(file) {
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.mjs", import.meta.url).href;
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
   let html = "";
-  for (let p = 1; p <= Math.min(pdf.numPages, 200); p++) {
+  for (let p = 1; p <= Math.min(pdf.numPages, 2000); p++) {
     const items = (await (await pdf.getPage(p)).getTextContent()).items;
     let line = "", y = null, para = [];
     const lines = [];

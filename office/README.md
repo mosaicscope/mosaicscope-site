@@ -60,6 +60,20 @@ Underlines are drawn only for text on screen, checks run in short slices, and wo
 - Repeated names (sales by region) are grouped first, and the report says so.
 - `node --test evolve/test/office*.test.mjs` includes a junk-input test.
 
+## Reading what you write
+Acacia names the kind of document (49 kinds), says which usual parts are missing, and finds sources on request
+("what am I writing?", "what's missing?", "bring me sources"). Around 500 wording checks live in `phrases.js`,
+on top of the older catch list in `rules.js`. These are rules, so they can be wrong.
+
+## Research, PDF tools and Convert
+- **Research** (`#research`): add several books (PDF, EPUB, Word and more); answers cite the book and page.
+  "Research it" writes a referenced report from your books and Wikipedia/research papers, or from Google
+  search through Gemini when a Gemini access code is set. Scanned books with no text layer cannot be read.
+- **PDF tools** (`#pdf`): merge, reorder, delete, turn, split, sign, text, highlight, redact, forms, watermark,
+  page numbers, clear details, shrink, pictures. All on the device (`vendor/pdf-lib.mjs`, MIT).
+  Redacting or shrinking turns pages into pictures. No password protection and no OCR.
+- **Convert** (`#convert`): documents, sheets and slides into other formats, and downloading a linked file.
+
 ## Auto-correct
 Off until you turn it on in Controls. Runs in a background worker on this device; Ctrl+Z undoes a correction and it is not repeated. An optional spell server receives `{id, word}` over WebSocket and replies `{id, fix}`.
 

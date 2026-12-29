@@ -371,3 +371,26 @@ ins { background: #1a7f3733; } del { background: #cf222e33; }
 .hint:hover { background: none; text-decoration: underline; }
 /* the page you are writing on needs no frame */
 .page:focus-visible, .mail-body.write:focus-visible, .gridwrap:focus-visible { outline: none; }
+
+/* research, PDF tools and convert */
+.studio h1 { font-size: 20px; margin: 4px 0 14px; }
+.studio h2 { font-size: 15px; margin: 18px 0 8px; }
+.studio form { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.studio form input { flex: 1 1 320px; }
+.shelf { list-style: none; padding: 0; }
+.shelf li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.answers blockquote { margin: 12px 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--line); }
+.answers cite { display: block; color: var(--dim); font-size: 12px; margin-top: 4px; }
+.pdf-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.pdf-bar[hidden], .pdf-big[hidden] { display: none; }
+.pdf-pages { display: flex; flex-wrap: wrap; gap: 14px; }
+.pdf-pages figure { margin: 0; text-align: center; font-size: 12px; }
+.pdf-pages canvas { background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,.25); cursor: pointer; }
+.pdf-sheet { position: relative; display: inline-block; max-width: 100%; box-shadow: 0 1px 8px rgba(0,0,0,.3); }
+.pdf-sheet canvas { display: block; max-width: 100%; background: #fff; }
+.pdf-layer { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.pdf-mark { position: absolute; border: 1.5px dashed #c0392b; background: rgba(192, 57, 43, .12); }
+.pdf-sign { display: block; background: #fff; border: 1px solid var(--line); border-radius: 6px; touch-action: none; max-width: 100%; }
+.pdf-field { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.convert { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.convert p { flex-basis: 100%; margin: 0; }
