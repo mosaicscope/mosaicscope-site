@@ -532,7 +532,7 @@ const swapLast = (m, word) => m.replace(/[\p{L}'’]+$/u, word);
 export const GRAMMAR = [
   [new RegExp(CLAUSE + "\\b(?:she|he|it) (?:go|do|have|want|need|like|know|think|make|work|say|get|take|come|look|use|find|give|tell|feel|seem|help|show|live|play|try|mean|keep|start)\\b", "i"), (m) => swapLast(m, third(m.split(" ").pop().toLowerCase())), "He, she and it take a verb ending in -s."],
   [/\bthey (?:is|has|does)\b/i, (m) => swapLast(m, { is: "are", has: "have", does: "do" }[m.split(" ").pop().toLowerCase()]), "“They” takes a plural verb."],
-  [/(?<!\band )\bI (?:has|is|are)\b/, (m) => swapLast(m, m.endsWith("has") ? "have" : "am"), "This doesn’t agree with “I”."],
+  [/(?<!\b\p{L}+ and )\bI (?:has|is|are)\b/u, (m) => swapLast(m, m.endsWith("has") ? "have" : "am"), "This doesn’t agree with “I”."],
   [new RegExp(NOT_AFTER + "\\b(?:the|these|those|our|their) (?:results|findings|figures|numbers|students|reports|files|children|items|changes|costs|sales|rules|tests|members|sentences|answers|reasons) (?:was|is|has)\\b", "i"), (m) => swapLast(m, { was: "were", is: "are", has: "have" }[m.split(" ").pop().toLowerCase()]), "A plural needs a plural verb."],
   [/\b(?:each of (?:the|these|those|our|their) \w+|neither of (?:them|these|those)|one of (?:the|these|those) \w+) (?:have|are|were)\b/i, (m) => swapLast(m, { have: "has", are: "is", were: "was" }[m.split(" ").pop().toLowerCase()]), "The subject is one, so the verb is singular."],
   [/\bthe list of (?:\w+ )?\w+ (?:are|were)\b/i, (m) => swapLast(m, m.endsWith("are") ? "is" : "was"), "The subject is the list, which is singular."],
