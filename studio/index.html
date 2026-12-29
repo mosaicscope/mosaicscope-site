@@ -5,6 +5,8 @@
   <meta name="description" content="mosaicStudios: edit photos in your browser. Adjust colour and light, add filters, text and 3D characters." />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>mosaicStudios photo editor</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1e1e1e">
   <!-- three.js for 3D objects (stage 3). Loaded as modules; the editor waits for window.ThreeKit. -->
   <script type="importmap">
   { "imports": {
@@ -303,6 +305,7 @@
         <details class="sec">
           <summary><h3>Font</h3></summary>
           <div class="sec-body">
+            <button type="button" id="txtFontMore" class="btn block">More fonts (public library)</button>
             <label class="fld">Search fonts <input type="search" id="txtFontSearch" class="field" autocomplete="off" /></label>
             <div id="txtFontList" class="scroll"></div>
             <p class="hint">Faded fonts are not on this computer.</p>
@@ -367,7 +370,7 @@
           <div class="chips"><button type="button" class="btn small" data-light="point">Lamp</button><button type="button" class="btn small" data-light="spot">Spotlight</button></div>
         </div>
         <button type="button" id="btnExtrudeText" class="btn block">Make the selected text 3D</button>
-        <input type="file" id="fileInput3D" accept=".glb,.gltf,.obj,.fbx" class="hidden" aria-label="3D model file" />
+        <input type="file" id="fileInput3D" accept=".glb,.gltf,.obj,.fbx,.ply,.splat,.stl" class="hidden" aria-label="3D model file" />
         <p id="status3D" class="hint" role="status">GLB, GLTF, OBJ and FBX files work.</p>
         <div id="obj3DList" class="list" role="group" aria-label="3D objects"></div>
         <div id="obj3DPanel" class="hidden">
@@ -932,9 +935,38 @@
   <script src="expressions.js"></script>
   <script src="gameexport.js"></script>
   <script src="catalog.js"></script>
+  <script src="maker.js"></script>
   <script src="presets.js"></script>
   <script src="creatures.js"></script>
   <script src="weapons.js"></script>
+  <script src="director.js"></script>
+  <script src="photo3d.js"></script>
+  <script src="facelab.js"></script>
+  <script src="scenes.js"></script>
+  <script src="engine.js"></script>
+  <script src="cars.js"></script>
+  <script src="media.js"></script>
+  <script src="textures.js"></script>
+  <script src="editor.js"></script>
+  <script src="online.js"></script>
+  <script src="fonts.js"></script>
+  <script src="mind.js"></script>
+  <script src="brain.js"></script>
+  <script src="formats.js"></script>
+  <script src="pool.js"></script>
+  <script src="show.js"></script>
+  <script src="anyfile.js"></script>
+  <script src="guide.js"></script>
+  <script src="portraits.js"></script>
+  <script src="music.js"></script>
+  <script src="hub.js"></script>
+  <script src="ui.js"></script>
+  <script src="project.js"></script>
+  <script src="commands.js"></script>
+  <script src="welcome.js"></script>
+  <script src="walks.js"></script>
+  <script src="mocap.js"></script>
+  <script src="helper.js"></script>
   <script src="worldshare.js"></script>
   <script src="setkit.js"></script>
   <script src="magbig.js"></script>
@@ -3870,6 +3902,9 @@
         });
       }
 
+      // the public font library, for the text tool
+      window.textTool = { font: (f) => { if (!TEXT_FONTS.includes(f)) TEXT_FONTS.unshift(f); delete txInstalledCache[f]; const t = selectedText(); if (t) { t.font = f; refreshTexts(); } buildFontList(); return !!t; } };
+
       function updateTextPanel() {
         const t = selectedText();
         txId('txtPanel').classList.toggle('hidden', !t);
@@ -3950,6 +3985,7 @@
       txId('param-txtWarp').addEventListener('input', (e) => withSelectedText(t => { t.warpAmt = parseFloat(e.target.value); }));
       txId('btnTextDelete').addEventListener('click', deleteSelectedText);
       txId('txtFontSearch').addEventListener('input', buildFontList);
+      txId('txtFontMore').addEventListener('click', () => window.fonts.pick((f) => { if (!window.textTool.font(f)) showToast(f + ' is in the list. Add text, then pick it.'); }));
       txId('txtWords').addEventListener('input', (e) => withSelectedText(t => { t.text = e.target.value; t.styles.length = [...t.text].length; }));
       txId('txtBold').addEventListener('click', () => withSelectedText(t => { t.bold = !t.bold; }));
       txId('txtItalic').addEventListener('click', () => withSelectedText(t => { t.italic = !t.italic; }));
@@ -4275,8 +4311,10 @@
             root = new T.OBJLoader().parse(new TextDecoder().decode(buf));
           } else if (ext === 'fbx') {
             root = new T.FBXLoader().parse(buf, '');
+          } else if (ext === 'ply' || ext === 'splat' || ext === 'stl') {
+            root = await window.photo3d.open(ext, buf);
           } else {
-            set3DStatus('Unsupported file. Use GLB, GLTF, OBJ or FBX.');
+            set3DStatus('Unsupported file. Use GLB, GLTF, OBJ, FBX, PLY, SPLAT or STL.');
             return;
           }
           modernise(root);
@@ -5123,7 +5161,7 @@
         return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
       }
 
-      const CS = window.StudioCharacter({
+      const CS = window.StudioCharacter({ layer3D: () => ensureRenderer3D().renderer.domElement,
         state, render, refresh3DPanel, sel3D, initBones, applyFK, syncFK, applyLook, rigChanged, skinnedMeshes,
         ensureRenderer3D, place3D, threeReady, uvToScreen, viewportContainer, glCanvas, updateCanvasLayout,
         drawTexts, updateTextPanel, selectedText, downloadBlob, buildZip, import3DFile,
@@ -5199,12 +5237,48 @@
       XP = window.StudioExpressions({ target: () => FP.target(), values: (e) => FP.values(e), pose: (e) => FP.pose(e), done: () => FP.done() });
       window.StudioPresets.panel({ start: (I) => CS.start(I), last: () => MV.lastStart(), showToast: (m) => showToast(m) });
       window.StudioCreatures.panel({ start: (I) => CS.start(I) });
+      { const who = () => { const s = state.objs3D.find(q => q.id === state.sel3D); return s && s.bodyRig ? s : state.objs3D.find(q => q.bodyRig && !q.hide); };
+        const inked = (e) => { state.obj3DDirty = true; render(); };
+        window.maker = window.StudioMaker.panel({ ready: () => threeReady(), build: (n) => SE.build(n), addProp: (n) => SE.add(n), toast: (m) => showToast(m),
+          beard: (n) => (FP.beard(n) ? n + ' added.' : 'Pick a character first.'),
+          tattoo: (spot, name) => { const e = who(); if (!e) return 'Pick a character with a body first.'; e.body.tattoos = (e.body.tattoos || []).filter(t => t.spot !== spot).concat({ spot, name }).slice(-4); inked(e); return name + ' on ' + spot.toLowerCase() + '.'; },
+          clearTattoos: () => { const e = who(); if (!e) return 'Pick a character first.'; e.body.tattoos = []; inked(e); return 'Tattoos removed.'; } }); }
       window.StudioCatalog.panel({ add: (n) => SE.add(n), build: (n) => SE.build(n), ready: () => threeReady() });
       window.weapons = window.StudioWeapons({ state, render, showToast: (m) => showToast(m), rayAt: (p) => S3.rayAt(p), viewport: viewportContainer, active: () => activeTool === 'three' || activeTool === 'animate', scene: () => ensureRenderer3D().scene, give: (n) => FP.give(n), addPerson: () => FP.addHead('Man'), show: (f) => CS.showFrame(f), play: (on) => CS.play(on), save: () => CS.saveMovie() });
       window.worldShare = window.StudioWorldShare({ state, set: () => SE, ready: () => threeReady(), showToast: (m) => showToast(m), commit: () => commitSoon(), download: (b, n) => downloadBlob(b, n), lastVideo: () => lastVideo,
         redraw: () => { state.obj3DDirty = true; render(); },
         drop: (e) => { const was = state.sel3D; state.sel3D = e.id; remove3D(); state.sel3D = was === e.id ? null : was; },
         setLight: (env, int, color) => { env3DMode = document.getElementById('selEnv3D').value = env; state.light3.int = int; state.light3.color = color; state.obj3DDirty = true; } });
+      window.director = window.StudioDirector({ state, ready: () => threeReady(), start: (I) => CS.start(I), FP: () => FP, render, changed: () => commitSoon(), toast: (m) => showToast(m), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, valueAt: (a, f) => CS.valueAt(a, f) });
+      window.photo3d = window.StudioPhoto3D({ download: (b, n) => downloadBlob(b, n), ready: () => threeReady(), maxTexture: () => Math.min(6000, ensureRenderer3D().renderer.capabilities.maxTextureSize), add: (mesh, name, fit) => { CS.play(false); mesh.geometry.computeBoundingBox(); const size = mesh.geometry.boundingBox.getSize(new window.ThreeKit.THREE.Vector3()); addEntry3D(make3DEntry(name, 'model', mesh, { s: fit || 2.6 * Math.max(size.x, size.y, size.z) / (size.x || 1) })); state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); } });
+      window.facelab = window.StudioFaceLab({ state, sel: () => sel3D(), toast: (m) => showToast(m), rebuild: () => { state.obj3DDirty = true; render(); refresh3DPanel(); commitSoon(); } });
+      window.engine = window.StudioEngine({ read: (t) => window.director.read(t), ready: () => threeReady(), make: (p) => window.director.make(p), places: window.director.PLACES, lights: window.director.LIGHTS, kinds: window.director.KINDS, toast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n), render4k: () => CS.saveMovie(3840),
+        addProp: (name, i) => { const e = SE.add(name); if (e) { const u = CAM_HALF_H * (state.imgWidth / state.imgHeight || 1.5), side = i % 2 ? 1 : -1; e.px = side * (0.55 + Math.random() * 0.4); e.pz = -(0.4 + Math.random() * 1.6) / CAM_HALF_H; state.obj3DDirty = true; render(); } } });
+      window.cars = window.StudioCars({ state, ready: () => threeReady(), toast: (m) => showToast(m), make: make3DEntry, add: addEntry3D, scene: () => ensureRenderer3D().scene, unit: () => ({ x: CAM_HALF_H * (state.imgWidth / state.imgHeight || 1.5), y: CAM_HALF_H, z: CAM_HALF_H }), render: () => { state.obj3DDirty = true; render(); }, changed: () => { refresh3DPanel(); commitSoon(); }, play: (on) => CS.play(on), show: (f) => CS.showFrame(f), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, shake: (j) => window.director.handheld(j) });
+      window.media = window.StudioMedia({});
+      window.textures = window.StudioTextures({ state, ready: () => threeReady(), scene: () => ensureRenderer3D().scene, render: () => { state.obj3DDirty = true; render(); }, toast: (m) => showToast(m) });
+      window.fonts = window.StudioFonts();
+      window.editor = window.StudioEditor({ fonts: window.fonts, download: (b, n) => downloadBlob(b, n) });
+      window.online = window.StudioOnline({ texture: (f) => window.textures.use(f), video: async (f) => { window.editor.open(); await window.editor.add([f]); } });
+      window.brain = window.StudioBrain({ mind: window.StudioMind(), state, cars: window.cars, editor: window.editor, fonts: window.fonts, render: () => { state.obj3DDirty = true; render(); }, tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, scene: (i) => window.engine.scene(i), count: () => window.engine.COUNT, movie: (p) => window.engine.movie(p, {}), places: [].concat(Array.isArray(window.director.PLACES) ? window.director.PLACES : Object.keys(window.director.PLACES)), kinds: Object.keys(window.director.KINDS), render4k: () => CS.saveMovie(), say: (t) => window.helper.say(t), addProp: (name, i) => { const e = SE.add(name); if (e) { e.px = (i % 2 ? 1 : -1) * (0.5 + Math.random() * 0.5); e.pz = -(0.4 + Math.random() * 1.6) / CAM_HALF_H; state.obj3DDirty = true; render(); } } });
+      window.show = window.StudioShow({ addHead: (n) => FP.addHead(n), state, faces: () => FA, render: () => { state.obj3DDirty = true; render(); }, tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, movie: (p) => window.engine.movie(p, {}), scene: () => window.engine.scene(Math.floor(Math.random() * window.engine.COUNT)), download: (b, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); } });
+      window.anyFile = window.StudioAnyFile({ editor: window.editor, show: window.show, open: handleIncomingFile, model: import3DFile, toast: showToast, tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, scene: (t) => window.engine.movie(window.engine.clean(t), {}),
+        character: async (f) => { const i = document.getElementById('facesFile'), d = new DataTransfer(); d.items.add(f); i.files = d.files; i.dispatchEvent(new Event('change')); } });
+      window.guide = window.StudioGuide();
+      const pickTool = (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); };
+      const saveFile = (what, n) => { const a = document.createElement('a'); a.href = typeof what === 'string' ? what : URL.createObjectURL(what); a.download = n; a.click(); };
+      window.project = window.StudioProject({ state, snapshot: () => window.studioCore.snapshot(), restore: (s) => window.studioCore.restore(s), reset: () => window.studioCore.reset(), make3DEntry, lightEntry: (k, x) => S3.lightEntry(k, x), faces: () => FP, applyLook: (e) => applyLook(e),
+        ready3D: async () => { for (let i = 0; i < 100 && !window.ThreeKit; i++) await new Promise(r => setTimeout(r, 100)); if (!threeReady()) return false; ensureRenderer3D(); return true; },
+        photo: (img, name) => { uploadSourceImage(img, name); document.getElementById('sampleHint').classList.add('hidden'); }, seek: (f) => CS.showFrame(f), download: (b, n) => downloadBlob(b, n), toast: (m) => showToast(m) });
+      window.commands = window.StudioCommands({ save: () => window.project.save(), open: () => window.project.open(), animating: () => activeTool === 'animate',
+        play: () => CS.play(), step: (d) => CS.showFrame(state.anim.frame + d), marker: () => CS.marker() });
+      window.welcome = window.StudioWelcome({ ready3D: async () => { for (let i = 0; i < 100 && !window.ThreeKit; i++) await new Promise(r => setTimeout(r, 100)); return threeReady(); }, toast: (m) => showToast(m) });
+      window.walks = window.StudioWalks({ kit: CS.motion });
+      window.mocap = window.StudioMocap({ kit: CS.motion, redraw: () => { state.obj3DDirty = true; render(); } });
+      window.portraits = window.StudioPortraits({ redraw: () => { state.obj3DDirty = true; render(); }, state, faces: () => FA, addHead: (n) => FP.addHead(n), tool: pickTool, show: window.show, editor: window.editor, open: handleIncomingFile, download: saveFile });
+      window.music = window.StudioMusic({ editor: window.editor, download: saveFile });
+      window.helper = window.StudioHelper({ guide: window.guide, anyFile: window.anyFile, show: window.show, pool: (window.pool = window.StudioPool({ editor: window.editor, features: window.brain.FEATURES })), brain: window.brain, state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });
+      window.hub = window.StudioHub({ engine: window.engine, editor: window.editor, pool: window.pool, portraits: window.portraits, music: window.music, tool: pickTool, toast: (m) => showToast(m), ask: () => window.helper.open() });
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 
       FA = window.StudioFaces({
@@ -5419,6 +5493,9 @@
       }
 
       async function handleIncomingFile(file) {
+        if (window.StudioFormats.needs(file)) {
+          try { file = await window.StudioFormats.open(file, showToast); } catch (e) { showToast(e.message); return; }
+        }
         const name = file.name;
         const ext = name.split('.').pop().toLowerCase();
 
@@ -5486,7 +5563,7 @@
           return;
         }
 
-        if (['glb', 'gltf', 'obj', 'fbx'].includes(ext)) {
+        if (['glb', 'gltf', 'obj', 'fbx', 'ply', 'splat', 'stl'].includes(ext)) {
           if (activeTool !== 'animate') setTool('three');
           await import3DFile(file);
           return;
@@ -5980,6 +6057,7 @@
 
       // Open Photo / Load LUT buttons
       const fileInputImage = document.getElementById('fileInputImage');
+      fileInputImage.accept += ',' + window.StudioFormats.ACCEPT;
       const fileInputLut = document.getElementById('fileInputLut');
       document.getElementById('btnOpenImage').addEventListener('click', () => fileInputImage.click());
       document.getElementById('btnSampleOpen').addEventListener('click', () => fileInputImage.click());
@@ -6015,7 +6093,7 @@
         e.preventDefault();
         dragDepth = 0;
         dragOverlay.classList.add('hidden');
-        Array.from(e.dataTransfer.files).forEach(handleIncomingFile);
+        if (window.anyFile) window.anyFile.take(e.dataTransfer.files); else Array.from(e.dataTransfer.files).forEach(handleIncomingFile);
       });
 
       /* -------------------------------------------------------------------
@@ -6623,6 +6701,7 @@
         showToast(back ? 'Undone' : 'Redone');
       }
       document.getElementById('btnUndo').addEventListener('click', () => stepHistory(true));
+      window.studioCore = { snapshot: () => { commitHistory(); if (!current) resetHistory(); return takeSnapshot(); }, restore: (s) => { if (!current) resetHistory(); restoreSnapshot(s); }, reset: () => resetHistory() };
       document.getElementById('btnRedo').addEventListener('click', () => stepHistory(false));
 
       /* -------------------------------------------------------------------

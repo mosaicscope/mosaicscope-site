@@ -26,6 +26,7 @@ window.StudioMovie = function (api) {
     const m = M(), t = (f - s.f0) / Math.max(1, s.f1 - s.f0), z = Math.min(w, h * 1.3) * 0.047 * m.size / 100, st = m.style, big = st === 'Comic' || st === 'Neon';
     x.save();
     x.font = (big ? '800 ' : st === 'Typewriter' ? '600 ' : '650 ') + z + 'px ' + (st === 'Comic' ? "'Comic Sans MS', 'Chalkboard SE', " + BIG : st === 'Typewriter' ? "'Courier New', monospace" : TXT);
+    if (m.font) x.font = (big ? '800 ' : '650 ') + z + 'px "' + m.font + '", ' + TXT;
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     let text = s.text;
     const lines = wrap(x, text, w * (st === 'Comic' ? 0.42 : 0.84)), lh = z * 1.28, bar = m.bars ? h * 0.11 : h * 0.045, H = lines.length * lh;
@@ -149,10 +150,14 @@ window.StudioMovie = function (api) {
     });
     const S = MUSIC[m.music];
     if (S) {
-      const V = m.musicVol / 100 * 0.32, beat = 60 / S.bpm, step = beat / 2, n = Math.ceil(end / step);
+      // music dips while someone is speaking, and fades at both ends
+      const said = m.duck === false ? [] : sounds().map(q => [T(q.f) - 0.12, T(q.f) + q.buf.duration + 0.15]), fi = m.fadeIn === undefined ? 0.5 : m.fadeIn, fo = m.fadeOut === undefined ? 1 : m.fadeOut;
+      const level = (at) => { const p = at - t0 + off; return m.musicVol / 100 * 0.32 * (said.some(([a, b]) => at >= a && at <= b) ? 0.3 : 1) * (fi ? Math.min(1, p / fi) : 1) * (fo ? Math.max(0, Math.min(1, (end + off - p) / fo)) : 1); };
+      const beat = 60 / S.bpm, step = beat / 2, n = Math.ceil(end / step);
       for (let i = 0; i < n; i++) {
         const at = t0 + i * step - off, ch = S.chords[Math.floor(i / 8) % S.chords.length];
         if (at < t0 - 0.01) continue;
+        const V = Math.max(0.0002, level(at));
         if (S.pad && i % 8 === 0) ch.forEach(k => tone(note(k), at, step * 8.4, V * 0.32, S.wave));
         if (S.bass && i % 2 === 0) tone(note(ch[0] - 12 - (ch[0] > 55 ? 12 : 0)), at, beat * 0.9, V * 0.75, 'triangle');
         if (S.pluck) { const k = S.pluck[i % 8]; if (k !== null) tone(note(ch[k] + (S.high || 0) + 12), at, step * 1.6, V * (S.wave === 'square' ? 0.22 : 0.5), S.wave); }
@@ -161,6 +166,8 @@ window.StudioMovie = function (api) {
     }
     return nodes;
   }
+  // what the timeline draws as a waveform
+  const sounds = () => (window.StudioRecs && state.movie && voice ? [{ f: state.movie.voiceAt || 0, buf: voice }] : []).concat(V().track().filter(q => q.buf));
   const hasSound = () => { const m = state.movie; return !!voice || !!m && (m.music !== 'None' || m.items.some(q => /Sticker|title|Flash|Wipe|Iris|Rain/.test(q.kind)) && m.sounds !== false) || state.objs3D.some(e => !e.hide && e.talks && e.talks.length && !V().silent(e)); };
   let ask = 0;
   function playing(on) {
@@ -433,7 +440,7 @@ window.StudioMovie = function (api) {
     };
     const list = el('div', 'stack');
     m.subs.forEach((s, i) => { const t = 'Subtitle ' + (i + 1); const box = el('div', 'sub-row'); box.append(field(t + ' words', s.text, v => { s.text = v; }, 'area'), field(t + ' start, seconds', +(s.f0 / anim.fps).toFixed(2), v => { s.f0 = Math.round(v * anim.fps); }, 'number'), field(t + ' end, seconds', +(s.f1 / anim.fps).toFixed(2), v => { s.f1 = Math.max(s.f0 + 1, Math.round(v * anim.fps)); grow(s.f1); }, 'number'), btn('Go to', () => K.showFrame(s.f0)), btn('Remove', () => { m.subs.splice(i, 1); redraw(); })); box.children[3].setAttribute('aria-label', 'Go to ' + t.toLowerCase()); box.children[4].setAttribute('aria-label', 'Remove ' + t.toLowerCase()); list.append(box); });
-    sec('Subtitles', words, row(btn('Add subtitles', () => add(false), MAIN), ...(talker ? [btn(talker.name + ' says them', () => add(true))] : [])), head('Style'), chips('Subtitle style', STYLES, m.style, n => { m.style = n; redraw(); }),
+    sec('Subtitles', words, btn('Choose a font (public library)', () => window.fonts.pick((f) => { M().font = f; K.say('Subtitles now use ' + f + '.'); })), row(btn('Add subtitles', () => add(false), MAIN), ...(talker ? [btn(talker.name + ' says them', () => add(true))] : [])), head('Style'), chips('Subtitle style', STYLES, m.style, n => { m.style = n; redraw(); }),
       grid(slider('Size %', 50, 200, 5, () => m.size, v => { m.size = v; draw(); }), sel1('Place', [['bottom', 'Bottom'], ['middle', 'Middle'], ['top', 'Top']], m.place, v => { m.place = v; })), ...(m.subs.length ? [head('Lines: words, start and end in seconds'), list] : []),
       row(btn('Open a subtitle file', () => pick('.srt,.vtt', async f => { const l = fromSRT(await f.text()); if (!l.length) { K.say('No subtitles found in that file.'); return; } m.subs = l; grow(Math.max(...l.map(s => s.f1))); redraw(); K.say(l.length + ' subtitles opened.'); })), ...(m.subs.length ? [btn('Save subtitle file', () => api.downloadBlob(new Blob([toSRT()], { type: 'text/plain' }), 'subtitles.srt')), btn('Remove all', () => { m.subs = []; redraw(); })] : [])));
 
@@ -456,7 +463,7 @@ window.StudioMovie = function (api) {
       r.onstop = async () => { rec = null; s.getTracks().forEach(t => t.stop()); await own(new Blob(parts, { type: r.mimeType })); K.redraw(); };
       r.start(); K.redraw(); K.say('Recording. Speak, then press Stop recording.');
     };
-    sec('Voices and music', ...v, head('Your own voice'), hint('Record or open a sound, and the selected head says it. It stays on this device.'), row(btn(rec ? 'Stop recording' : 'Record my voice', record, MAIN), btn('Use a sound file', () => pick('audio/*,video/mp4', own)), ...(voice ? [btn('Move the lips', () => { if (!talker) { K.say('Select a head first.'); return; } K.mark(); lipsync(K, talker); K.done('Lips now follow the sound.'); api.changed(); }), btn('Remove sound', () => { voice = null; m.voiceWho = null; redraw(); })] : [])), head('Music'), chips('Music', Object.keys(MUSIC), m.music, n => { m.music = n; redraw(); }), slider('Music volume', 0, 100, 5, () => m.musicVol, x => { m.musicVol = x; }), check('Sounds for titles and effects', m.sounds !== false, x => { m.sounds = x; }));
+    sec('Voices and music', ...v, row(...[['Music dips under speech', 'duck', m.duck !== false, (on) => on], ['Music fades in and out', 'fades', m.fadeIn !== 0, (on) => on]].map(([name, key, is]) => { const b = btn(name + (is ? ': on' : ': off'), () => { K.mark(); if (key === 'duck') m.duck = !is; else { m.fadeIn = is ? 0 : 0.5; m.fadeOut = is ? 0 : 1; } K.redraw(); }); b.setAttribute('aria-pressed', is); return b; })), head('Your own voice'), hint('Record or open a sound, and the selected head says it. It stays on this device.'), row(btn(rec ? 'Stop recording' : 'Record my voice', record, MAIN), btn('Use a sound file', () => pick('audio/*,video/mp4', own)), ...(voice ? [btn('Move the lips', () => { if (!talker) { K.say('Select a head first.'); return; } K.mark(); lipsync(K, talker); K.done('Lips now follow the sound.'); api.changed(); }), btn('Remove sound', () => { voice = null; m.voiceWho = null; redraw(); })] : [])), head('Music'), chips('Music', Object.keys(MUSIC), m.music, n => { m.music = n; redraw(); }), slider('Music volume', 0, 100, 5, () => m.musicVol, x => { m.musicVol = x; }), check('Sounds for titles and effects', m.sounds !== false, x => { m.sounds = x; }));
 
     sec('Camera and length', row(btn('Direct it for me', () => direct(K), MAIN)), hint('Cuts between close-ups and wide shots, following who is talking.'), head('Length'), chips('Length', ['3 s', '10 s', '20 s', '30 s', '60 s'], Math.round(anim.frames / anim.fps) + ' s', n => { anim.frames = Math.min(MAXF, parseInt(n, 10) * anim.fps); if (anim.frame >= anim.frames) K.showFrame(anim.frames - 1); K.refresh(); }));
     p.append(row(btn('Save the movie', () => K.tab('export'), MAIN), btn('Start over', () => { K.mark(); state.movie = null; state.objs3D.forEach(e => { delete e.talks; }); Object.keys(anim.keys).forEach(id => { if (id.startsWith('cam|')) delete anim.keys[id]; }); redraw(); })));
@@ -546,6 +553,7 @@ window.StudioMovie = function (api) {
   }
   function easy(p, K) {
     const { el, btn, row, note: hint, FIELD, MAIN } = K, e = easyHead(), FP = api.faceParts();
+    if (window.director && !take) p.append(btn('Type it, and I make the scene', () => window.director.open(), MAIN));
     const step = (n, title, ...kids) => { const s = el('section', 'step'), h = el('h3', '', n + '. ' + title); s.append(h, ...kids); p.append(s); };
     const group = (label, ...kids) => { const r = row(...kids); r.setAttribute('role', 'group'); r.setAttribute('aria-label', label); return r; };
     const face = (fn) => { K.mark(); fn(); e.soft = undefined; api.changed(); K.redraw(); };
@@ -563,12 +571,36 @@ window.StudioMovie = function (api) {
     const pickPart = (label, type, none) => { const l = el('label', 'fld', label), s = el('select', FIELD), it = e.parts.items.find(i => i.type === type); [...(none ? [['', none]] : []), ...FP.stylesOf(type).map(v => [v, v])].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; s.append(o); }); s.value = it ? it.style : ''; s.addEventListener('change', () => face(() => FP.swap(e, type, s.value))); l.append(s); return l; };
     const skin = el('label', 'fld inline'), ci = el('input'); ci.type = 'color'; ci.value = e.head.skin; ci.addEventListener('change', () => face(() => { e.head.skin = ci.value; })); skin.append(ci, 'Skin');
     const parts = el('div', 'grid2'); parts.append(pickPart('Eyes', 'eyes'), pickPart('Hair', 'hair', 'No hair'), pickPart('Ears', 'ears', 'No ears'), pickPart('Glasses', 'glasses', 'No glasses'));
-    step(2, 'Change the face', btn('New random face', () => face(() => { FP.shuffle(e); })), parts, group('More', skin, btn('Nose, lips and more', () => { state.sel3D = e.id; api.refresh3D(); api.openFaceKit(); })));
+    const B = FP.BODY, body = (o, reshape) => { K.mark(); FP.dressBody(e, o, reshape); api.refresh3D(); api.changed(); frame('Full body'); };
+    const choose = (label, list, value, fn) => { const l = el('label', 'fld', label), s = el('select', FIELD); list.forEach(v => { const o = el('option', '', v); o.value = v; s.append(o); }); s.value = value; s.addEventListener('change', () => fn(s.value)); l.append(s); return l; };
+    // Points the camera at the chosen person, near or far
+    const frame = (n) => { const c = state.cam3, y = e.root.position.y, x = e.root.position.x, tall = e.body ? e.s * 0.5 : e.s * 0.25; const v = { 'Close-up': [e.body ? 2.6 : 1.9, y + (e.body ? tall * 0.72 : 0)], 'Half': [1.7, y + (e.body ? tall * 0.4 : 0)], 'Full body': [1, y], 'Wide': [0.7, y] }[n]; Object.assign(c, { x, y: v[1], z: 0, az: 0, tilt: 0, roll: 0, zoom: v[0] }); state.obj3DDirty = true; api.changed(); };
+    const bodyKids = [group('Body', btn('Head only', () => { K.mark(); FP.setBody(e, false); api.refresh3D(); api.changed(); frame('Half'); K.redraw(); }), ...Object.keys(B.SHAPES).map(n => btn(n, () => { body(B.SHAPES[n], true); K.redraw(); })))];
+    if (e.body) {
+      const g = el('div', 'grid2');
+      g.append(choose('Top', B.TOPS, e.body.top, v => body({ top: v })), choose('Bottom', B.BOTTOMS, e.body.bottom, v => body({ bottom: v })), choose('Shoes', B.SHOES, e.body.shoes, v => body({ shoes: v })));
+      [['topColor', 'Top colour'], ['bottomColor', 'Bottom colour']].forEach(([k, t]) => { const l = el('label', 'fld inline'), i = el('input'); i.type = 'color'; i.value = e.body[k]; i.addEventListener('change', () => body({ [k]: i.value })); l.append(i, t); g.append(l); });
+      bodyKids.push(g, ...[['tall', 'Height'], ['build', 'Weight'], ['muscle', 'Muscle'], ['belly', 'Belly']].map(([k, t]) => { const l = el('label', 'fld', t), i = el('input', 'slider'); Object.assign(i, { type: 'range', min: -1.5, max: 1.5, step: 0.05, value: e.body[k] || 0 }); i.addEventListener('change', () => body({ [k]: +i.value })); l.append(i); return l; }));
+    }
+    const types = el('select', FIELD), tl = el('label', 'fld', '50 ready people: pick one'); [['', 'Choose…'], ...Object.keys(B.TYPES).map(n => [n, n])].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; types.append(o); }); types.addEventListener('change', () => { if (types.value) { body(B.TYPES[types.value], true); K.redraw(); } }); tl.append(types);
+    step(2, 'Pick a body', tl, ...bodyKids);
+    step(3, 'Change the face', btn('New random face', () => face(() => { FP.shuffle(e); })), parts, group('More', skin, btn('Nose, lips and more', () => { state.sel3D = e.id; api.refresh3D(); api.openFaceKit(); })));
+    const other = (n) => { const q = api.addHead(n); if (!q) return; const k = state.objs3D.filter(o => o.head).length; FP.dressBody(q, {}); q.px = (k % 2 ? -1 : 1) * 0.55 * Math.floor(k / 2 + 0.5); state.sel3D = q.id; state.obj3DDirty = true; api.refresh3D(); api.changed(); K.redraw(); };
+    const people = state.objs3D.filter(o => o.head);
+    step(4, 'Set the scene',
+      el('h4', '', 'Place'), group('Place', ...Object.keys(api.set().WORLDS).map(n => btn(n, () => { api.set().world(n); K.redraw(); }))),
+      el('h4', '', 'Light'), group('Light', ...[['Day', 'studio', 1.8, '#ffffff'], ['Sunset', 'sky', 2, '#ffb070'], ['Night', 'studio', 0.5, '#7d9cff'], ['Scary', 'studio', 1.1, '#ff3b30']].map(([n, env, int, col]) => btn(n, () => { api.setLight(env, int, col); api.changed(); }))),
+      el('h4', '', 'Camera'), group('Camera', ...['Close-up', 'Half', 'Full body', 'Wide'].map(n => btn(n, () => frame(n)))),
+      el('h4', '', 'People'), group('People', ...people.map(o => { const b = btn(o.name, () => { state.sel3D = o.id; api.refresh3D(); K.redraw(); }); b.setAttribute('aria-pressed', o === e); return b; }), ...api.headNames.filter(n => n !== 'Child').map(n => btn('Add ' + n, () => other(n)))));
+    const W = window.weapons;
+    if (W) step(5, 'Wounds and blood', hint('Pick a weapon, then tap where the wound goes. It bleeds, runs and pools, and it is saved in your video. Children are never hurt.'),
+      group('Weapon', ...['Toy blaster', 'Scatter blaster', 'Longbow', 'Chainsaw'].map(n => btn(n, () => W.easy(n)))),
+      choose('How much blood', ['Light', 'Heavy', 'Crazy'], W.on.amount, v => { W.on.amount = v; }), btn('Clean up', () => W.cleanUp()));
     const ta = el('textarea', FIELD), l = el('label', 'fld', 'Or type what it says'); ta.rows = 2; ta.value = line; ta.placeholder = 'Hello! I live in your picture.'; ta.addEventListener('input', () => { line = ta.value; }); l.append(ta);
-    step(3, 'Record it', hint('Press Record, then talk and move the pointer. The head copies you. Your voice stays on this device.'), btn('● Record', () => performance1(K, e), MAIN), el('h4', '', 'Feeling'), moods(), l, group('Say it', btn('Say it', () => sayLines(K, e)), btn('Change the voice', () => K.tab('voice'))));
+    step(6, 'Record it', hint('Press Record, then talk and move the pointer. The head copies you. Your voice stays on this device.'), btn('● Record', () => performance1(K, e), MAIN), el('h4', '', 'Feeling'), moods(), l, group('Say it', btn('Say it', () => sayLines(K, e)), btn('Change the voice', () => K.tab('voice'))));
     const made = Object.keys(anim.keys).some(id => id.startsWith(e.id + '|'));
-    step(4, 'Watch and save', made ? group('Watch and save', btn(anim.playing ? 'Stop' : 'Play', () => anim.playing ? K.stop() : K.play()), btn('Save video', () => K.tab('export'), MAIN)) : hint('Record something first.'));
+    step(7, 'Watch and save', made ? group('Watch and save', btn(anim.playing ? 'Stop' : 'Play', () => anim.playing ? K.stop() : K.play()), btn('Save video', () => K.tab('export'), MAIN)) : hint('Record something first.'));
   }
 
-  return { easy, paint, draw, tab, playing, track, clock, encode, audioCodec, hasSound, follow, speak, audio, data: () => state.movie, STARTS, start, lastStart: () => last, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
+  return { easy, paint, draw, tab, playing, sounds, track, clock, encode, audioCodec, hasSound, follow, speak, audio, data: () => state.movie, STARTS, start, lastStart: () => last, restore: (d) => { state.movie = d; saved = JSON.stringify(d); draw(); }, makeIdea };
 };

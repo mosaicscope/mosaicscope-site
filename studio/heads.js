@@ -63,9 +63,71 @@ window.StudioHeads = function (api) {
     };
   }
 
+  /* ---------------------------------------------------------------- SKULL
+     The bones under the face. Their shape pushes the skin, places the jaw joint and sets how the jaw swings.
+     A head that was not given a skull gets a slightly different one from its own seed. */
+  const BONES = [['bZyg', 'Cheekbone flare'], ['bGon', 'Jaw corner, soft to square'], ['bRamus', 'Jaw joint height'], ['bPro', 'Jaw set back or forward'], ['bOrbit', 'Eye socket size'], ['bMax', 'Middle face depth'], ['bTemple', 'Temple hollow']];
+  const SKULLS = {
+    'Its own': {}, 'Balanced': { bZyg: 0, bGon: 0, bRamus: 0, bPro: 0, bOrbit: 0, bMax: 0, bTemple: 0 },
+    'Long and narrow': { bZyg: -0.6, bGon: -0.4, bRamus: 0.9, bPro: 0, bOrbit: -0.2, bMax: 0.2, bTemple: 0.4 },
+    'Broad and square': { bZyg: 0.6, bGon: 1, bRamus: 0.2, bPro: 0.15, bOrbit: -0.2, bMax: 0, bTemple: -0.3 },
+    'Heart shaped': { bZyg: 0.7, bGon: -0.9, bRamus: -0.2, bPro: -0.1, bOrbit: 0.3, bMax: 0, bTemple: -0.2 },
+    'Round': { bZyg: 0.2, bGon: -0.6, bRamus: -0.8, bPro: -0.1, bOrbit: 0.2, bMax: -0.4, bTemple: -0.8 },
+    'High cheekbones': { bZyg: 1.2, bGon: 0.1, bRamus: 0.2, bPro: 0, bOrbit: 0.2, bMax: 0.1, bTemple: 0.7 },
+    'Forward jaw': { bZyg: 0, bGon: 0.3, bRamus: 0.3, bPro: 1.1, bOrbit: 0, bMax: -0.5, bTemple: 0 },
+    'Set-back jaw': { bZyg: -0.1, bGon: -0.3, bRamus: -0.4, bPro: -1.1, bOrbit: 0, bMax: 0.4, bTemple: 0 },
+    'Deep eyes, thin temples': { bZyg: 0.4, bGon: 0.2, bRamus: 0.1, bPro: 0, bOrbit: 1.1, bMax: -0.2, bTemple: 1.1 },
+    'Full middle face': { bZyg: -0.2, bGon: 0, bRamus: -0.2, bPro: -0.3, bOrbit: -0.4, bMax: 1.1, bTemple: -0.2 }
+  };
+  const skullOf = (L) => { const o = {}; BONES.forEach(([k], i) => { o[k] = L[k] === undefined ? (rnd((L.seed || 0) * 3.1 + i * 17 + 9) - 0.5) * 1.1 : L[k]; }); return o; };
+  const joint = (B) => ({ y: HINGE[1] + 0.08 * B.bRamus, z: HINGE[2] - 0.04 * B.bGon, turn: 0.36 * (1 - 0.14 * B.bRamus), glide: 1 + 0.3 * B.bRamus, side: 0.012 * B.bPro });
+  function onBone(pos, n, B) {
+    for (let i = 0; i < n; i++) {
+      const o = i * 3, x = pos[o], y = pos[o + 1], z = pos[o + 2], X = Math.abs(x), s = Math.sign(x), front = sm(0.1, 0.5, z);
+      let dx = 0, dy = 0, dz = 0, g;
+      g = gs(X - 0.56, 0.18) * gs(y + 0.15, 0.17) * sm(-0.1, 0.3, z); dx += s * 0.07 * B.bZyg * g; dz += 0.04 * B.bZyg * g;
+      // Under a flared cheekbone the cheek falls away
+      dx -= s * 0.025 * Math.max(0, B.bZyg) * gs(X - 0.5, 0.14) * gs(y + 0.5, 0.14) * front;
+      g = gs(X - 0.56, 0.2) * gs(y + 0.8, 0.2) * gs(z - 0.1, 0.45); dx += s * 0.075 * B.bGon * g; dy -= 0.05 * B.bGon * g; dy += 0.05 * B.bRamus * g;
+      dz += 0.085 * B.bPro * gs(y + 1.02, 0.3) * sm(0, 0.5, z) + 0.02 * B.bPro * gs(y + 0.78, 0.09) * gs(X, 0.3) * front;
+      dz -= 0.05 * B.bOrbit * gs(X - 0.31, 0.15) * gs(y - 0.05, 0.13) * front; dz += 0.025 * B.bOrbit * gs(X - 0.33, 0.2) * gs(y - 0.29, 0.07) * front;
+      dz += 0.06 * B.bMax * gs(X, 0.36) * gs(y + 0.42, 0.24) * front;
+      dx -= s * 0.06 * B.bTemple * gs(y - 0.33, 0.2) * gs(z - 0.3, 0.3) * sm(0.45, 0.7, X);
+      pos[o] = x + dx; pos[o + 1] = y + dy; pos[o + 2] = z + dz;
+    }
+  }
+  // The bones themselves, for looking through the skin
+  function bones(L, B) {
+    const T = three(), J = joint(B), w = 1 + L.width * 0.14, sk = 1 + L.skull * 0.13, jw = 1 + L.jaw * 0.2 + 0.11 * B.bGon, ch = L.chin * 0.09, g = new T.Group(), top = new T.Group(), jawG = new T.Group();
+    const mat = new T.MeshStandardMaterial({ color: '#e9e0c9', roughness: 0.65, emissive: '#4a4434' }), hole = new T.MeshStandardMaterial({ color: '#2a2018', roughness: 1 });
+    const drop = (y) => y - L.long * 0.09 * sm(0.05, -0.75, y), V = (p) => new T.Vector3(p[0], drop(p[1]), p[2]);
+    const add = (to, geo, m, p) => { const q = new T.Mesh(geo, m || mat); if (p) q.position.copy(V(p)); to.add(q); return q; };
+    const tube = (to, pts, r) => add(to, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(V)), 48, r, 10));
+    const dome = add(top, new T.SphereGeometry(1, 40, 28), mat, [0, 0.42, -0.16]); dome.scale.set(0.68 * w * sk, 0.72 * sk, 0.84 * sk);
+    [-1, 1].forEach(s => {
+      const r = 0.15 + 0.02 * B.bOrbit;
+      add(top, new T.CircleGeometry(r, 28), hole, [s * EYE.x * w, EYE.y, 0.7 - 0.03 * B.bOrbit]);
+      add(top, new T.TorusGeometry(r, 0.022, 10, 32), mat, [s * EYE.x * w, EYE.y, 0.71 - 0.03 * B.bOrbit]);
+      tube(top, [[s * 0.44 * w, -0.1, 0.66], [s * (0.62 + 0.06 * B.bZyg) * w, -0.18, 0.42 + 0.03 * B.bZyg], [s * (0.72 + 0.03 * B.bZyg) * w, J.y + 0.07, J.z + 0.1], [s * 0.66 * w, J.y + 0.08, J.z - 0.04]], 0.022);
+      add(jawG, new T.SphereGeometry(0.062, 16, 12), mat, [s * 0.62 * w, J.y, J.z]);
+    });
+    add(top, new T.CircleGeometry(0.075, 3), hole, [0, -0.27, 0.86]).rotation.z = Math.PI / 2;
+    const mz = 0.7 + 0.04 * B.bMax;
+    tube(top, [[-0.36 * w, -0.25, 0.55], [-0.24, -0.52, mz - 0.04], [0, -0.55, mz + 0.03], [0.24, -0.52, mz - 0.04], [0.36 * w, -0.25, 0.55]], 0.032);
+    const gx = 0.5 * w * jw, cz = 0.66 + ch * 0.8 + 0.07 * B.bPro, cy = -1.1 - ch * 0.8, gy = -0.82 - 0.04 * B.bGon + 0.04 * B.bRamus;
+    tube(jawG, [[-0.62 * w, J.y, J.z], [-gx, gy, 0.08], [-0.3 * w, cy + 0.08, 0.5 + 0.05 * B.bPro], [0, cy, cz], [0.3 * w, cy + 0.08, 0.5 + 0.05 * B.bPro], [gx, gy, 0.08], [0.62 * w, J.y, J.z]], 0.038);
+    tube(jawG, [[-0.26, -0.8, 0.55], [0, -0.83, mz - 0.03 + 0.05 * B.bPro], [0.26, -0.8, 0.55]], 0.026);
+    g.add(top, jawG);
+    g.traverse(o => { if (o.isMesh) o.userData = { decal: true, part: 'headInside' }; });
+    return { g, jaw: jawG };
+  }
+
   /* ---------------------------------------------------------------- SURFACE */
-  const N = 144, RINGS = 104, BAG = 5;
+  // How finely a face is made. A fine one has about three times the points
+  let N = 144, RINGS = 104; const BAG = 5;
+  const use = (fine) => { N = fine ? 256 : 144; RINGS = fine ? 186 : 104; };
   function sculpt(L) {
+    use(L.fine);
     const f = field(L), W = 0.285 * (1 + 0.24 * L.mouthWide), MU = Math.acosh(Math.PI / W), O = [0, -0.42, 0.02];
     const tot = N * (RINGS + 1), pos = new Float32Array(tot * 3), info = [];
     // The mouth sits here on the bare surface
@@ -84,18 +146,19 @@ window.StudioHeads = function (api) {
     // Even out the points where rays graze past the nose
     for (let pass = 0; pass < 6; pass++) {
       const from = pos.slice();
-      for (let j = 6; j < RINGS - 1; j++) for (let i = 0; i < N; i++) {
+      for (let j = Math.round(6 * RINGS / 104); j < RINGS - 1; j++) for (let i = 0; i < N; i++) {
         const o = (j * N + i) * 3, y = from[o + 1], z = from[o + 2], k = 0.55 * gs(from[o], 0.3) * sm(-0.62, -0.5, y) * sm(0.02, -0.15, y) * sm(0.7, 0.8, z);
         if (k < 0.01) continue;
         const a = ((j - 1) * N + i) * 3, b = ((j + 1) * N + i) * 3, c = (j * N + (i + 1) % N) * 3, d = (j * N + (i + N - 1) % N) * 3;
         for (let q = 0; q < 3; q++) pos[o + q] = mix(from[o + q], (from[a + q] + from[b + q] + from[c + q] + from[d + q]) / 4, k);
       }
     }
-    return { pos, info, W };
+    return { pos, info, W, rings: RINGS };
   }
 
   // Colour and lip relief, then everything the moving parts need per point
   function dress(S, L) {
+    use(L.fine);
     const { pos, info, W } = S, T = three(), n = info.length, col = new Float32Array((n + N * BAG) * 3), skin = new T.Color(L.skin), lip = new T.Color(L.lip), red = new T.Color('#c0392f'), dark = new T.Color('#3a120f'), fr = new T.Color(L.skin).multiplyScalar(0.55), beard = new T.Color('#3a322c'), c = new T.Color();
     const pale = Math.max(skin.r, skin.g, skin.b); red.multiplyScalar(0.35 + 0.65 * Math.min(1, pale * 1.3)); lip.lerp(skin, 0.18);
     const full = 1 + L.lips * 0.38, w = new Float32Array(n * 5);
@@ -137,6 +200,7 @@ window.StudioHeads = function (api) {
       w[i * 5 + 4] = gs(X - 0.4, 0.2) * gs(y + 0.36, 0.2) * sm(0.1, 0.4, z);
     }
     for (let i = n * 3; i < col.length; i += 3) { const k = (i / 3 - n) / N / BAG; col[i] = mix(0.33, 0.05, k); col[i + 1] = mix(0.08, 0.01, k); col[i + 2] = mix(0.08, 0.012, k); }
+    onBone(pos, n, skullOf(L));
     // Real faces are a little longer or shorter below the eyes, and never the same on both sides
     S.raw = pos.slice();
     const drop = (y) => -L.long * 0.09 * sm(0.05, -0.75, y);
@@ -164,10 +228,11 @@ window.StudioHeads = function (api) {
   /* Movement. The shared face tracks set the muscles to work (muscles.js); the jaw, the ring of the lips,
      air in the cheeks and contact between lips and teeth are worked out here. */
   function shape(h, v) {
+    use(h.look.fine);
     const { S, geo, M } = h, { pos, info, w, W } = S, P = geo.attributes.position, A = P.array, n = info.length, pc = (k) => clamp(v[k] || 0, 0, 100) / 100;
     const jaw = clamp(v.mouth || 0, 0, 120) / 100, bite = pc('bite'), pr = pc('press') * (1 - bite), pf = pc('puff'), act = MU.drive({ ...v, press: pr * 100, bare: Math.max(pc('bare'), 0.3 * pc('wide') * (1 - pr)) * 100 }), round = Math.min(1, act.oris[0]), str = pc('wide');
     if (h.tune) MU.tune(act, h.tune, h.time || 0);
-    const ang = jaw * 0.36, slideZ = 0.035 * jaw, slideY = -0.015 * jaw, cy = S.lineY, zU = h.lipZ - 0.04, zL = h.lipZ - 0.125, qr = Math.floor(N / 4), lo = Math.floor(N * 3 / 4);
+    const J = h.joint, glide = sm(0.2, 1, jaw), ang = jaw * J.turn, slideZ = (0.012 * jaw + 0.06 * glide) * J.glide, slideY = -(0.006 * jaw + 0.03 * glide) * J.glide, aside = J.side * jaw, cy = S.lineY, zU = h.lipZ - 0.04, zL = h.lipZ - 0.125, qr = Math.floor(N / 4), lo = Math.floor(N * 3 / 4);
     // No face is stronger on neither side: one corner always leads a little
     const lead = h.lead === undefined ? h.lead = 0.09 * (rnd(h.look.seed + 71) < 0.5 ? -1 : 1) * (0.5 + rnd(h.look.seed + 5)) : h.lead;
     Object.keys(act).forEach(k => { if (k !== 'oris' && act[k].length === 2) act[k] = [act[k][0] * (1 + lead), act[k][1] * (1 - lead)]; });
@@ -175,6 +240,8 @@ window.StudioHeads = function (api) {
     MU.pull(M, act, A, h.power === undefined ? 1 : h.power);
     for (let i = 0; i < n; i++) {
       const k = i * 5, wj = w[k], wm = w[k + 1], wl = w[k + 2], wc = w[k + 3], wp = w[k + 4];
+      // In front of each ear the skin sinks as the joint moves out from under it
+      if (jaw) { const o2 = i * 3, ex = Math.abs(pos[o2]), dip = gs(ex - 0.74, 0.12) * gs(pos[o2 + 1] - J.y, 0.1) * gs(pos[o2 + 2] - J.z - 0.1, 0.13); if (dip > 0.02) A[o2] -= Math.sign(pos[o2]) * 0.03 * glide * dip; }
       if (!wj && wm < 0.001 && wp < 0.001) continue;
       const o = i * 3, q = info[i], low = q.v < 0;
       let x = A[o], y = A[o + 1], z = A[o + 2];
@@ -189,8 +256,8 @@ window.StudioHeads = function (api) {
       if (wl) { z -= wl * 0.042 * pr; y += (cy - y) * wl * 0.35 * pr; if (low && bite) { z -= wl * 0.05 * bite; y += wl * 0.045 * bite; } }
       // Lips lie on the teeth, never in them
       if (wm > 0.3) { const lim = (low ? zL + 0.035 : zU) - 1.75 * x * x; if (z < lim) z += (lim - z) * sm(0.3, 0.75, wm) * sm(0.36, 0.26, Math.abs(x)); }
-      // The jaw turns around the joints by the ears, and those slide forward as it opens
-      if (wj && ang) { const a = ang * wj * (1 - 0.2 * round), c = Math.cos(a), s = Math.sin(a), dy = y - HINGE[1], dz = z - HINGE[2]; y = HINGE[1] + dy * c - dz * s + slideY * wj; z = HINGE[2] + dz * c + dy * s + slideZ * wj; }
+      // The jaw turns around the joints by the ears, and past a small opening those slide forward and down
+      if (wj && ang) { const a = ang * wj * (1 - 0.2 * round), c = Math.cos(a), s = Math.sin(a), dy = y - J.y, dz = z - J.z; y = J.y + dy * c - dz * s + slideY * wj; z = J.z + dz * c + dy * s + slideZ * wj; x += aside * wj; }
       // Open mouths pull the corners in
       if (jaw) { x -= sx * wc * 0.05 * jaw; y -= wc * 0.05 * jaw; }
       A[o] = x; A[o + 1] = y; A[o + 2] = z;
@@ -201,7 +268,7 @@ window.StudioHeads = function (api) {
       for (let c = 0; c < 3; c++) {
         const u = i * 3 + c, d = (N - i) * 3 + c; if (Math.abs(A[u] - A[d]) < 1e-5) continue;
         const mid = A[u] * 0.45 + A[d] * 0.55, gu = (mid - A[u]) * shut, gd = (mid - A[d]) * shut;
-        for (let j = 0; j < 30; j++) { const f = 1 - sm(0, 30, j); A[(j * N + i) * 3 + c] += gu * f; A[(j * N + N - i) * 3 + c] += gd * f; }
+        const reach = Math.round(30 * RINGS / 104); for (let j = 0; j < reach; j++) { const f = 1 - sm(0, reach, j); A[(j * N + i) * 3 + c] += gu * f; A[(j * N + N - i) * 3 + c] += gd * f; }
       }
     }
     // Where the soft points would be if they had no weight
@@ -219,7 +286,12 @@ window.StudioHeads = function (api) {
     geo.computeVertexNormals();
     geo.computeBoundingSphere(); geo.computeBoundingBox();
     h.upper.position.set(0, 0.02 + 0.02 * round, -0.02 - 0.05 * round); h.upper.scale.x = 1 - 0.12 * round; h.lower.scale.x = 1 - 0.12 * round;
-    h.lower.rotation.x = ang; h.lower.position.set(HINGE[0], HINGE[1] + slideY, HINGE[2] + slideZ);
+    h.lower.rotation.x = ang;
+    // Everything carried by the jawbone swings about the same joint
+    const ca = Math.cos(ang), sa = Math.sin(ang), oy = HINGE[1] - J.y, oz = HINGE[2] - J.z;
+    h.lower.position.set(aside, J.y + oy * ca - oz * sa + slideY, J.z + oz * ca + oy * sa + slideZ);
+    if (h.bone) { const m = h.bone.jaw, y0 = J.y - 0, z0 = J.z; m.rotation.x = ang; m.position.set(aside, y0 - (y0 * ca - z0 * sa) + slideY, z0 - (z0 * ca + y0 * sa) + slideZ); }
+    h.jawNow = { angle: ang * 180 / Math.PI, slide: Math.hypot(slideY, slideZ) };
     const gap = A[qr * 3 + 1] - A[lo * 3 + 1], open = gap > 0.006;
     h.gap = gap; h.upper.visible = h.lower.visible = h.tongue.visible = open;
     // The tongue rests on the floor of the mouth; its tip rises to the teeth for l, t, d, n and comes between them for th
@@ -324,7 +396,8 @@ window.StudioHeads = function (api) {
     geo.computeVertexNormals();
     const M = MU.build({ pos: S.raw, info: S.info, W: S.W });
     M.at = new Float32Array(M.nodes.length * 3);
-    const h = { S, geo, mat, upper, lower, tongue, tongueRest: tp.array.slice(), lipZ, M, group: g, look: L };
+    const h = { S, geo, mat, upper, lower, tongue, tongueRest: tp.array.slice(), lipZ, M, group: g, look: L, joint: joint(skullOf(L)) };
+    if (L.xray) { h.bone = bones(L, skullOf(L)); g.add(h.bone.g); Object.assign(mat, { transparent: true, opacity: 0.26, depthWrite: false }); }
     g.userData.head = true;
     shape(h, {});
     return h;
@@ -345,12 +418,14 @@ window.StudioHeads = function (api) {
   function grow(tris, half, kind, style, size, extra = {}) {
     const T = three(), O = kind === 'fuzz' ? { n: Math.round(9000 * size), len: 0.035, r: 0.0011, lie: 0.75, down: 0.6, curl: 0 } : { ...((kind === 'beard' ? BEARD : HAIR)[style] || HAIR.Short) }, strands = [], P = [], NR = [], I = [], C = [], TRI = [], U = Math.min(half.x, half.y);
     if (kind === 'fuzz') size = 1;
+    if (kind === 'beard' && !BEARD[style] && window.StudioMaker) Object.assign(O, window.StudioMaker.BEARDS[style] || {});
     O.r *= extra.thick || 1; O.curl += extra.curl || 0;
     // Each lock can be split into finer hairs
     const fine = O.rope || O.r < 0.006 ? 1 : extra.fine || 1; O.n = Math.round(O.n * fine); O.r *= Math.pow(fine, -0.62);
     const where = (x, y, z) => {
       const X = Math.abs(x);
       if (kind === 'fuzz') return z > -0.1 && y > -1.05 && y < 0.62 && Math.hypot((X - 0.39) / 0.27, (y - 0.08) / 0.16) > 1 && !(X < 0.4 && y > -0.68 && y < -0.44 && z > 0.5);
+      if (O.zone) return O.zone(X, y, z);
       if (O.chops) return X > 0.42 && y > -0.92 && y < mix(-0.36, -0.05, sm(0.55, 0.9, X)) && z > -0.05 && z < 0.72;
       if (O.burns) return X > 0.78 && y > -0.42 && y < 0.18 && z > -0.02 && z < 0.34;
       if (O.soul) return X < 0.1 && y < -0.645 && y > -0.77 && z > 0.5;
@@ -368,6 +443,7 @@ window.StudioHeads = function (api) {
     for (let i = 0; i < tris.length; i += 9) {
       const cx = (tris[i] + tris[i + 3] + tris[i + 6]) / 3 / half.x, cy = (tris[i + 1] + tris[i + 4] + tris[i + 7]) / 3 / half.y, cz = (tris[i + 2] + tris[i + 5] + tris[i + 8]) / 3 / half.z;
       if (!where(cx, cy, cz)) continue;
+      if (kind === 'beard' && Math.abs(cx) < 0.4 && cy > -0.69 && cy < -0.475 && cz > 0.3) continue;
       const a = [tris[i + 3] - tris[i], tris[i + 4] - tris[i + 1], tris[i + 5] - tris[i + 2]], b = [tris[i + 6] - tris[i], tris[i + 7] - tris[i + 1], tris[i + 8] - tris[i + 2]], nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0], l = Math.hypot(nx, ny, nz);
       if (l < 1e-12) continue;
       sum += l; sums.push(sum); pick.push([i, nx / l, ny / l, nz / l]);
@@ -383,7 +459,9 @@ window.StudioHeads = function (api) {
       const [i, nx, ny, nz] = pick[a];
       let u = rnd(q + 0.31), v = rnd(q + 0.77);
       if (u + v > 1) { u = 1 - u; v = 1 - v; }
-      const root = [0, 1, 2].map(k => tris[i + k] + (tris[i + 3 + k] - tris[i + k]) * u + (tris[i + 6 + k] - tris[i + k]) * v), X = root[0] / half.x, len = O.len * U * size * (0.75 + 0.5 * rnd(q + 0.5)) * (kind === 'beard' ? 1 - (O.chops ? 0.45 : 0.78) * sm(0.4, 0.8, Math.abs(X)) : 1), side = Math.sign(X + 0.18) || 1;
+      let root = [0, 1, 2].map(k => tris[i + k] + (tris[i + 3 + k] - tris[i + k]) * u + (tris[i + 6 + k] - tris[i + k]) * v), X = root[0] / half.x, len = O.len * U * size * (0.75 + 0.5 * rnd(q + 0.5)) * (kind === 'beard' ? 1 - (O.chops ? 0.45 : 0.78) * sm(0.4, 0.8, Math.abs(X)) : 1), side = Math.sign(X + 0.18) || 1;
+      const tash = kind === 'beard' && Math.abs(X) < 0.46 && root[1] / half.y > -0.5 && root[2] > 0.3 * half.z;
+      if (tash) len = Math.min(len, 0.045 * U * size);
       // The way it is combed: along the skin, away from the parting, then down
       // Under a hat only hair long enough to come out below it is needed
       if (extra.cap !== undefined && root[1] > extra.cap && (O.len < 0.6 || O.strip)) continue;
@@ -450,5 +528,5 @@ window.StudioHeads = function (api) {
     return () => { const s = h.geo.attributes.position.array, p = mesh.geometry.attributes.position; for (let i = 0; i < v.length; i++) { const a = i * 3, b = v[i] * 3; p.array[a] = s[b] + off[a]; p.array[a + 1] = s[b + 1] + off[a + 1]; p.array[a + 2] = s[b + 2] + off[a + 2]; } p.needsUpdate = true; };
   }
   const surface = (look) => { const L = Object.assign({}, BASE, look); return dress(sculpt(L), L).pos; };
-  return { FORM, GROUPS, surface, pores, scatter, TEETH, follow, TYPES, SLIDERS, BASE, EYE, HAIR: Object.keys(HAIR), BEARD: Object.keys(BEARD), make, shape, dispose, grow };
+  return { BONES, SKULLS, skullOf, FORM, GROUPS, surface, pores, scatter, TEETH, follow, TYPES, SLIDERS, BASE, EYE, HAIR: Object.keys(HAIR), BEARD: Object.keys(BEARD).concat(window.StudioMaker ? Object.keys(window.StudioMaker.BEARDS) : []), make, shape, dispose, grow };
 };
