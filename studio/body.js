@@ -228,6 +228,20 @@ window.StudioBody = (function () {
   }
 
   /* ---------------------------------------------------------------- MAKE */
+  // where each finger's joints are, the same sums the hand's shape is made from
+  function fingerChains(P, B) {
+    const { W, a, n, t } = P, hs = 1 + 0.3 * (B.hands || 0), unit3 = (v) => { const l = Math.hypot(...v) || 1; return v.map(c => c / l); }, cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], out = [];
+    for (let k = 0; k < 4; k++) { let p = add(add(W, a, 0.74 - (k === 3 ? 0.07 : 0)), t, 0.255 - 0.17 * k), ang = 0; const L = [0.95, 1.06, 1, 0.8][k], bend = [0.14 + 0.05 * k, 0.26 + 0.05 * k, 0.2], seg = [];
+      [0.34, 0.25, 0.2].forEach((s, q) => { ang += bend[q]; const d = [0, 1, 2].map(i => a[i] * Math.cos(ang) + n[i] * Math.sin(ang)), e = add(p, d, s * L * hs); seg.push([p, e]); p = e; });
+      out.push({ name: ['Index', 'Middle', 'Ring', 'Pinky'][k], seg, r: 0.095 * hs, axis: cross(a, n) }); }
+    const b = add(add(add(W, a, 0.2), t, 0.2), n, 0.04), d1 = unit3([a[0] * 0.72 + n[0] * 0.2, a[1] * 0.72 + n[1] * 0.2, 0.62]), m1 = add(b, d1, 0.4), d2 = unit3([a[0] * 0.95 + n[0] * 0.25, a[1] * 0.95 + n[1] * 0.25, 0.25]);
+    out.push({ name: 'Thumb', seg: [[b, m1], [m1, add(m1, d2, 0.3)]], r: 0.12, axis: cross(d1, n) });
+    return out;
+  }
+  // how far each finger is closed: thumb, index, middle, ring, little (0 open, 1 tight; below 0 straighter than rest)
+  const HANDS = { 'Open': [-0.2, -0.25, -0.25, -0.25, -0.25], 'Relaxed': [0, 0, 0, 0, 0], 'Fist': [0.8, 1, 1, 1, 1], 'Point': [0.7, -0.2, 1, 1, 1], 'Peace': [0.8, -0.2, -0.2, 1, 1], 'Thumbs up': [-0.3, 1, 1, 1, 1], 'OK': [0.55, 0.6, -0.2, -0.15, -0.1], 'Rock on': [0.6, -0.2, 1, 1, -0.2], 'Pinch': [0.55, 0.55, 0.35, 0.4, 0.45], 'Claw': [0.35, 0.55, 0.55, 0.55, 0.55], 'Call me': [-0.3, 1, 1, 1, -0.2], 'Gun fingers': [-0.3, -0.2, -0.15, 1, 1] };
+  const ORDER = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+
   function make(look, head, grip = {}) {
     const T3 = three(), B = Object.assign({}, BASE, look), P = plan(B), nk = 0.43 + (head.neck || 0) * 0.07, form = field(B, P, nk, grip.L, grip.R), M = skin(form, P), n = M.pos.length / 3, fig = new T3.Group();
     // Bones, all square to the body at rest
@@ -235,6 +249,11 @@ window.StudioBody = (function () {
     const PAR = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', LArm: 'chest', LFore: 'LArm', LHand: 'LFore', RArm: 'chest', RFore: 'RArm', RHand: 'RFore', LThigh: 'hips', LShin: 'LThigh', LFoot: 'LShin', RThigh: 'hips', RShin: 'RThigh', RFoot: 'RShin' };
     const names = Object.keys(at), bones = names.map(r => { const b = new T3.Bone(); b.name = r; b.userData.role = r; return b; }), by = Object.fromEntries(names.map((r, i) => [r, bones[i]]));
     names.forEach((r, i) => { const p = PAR[r], o = p ? at[p] : [0, 0, 0]; bones[i].position.set(at[r][0] - o[0], at[r][1] - o[1], at[r][2] - o[2]); (p ? by[p] : fig).add(bones[i]); });
+    const chains = fingerChains(P, B), fingers = [];
+    ['L', 'R'].forEach((side) => { const s = side === 'L' ? 1 : -1, flip = (p) => [p[0] * s, p[1], p[2]];
+      chains.forEach(ch => { let parent = by[side + 'Hand'], from = at[side + 'Hand']; ch.seg.forEach(([p, q], k) => { const bone = new T3.Bone(), here = flip(p); bone.name = side + 'Finger' + ch.name + (k + 1); bone.position.set(here[0] - from[0], here[1] - from[1], here[2] - from[2]); parent.add(bone); parent = bone; from = here;
+        fingers.push({ bone, side, name: ch.name, k, p: here, q: flip(q), r: ch.r, axis: new T3.Vector3(ch.axis[0], ch.axis[1] * s, ch.axis[2] * s).normalize(), at: names.length + fingers.length }); }); }); });
+    fingers.forEach(f => bones.push(f.bone));
     // How much each bone moves each point: nearest bones win, and left never moves right
     const seg = { hips: [J.hips, add(J.hips, [0, 0.8, 0], 1), 1.05], spine: [add(J.spine, [0, 0.15, 0], 1), add(J.chest, [0, -0.35, 0], 1), 1], chest: [add(J.chest, [0, 0.3, 0], 1), [0, P.T(-2.6), -0.34], 1.12], neck: [[0, -1.75, -0.33], [0, -1.2, -0.26], 0.42], LArm: [add(S, P.a, 0.25), add(E, P.a, -0.18), 0.4], LFore: [add(E, P.a, 0.18), add(W, P.a, -0.12), 0.27], LHand: [add(W, P.a, 0.12), add(W, P.a, 1.4), 0.25], LThigh: [add(hip, [0, -0.45, 0], 1), add(knee, [0, 0.25, 0], 1), 0.55], LShin: [add(knee, [0, -0.25, 0], 1), add(ank, [0, 0.18, 0], 1), 0.33], LFoot: [add(ank, [0, -0.2, 0], 1), [ank[0], P.floor + 0.15, ank[2] + 1.2], 0.28] };
     const SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4);
@@ -243,6 +262,13 @@ window.StudioBody = (function () {
       for (const r in seg) for (const s of r[0] === 'L' ? [1, -1] : [0]) { const [p, q, rad] = seg[r], d = Math.max(0.02, rod(s ? x * s : x, y, z, p, q, 0, 0) / rad), w = Math.pow(d, -7) * (s ? sm(-0.12, 0.12, x * s) : 1); c.push([names.indexOf(s < 0 ? 'R' + r.slice(1) : r), w]); }
       c.sort((a, b) => b[1] - a[1]); const sum = c[0][1] + c[1][1] + c[2][1] + c[3][1];
       for (let k = 0; k < 4; k++) { SI[i * 4 + k] = c[k][0]; SW[i * 4 + k] = c[k][1] / sum; }
+      // a point on a finger belongs to that finger, shared with the joint before it near the knuckle
+      let best = null, near = 1e9, along = 0;
+      for (const f of fingers) { const d = [0, 1, 2].map(q => f.q[q] - f.p[q]), v = [x - f.p[0], y - f.p[1], z - f.p[2]], t = clamp((v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), 0, 1), far = Math.hypot(v[0] - d[0] * t, v[1] - d[1] * t, v[2] - d[2] * t); if (far < f.r * 1.7 && far < near) { near = far; best = f; along = t; } }
+      if (best && (best.k || along > 0.05)) {
+        const before = best.k ? best.at - 1 : names.indexOf(best.side + 'Hand'), w = clamp(0.5 + along * 1.8, 0, 1);
+        SI[i * 4] = best.at; SW[i * 4] = w; SI[i * 4 + 1] = before; SW[i * 4 + 1] = 1 - w; SW[i * 4 + 2] = SW[i * 4 + 3] = 0;
+      }
     }
     // Skin colour: redder at the knuckles, elbows and knees, never quite even
     const col = new Float32Array(n * 3), sk = new T3.Color(head.skin), red = new T3.Color('#b5432f'), c = new T3.Color();
@@ -268,7 +294,7 @@ window.StudioBody = (function () {
     // Fields of muscles and soft points
     const reach = (p, r) => { const id = [], w = []; for (let i = 0; i < n; i++) { const d = Math.hypot(M.pos[i * 3] - p[0], M.pos[i * 3 + 1] - p[1], M.pos[i * 3 + 2] - p[2]) / r; if (d < 1.9) { id.push(i); w.push(Math.exp(-d * d)); } } return { id, w }; };
     const mus = muscles(P, B).flatMap(([name, p, r, rise, drive]) => [1, -1].map(s => ({ name, s: s > 0 ? 'L' : 'R', drive, rise, on: 0, ...reach([p[0] * s, p[1], p[2]], r) }))), soft = softs(P, B).map(q => ({ ...q, bone: by[q.b], rest: at[q.b], ...reach(q.p, q.r), d: [0, 0, 0], x: null, v: null }));
-    const R = { B, P, form, fig, by, bones, names, at, skeleton, mesh, mat, parts, M, mus, soft, tall: 1.24 - P.floor, breath: [reach([0, P.T(-3.4), 0.3], 1.1), reach([0, P.T(-5.0), 0.5], 0.8)], last: '' };
+    const R = { B, P, fingers, form, fig, by, bones, names, at, skeleton, mesh, mat, parts, M, mus, soft, tall: 1.24 - P.floor, breath: [reach([0, P.T(-3.4), 0.3], 1.1), reach([0, P.T(-5.0), 0.5], 0.8)], last: '' };
     // Fine hair on the arms and legs, one by one
     if (B.hair > 0) R.fuzz = fuzz(R, SI, SW, hide, wear, head);
     update(R, true);
@@ -298,8 +324,22 @@ window.StudioBody = (function () {
   function update(R, force, breath = 0) {
     // Muscles follow the joints
     const J = (s) => { const g = (r, full) => clamp(angle(R.by[r]) / full, 0, 1.1); return { Arm: g(s + 'Arm', 2), Fore: g(s + 'Fore', 2.1), Hand: g(s + 'Hand', 1), Thigh: g(s + 'Thigh', 1.6), Shin: g(s + 'Shin', 2), Foot: g(s + 'Foot', 0.7), spine: g('spine', 0.8) }; }, j = { L: J('L'), R: J('R') };
-    R.mus.forEach(m => { m.on = m.drive(j[m.s]); });
-    const key = R.mus.map(m => m.on.toFixed(3)).join() + R.soft.map(s => s.d.map(c => c.toFixed(4)).join()).join() + breath.toFixed(3);
+    // effort: a limb that is moving fast is working harder than one at rest
+    const was = R.was || {}; R.effort = R.effort || { L: {}, R: {} };
+    ['L', 'R'].forEach(s => Object.keys(j[s]).forEach(k => { const d = was[s] ? Math.abs(j[s][k] - was[s][k]) : 0; R.effort[s][k] = Math.max((R.effort[s][k] || 0) * 0.86, Math.min(0.55, d * 7)); }));
+    R.was = j;
+    R.mus.forEach(m => { const e = R.effort[m.s], load = {}; Object.keys(j[m.s]).forEach(k => { load[k] = clamp(j[m.s][k] + e[k], 0, 1.25); }); m.on = m.drive(load); });
+    let hands = '';
+    (R.fingers || []).forEach(f => {
+      if (f.bone.userData.fk && Object.values(f.bone.userData.fk).some(v => Math.abs(v) > 0.01)) return; // posed by hand
+      const want = R.B['hand' + f.side], set = HANDS[want], i = ORDER.indexOf(f.name);
+      const curl = set ? set[i] : clamp(0.55 * Math.max(0, j[f.side].Fore - 0.15) + R.effort[f.side].Arm * 0.5 + R.effort[f.side].Fore * 0.5, 0, 0.75) * (i ? 0.75 + 0.1 * i : 0.5);
+      f.now = f.now === undefined || set ? curl : f.now + (curl - f.now) * 0.25;
+      const turn = f.now * (f.name === 'Thumb' ? 0.55 : [1.05, 1.5, 1.0][f.k]), rest = f.bone.userData.rest;
+      f.bone.quaternion.setFromAxisAngle(f.axis, turn); if (rest) f.bone.quaternion.premultiply(rest);
+      hands += turn.toFixed(2);
+    });
+    const key = hands + R.mus.map(m => m.on.toFixed(3)).join() + R.soft.map(s => s.d.map(c => c.toFixed(4)).join()).join() + breath.toFixed(3);
     if (!force && key === R.last) return false;
     R.last = key;
     const at = R.mesh.geometry.attributes, A = at.position.array, { pos, nor } = R.M;
@@ -345,5 +385,5 @@ window.StudioBody = (function () {
   // Where the front (or back) of the body is at a height, clothes included
   function front(R, y, s = 1) { let z = 2.4; for (let i = 0; i < 40; i++) { const d = R.form(0, y, z * s); z -= d * 0.8; if (Math.abs(d) < 0.002) break; } return s * (z + (y < -1.9 ? 0.07 : 0)); }
   const dispose = (R) => { R.fig.traverse(o => { if (o.isSkinnedMesh) { o.geometry.dispose(); o.material.dispose(); } }); R.skeleton.dispose(); };
-  return { TYPES, BASE, SLIDERS, SHAPES, TOPS, BOTTOMS, SHOES, FOR, make, update, step, calm, neck, grip, front, dispose };
+  return { HANDS, TYPES, BASE, SLIDERS, SHAPES, TOPS, BOTTOMS, SHOES, FOR, make, update, step, calm, neck, grip, front, dispose };
 })();

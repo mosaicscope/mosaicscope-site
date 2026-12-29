@@ -33,5 +33,5 @@ window.StudioPortraits = function (api) {
     grid(button('My show', need(e => say(api.show.hire())), 'btn block'), button('The video', need(async (e) => { const blob = await (await fetch(view.src)).blob(); api.editor.open(); await api.editor.add([new File([blob], e.name + '.jpg', { type: 'image/jpeg' })]); box.d.close(); }), 'btn block'),
       button('The photo', need(async (e) => { await api.open(new File([await (await fetch(view.src)).blob()], e.name + '.jpg', { type: 'image/jpeg' })); box.d.close(); }), 'btn block'), button('Save portrait', need(e => api.download(view.src, e.name.replace(/[^\w -]/g, '') + ' portrait.jpg')), 'btn block')),
     status);
-  return { open: () => { say(''); if (!box.d.open) box.d.showModal(); fill(); } };
+  return { faces: api.faces, open: () => { say(''); if (!box.d.open) box.d.showModal(); fill(); } };
 };
