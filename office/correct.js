@@ -133,7 +133,7 @@ export function corrector(tiers, learned = {}, common = [], pairs = [], listed =
   // Reads a whole line and picks the likeliest sentence, allowing for letters and spaces in the wrong place.
   const usual = (w) => SMALL.has(w) || (used.get(w) ?? 1e9) < 9000;
   // only short real words are second-guessed: that is where a slip makes another word ("nad", "wan")
-  const odd = (w) => !usual(w) && !PROPER.has(w) && !mine.has(w) && !KEEP.has(w) && !(isWord(w) && (w.length > 3 || w.includes("'")));
+  const odd = (w) => (w.length === 1 && w !== "a" && w !== "i") || !usual(w) && !PROPER.has(w) && !mine.has(w) && !KEEP.has(w) && !(isWord(w) && (w.length > 3 || w.includes("'")));
   const chance = (w) => -Math.log((used.get(w) ?? (rank.has(w) || mine.has(w) || KEEP.has(w) ? 40000 : 4e6)) + 20);
   const seen = new Map();
   function options(w, far = true) {
@@ -141,7 +141,9 @@ export function corrector(tiers, learned = {}, common = [], pairs = [], listed =
     if (seen.has(key) || seen.has(w)) return seen.get(w) || seen.get(key);
     const out = new Map(), add = (c, n) => { if (!out.has(c) || out.get(c) > n) out.set(c, n); };
     const real = isWord(w) || mine.has(w) || KEEP.has(w);
-    if (real) add(w, odd(w) ? 0.45 : 0);
+    // a letter on its own, other than "a" or "i", is almost always a slip
+    if (w.length === 1 && w !== "a" && w !== "i") add(w, 2);
+    else if (real) add(w, odd(w) ? 0.45 : 0);
     else add(w, 2.4); // left as typed
     if (odd(w) && !mine.has(w) && !KEEP.has(w)) {
       if (misses.has(w)) add(misses.get(w), 0.15);

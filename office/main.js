@@ -25,6 +25,7 @@ import { scrub, scrubNode, hidden } from "./scrub.js";
 import { memoryStore, idbBackend } from "./memory.js";
 import { docText } from "./mind.js";
 import { autocorrect, settings as typing, setTyping } from "./typing.js";
+import { readLine, smartOn } from "./smart.js";
 import { buildReferences } from "./autoref.js";
 import { evaluator } from "./formula.js";
 import * as Writing from "./writing.js";
@@ -231,7 +232,7 @@ function linkPrompt() {
 }
 // ready before the first keypress, loaded only when nothing else is going on
 setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => Writing.fetchWords().catch(() => {}), { timeout: 3000 }), 1500);
-const corrector = autocorrect(() => ({ words: Writing.memory.words, freq: Writing.memory.freq }));
+const corrector = autocorrect(() => ({ words: Writing.memory.words, freq: Writing.memory.freq }), (line) => (smartOn(controls.brain, typing.smart) ? readLine(line, askAI) : null));
 async function autoReference() {
   const api = editor.api;
   if (api.type !== "write") return show("Auto reference", "Open a document first.");

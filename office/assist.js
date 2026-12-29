@@ -9,6 +9,7 @@ import { askAI, controls, setControls, listModels, detectContext } from "./ai.js
 import { feedback } from "./mind.js";
 import { command, loadChat, saveChat } from "./acacia.js";
 import { settings as typing, setTyping } from "./typing.js";
+import { smartOn } from "./smart.js";
 import { coach, relevantTo } from "./coach.js";
 import { understandDocument } from "./understand.js";
 import { esc } from "./ooxml.js";
@@ -343,7 +344,10 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     const level = el("select", { "aria-label": "Auto-correct", onchange: () => setTyping({ level: level.value }) }, [["off", "Off"], ["gentle", "Gentle: only clear typos"], ["normal", "Normal"], ["strong", "Strong: for fast, messy typing"]].map(([v, t]) => el("option", { value: v, selected: typing.level === v }, t)));
     const delay = el("input", { type: "number", min: 0, max: 2000, step: 50, value: typing.delay, onchange: () => setTyping({ delay: Math.min(2000, Math.max(0, +delay.value || 0)) }) });
     const socket = el("input", { type: "url", placeholder: "wss://… (optional)", value: typing.socket, onchange: () => setTyping({ socket: /^wss:\/\/|^ws:\/\/(localhost|127\.)/.test(socket.value.trim()) ? socket.value.trim() : "" }) });
-    return [el("h3", {}, "Auto-correct"), field("Strength", level), field("Wait before correcting (milliseconds)", delay),
+    const reader = controls.brain === "builtin"
+      ? el("p", { className: "dim" }, "For very messy typing, choose an AI under Brain above: it can then read each line in context.")
+      : box(smartOn(controls.brain, typing.smart), controls.brain === "gemini" || controls.brain === "own" ? "Let my AI read messy lines (sends each line to it as you type)" : "Let my model read messy lines in context", (v) => setTyping({ smart: v }));
+    return [el("h3", {}, "Auto-correct"), field("Strength", level), reader, field("Wait before correcting (milliseconds)", delay),
       box(typing.flash, "Flash the word that changed", (v) => setTyping({ flash: v })), field("My own spell server (WebSocket)", socket),
       el("p", { className: "dim" }, "Ctrl+Z undoes a correction, and I will not make that one again."),
       el("button", { onclick: () => { setTyping({ never: [], always: {} }); draw(); } }, `Forget undone corrections (${typing.never.length})`)];

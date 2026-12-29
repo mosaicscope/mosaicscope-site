@@ -1,6 +1,6 @@
 // Auto-correct while you type: the word is checked in the background and swapped in without moving you.
 const KEY = "mosaic-office-autocorrect";
-const DEFAULTS = { level: "normal", delay: 0, flash: true, socket: "", never: [], always: {} };
+const DEFAULTS = { level: "normal", smart: null, delay: 0, flash: true, socket: "", never: [], always: {} };
 export const settings = typeof localStorage === "undefined" ? { ...DEFAULTS } : (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { ...DEFAULTS }; } })();
 export function setTyping(patch) { Object.assign(settings, patch); localStorage.setItem(KEY, JSON.stringify(settings)); }
 
@@ -8,13 +8,14 @@ export function setTyping(patch) { Object.assign(settings, patch); localStorage.
 export const startsSentence = (before) => /(?:^|[.!?]["”)]?\s+)["“(]?$/.test(before) && !/\b(?:e\.g|i\.e|etc|vs|mr|mrs|ms|dr|st|approx|no)\.\s*["“(]?$/i.test(before);
 export const capitalised = (word) => (/^[a-z][a-z'’]*( |$)/.test(word) ? word[0].toUpperCase() + word.slice(1) : word);
 
-export function autocorrect(learned = () => ({})) {
+// ai(line): your own AI model's reading of a line, or null when none is switched on
+export function autocorrect(learned = () => ({}), ai = () => null) {
   let worker = null, socket = null, id = 0, page = null, last = null, raw = "", idle = 0;
   const waiting = new Map();
   const boot = () => {
     if (worker) return worker;
     worker = new Worker(new URL("./correct.worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = ({ data }) => { const job = waiting.get(data.id); if (!job) return; if (data.tidy !== undefined) { waiting.delete(data.id); reread(job, data.tidy); return; } if (data.fix) { waiting.delete(data.id); setTimeout(() => apply(job, job.cap ? capitalised(data.fix) : data.fix), settings.delay); } else { if (job.cap) { apply(job, capitalised(job.word)); job.word = capitalised(job.word); } offer(job, data.choices || []); askServer(data.id, job); } };
+    worker.onmessage = ({ data }) => { const job = waiting.get(data.id); if (!job) return; if (data.tidy !== undefined) { waiting.delete(data.id); askModel(job, data.tidy); return; } if (data.fix) { waiting.delete(data.id); setTimeout(() => apply(job, job.cap ? capitalised(data.fix) : data.fix), settings.delay); } else { if (job.cap) { apply(job, capitalised(job.word)); job.word = capitalised(job.word); } offer(job, data.choices || []); askServer(data.id, job); } };
     worker.postMessage({ type: "load", learned: { ...learned(), never: settings.never, always: settings.always } });
     return worker;
   };
@@ -29,7 +30,7 @@ export function autocorrect(learned = () => ({})) {
     if (socket.readyState === 1) send(); else socket.addEventListener("open", send, { once: true });
   }
   // the whole line, read again from the keys you actually pressed, so early guesses can be taken back
-  function reread({ node, start, shown, typed }, better) {
+  function reread({ node, start, shown, typed }, better, final) {
     if (!page?.contains(node) || node.data.slice(start, start + shown.length) !== shown) return;
     if (better === typed) return;
     if (/^[A-Z]/.test(shown)) better = better[0].toUpperCase() + better.slice(1);
@@ -38,8 +39,14 @@ export function autocorrect(learned = () => ({})) {
     const differ = words(better).filter((w, i) => w !== words(shown)[i]).length;
     if (!differ && words(better).length === words(shown).length) return;
     const job = { node, start, word: shown };
-    if (settings.level === "strong") apply(job, better);
+    if (settings.level === "strong" && final) { dismiss(); apply(job, better); }
     else offer(job, [better], "line");
+  }
+  function askModel(job, quick) {
+    const reading = ai(job.typed);
+    // with a model on the way, nothing is changed by itself until it has had its say
+    reread(job, quick, !reading);
+    reading?.then((better) => reread(job, better ?? quick, true), () => reread(job, quick, true));
   }
   function ask(node, end, typed) {
     const before = node.data.slice(0, end).replace(/\s+$/, "");

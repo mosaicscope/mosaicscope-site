@@ -54,3 +54,7 @@ test("a whole messy line is read as a sentence, and a clean one is left alone", 
   assert.equal(engine.tidy("like ook at this type style opf writing"), "like look at this type style of writing");
   for (const clean of ["Publishing requires the account owner's authorised session.", "Each agent's own success steers its picks.", "Ask Priya about the git commit, then call me."]) assert.equal(engine.tidy(clean), clean);
 });
+
+test("a stray letter joins its word", () => {
+  assert.ok(engine.tidy("i t is good to see you").startsWith("it is good"));
+});
