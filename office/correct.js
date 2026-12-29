@@ -8,7 +8,7 @@ const LETTERS = "abcdefghijklmnopqrstuvwxyz'";
 const GLUE = new Set(["of", "to", "it", "is", "in"]);
 const SMALL = new Set("a i an as at be by do go he if in is it me my no of on or so to up us we am".split(" "));
 // the line reader's dials: cost of a slip, weight on word pairs, and how widely it looks
-export const TUNING = { slip: 6, blend: 0.9, backoff: -0.4, rare: 60000, beam: 10, choices: 24, reach: 2.3, real: 0.8, double: 0.4, brush: 0.6, extra: 1.15, miss: 0.75, vowel: 0.5, near: 0.6, wrong: 1.7, swap: 0.5, first: 0.15, split: 1.8, join: 0.5, listed: 0.3, common: 0.6, fits: 0.8, wider: 1.45 };
+export const TUNING = { slip: 6, blend: 0.9, backoff: -0.4, rare: 60000, beam: 10, choices: 24, reach: 2.3, real: 0.8, double: 0.4, brush: 0.6, extra: 0.862, miss: 0.75, vowel: 0.5, near: 0.6, wrong: 1.7, swap: 0.375, first: 0.112, split: 1.8, join: 0.5, listed: 0.3, common: 0.6, fits: 0.8, wider: 1.45 };
 const COMMON = 300, EXTRA = 0.2, ALONE = 0.5;
 const PAIR = 0.3, SOUND = 0.15, HEARD = 3.2;
 export const LEVELS = { gentle: { max: 1, margin: 1.4, min: 4, limit: 0.75 }, normal: { max: 2, margin: 0.5, min: 3, limit: 1.45 }, strong: { max: 2, margin: 0, min: 3, limit: 2.1 } };
