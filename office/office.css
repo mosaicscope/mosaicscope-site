@@ -441,3 +441,5 @@ body.focus .foot:has(.hint:not([hidden])) { display: none; }
 /* spelling choices under a word auto-correct was not sure of */
 .choices { position: fixed; z-index: 40; display: flex; gap: 4px; padding: 4px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px #00000026; }
 .choices button { padding: 4px 10px; font-size: 14px; }
+.choices.line { max-width: min(560px, calc(100vw - 16px)); }
+.choices.line button { text-align: left; white-space: normal; }

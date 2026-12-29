@@ -9,12 +9,12 @@ export const startsSentence = (before) => /(?:^|[.!?]["”)]?\s+)["“(]?$/.test
 export const capitalised = (word) => (/^[a-z][a-z'’]*( |$)/.test(word) ? word[0].toUpperCase() + word.slice(1) : word);
 
 export function autocorrect(learned = () => ({})) {
-  let worker = null, socket = null, id = 0, page = null, last = null;
+  let worker = null, socket = null, id = 0, page = null, last = null, raw = "", idle = 0;
   const waiting = new Map();
   const boot = () => {
     if (worker) return worker;
     worker = new Worker(new URL("./correct.worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = ({ data }) => { const job = waiting.get(data.id); if (!job) return; if (data.fix) { waiting.delete(data.id); setTimeout(() => apply(job, job.cap ? capitalised(data.fix) : data.fix), settings.delay); } else { if (job.cap) { apply(job, capitalised(job.word)); job.word = capitalised(job.word); } offer(job, data.choices || []); askServer(data.id, job); } };
+    worker.onmessage = ({ data }) => { const job = waiting.get(data.id); if (!job) return; if (data.tidy !== undefined) { waiting.delete(data.id); reread(job, data.tidy); return; } if (data.fix) { waiting.delete(data.id); setTimeout(() => apply(job, job.cap ? capitalised(data.fix) : data.fix), settings.delay); } else { if (job.cap) { apply(job, capitalised(job.word)); job.word = capitalised(job.word); } offer(job, data.choices || []); askServer(data.id, job); } };
     worker.postMessage({ type: "load", learned: { ...learned(), never: settings.never, always: settings.always } });
     return worker;
   };
@@ -28,17 +28,57 @@ export function autocorrect(learned = () => ({})) {
     const send = () => socket.send(JSON.stringify({ id: jobId, word: job.word }));
     if (socket.readyState === 1) send(); else socket.addEventListener("open", send, { once: true });
   }
+  // the whole line, read again from the keys you actually pressed, so early guesses can be taken back
+  function reread({ node, start, shown, typed }, better) {
+    if (!page?.contains(node) || node.data.slice(start, start + shown.length) !== shown) return;
+    if (better === typed) return;
+    if (/^[A-Z]/.test(shown)) better = better[0].toUpperCase() + better.slice(1);
+    if (better === shown) return;
+    const words = (t) => t.toLowerCase().split(/\s+/);
+    const differ = words(better).filter((w, i) => w !== words(shown)[i]).length;
+    if (!differ && words(better).length === words(shown).length) return;
+    const job = { node, start, word: shown };
+    if (settings.level === "strong") apply(job, better);
+    else offer(job, [better], "line");
+  }
+  function ask(node, end, typed) {
+    const before = node.data.slice(0, end).replace(/\s+$/, "");
+    const from = before.slice(0, -1).search(/[.!?][^.!?]*$/) + 1;
+    const start = from + (before.slice(from).length - before.slice(from).trimStart().length);
+    const shown = before.slice(start), mine = typed.trim();
+    // only when what was typed is clearly this same stretch of text
+    if (mine.split(/\s+/).length < 3 || shown.length > 300 || Math.abs(shown.length - mine.length) > mine.length * 0.3) return;
+    waiting.set(++id, { node, start, shown, typed: mine });
+    boot().postMessage({ type: "tidy", id, text: mine });
+  }
+  function follow(e) {
+    clearTimeout(idle);
+    if (e.inputType === "insertText") raw += e.data || "";
+    else if (e.inputType === "deleteContentBackward") raw = raw.slice(0, -1);
+    else if (e.inputType !== "insertParagraph") raw = "";
+    const sel = getSelection(), node = sel.anchorNode, end = sel.anchorOffset;
+    if (e.inputType === "insertText" && node?.nodeType === 3 && !node.parentElement.closest("pre,code,a")) {
+      if (/[.!?]$/.test(e.data || "")) { const typed = raw; setTimeout(() => ask(node, node.data.length >= end ? end : node.data.length, typed)); raw = ""; }
+      else if (raw.length > 8) idle = setTimeout(() => { const s = getSelection(); if (s.anchorNode === node) ask(node, s.anchorOffset, raw); }, 1400);
+    } else if (e.inputType === "insertParagraph") {
+      let block = node?.nodeType === 3 ? node.parentElement : node; block = block?.previousElementSibling;
+      const above = block && document.createTreeWalker(block, NodeFilter.SHOW_TEXT).nextNode();
+      const typed = raw; raw = "";
+      if (above) setTimeout(() => ask(above, above.length, typed));
+    }
+  }
+  const lost = () => { raw = ""; clearTimeout(idle); };
   // the choices sit under the word: tap one, or press Alt+1, 2 or 3
   let bar = null, barTimer = 0;
   function dismiss() { bar?.remove(); bar = null; clearTimeout(barTimer); }
-  function offer(job, choices) {
+  function offer(job, choices, kind = "word") {
     dismiss();
     if (!choices.length || !page?.contains(job.node) || job.node.data.slice(job.start, job.start + job.word.length) !== job.word) return;
     const range = document.createRange();
     range.setStart(job.node, job.start); range.setEnd(job.node, job.start + job.word.length);
     const at = range.getBoundingClientRect();
     bar = document.createElement("div");
-    bar.className = "choices";
+    bar.className = kind === "line" ? "choices line" : "choices";
     bar.setAttribute("role", "group");
     bar.setAttribute("aria-label", `Did you mean, for ${job.word}`);
     for (const choice of choices) {
@@ -52,7 +92,7 @@ export function autocorrect(learned = () => ({})) {
     document.body.append(bar);
     bar.style.left = `${Math.max(8, Math.min(at.left, innerWidth - bar.offsetWidth - 8))}px`;
     bar.style.top = `${at.bottom + 6}px`;
-    barTimer = setTimeout(dismiss, 6000);
+    barTimer = setTimeout(dismiss, kind === "line" ? 10000 : 6000);
   }
   function onKey(e) {
     if (!bar) return;
@@ -60,6 +100,7 @@ export function autocorrect(learned = () => ({})) {
     if (n >= 0 && bar.children[n]) { e.preventDefault(); bar.children[n].click(); }
     else if (e.key === "Escape") dismiss();
   }
+  const moved = (e) => { if (/^(Arrow|Home|End|Page)/.test(e.key)) lost(); };
   function apply({ node, start, word }, fix) {
     if (!page?.contains(node) || node.data.slice(start, start + word.length) !== word || fix === word) return;
     const sel = getSelection();
@@ -79,6 +120,7 @@ export function autocorrect(learned = () => ({})) {
   let applying = false;
   function onInput(e) {
     if (applying || settings.level === "off") return;
+    follow(e);
     if (e.inputType === "historyUndo" && last) {
       // undoing only a capital letter says nothing about the spelling
       if (last.fix.toLowerCase() !== last.word.toLowerCase()) {
@@ -105,7 +147,7 @@ export function autocorrect(learned = () => ({})) {
     boot().postMessage({ id, word: job.word, level: settings.level, prev: job.prev, cap: job.cap });
   }
   return {
-    attach(el) { this.detach(); page = el; page.addEventListener("input", onInput); page.addEventListener("keydown", onKey); if (settings.level !== "off") boot(); },
-    detach() { dismiss(); page?.removeEventListener("input", onInput); page?.removeEventListener("keydown", onKey); page = null; waiting.clear(); last = null; },
+    attach(el) { this.detach(); page = el; page.addEventListener("input", onInput); page.addEventListener("keydown", onKey); page.addEventListener("keydown", moved); page.addEventListener("pointerdown", lost); if (settings.level !== "off") boot(); },
+    detach() { dismiss(); page?.removeEventListener("input", onInput); page?.removeEventListener("keydown", onKey); page?.removeEventListener("keydown", moved); page?.removeEventListener("pointerdown", lost); lost(); page = null; waiting.clear(); last = null; },
   };
 }

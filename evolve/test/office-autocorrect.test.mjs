@@ -47,3 +47,10 @@ test("days, months and places get their spelling and capital", () => {
   assert.equal(engine.fix("may"), null);
   assert.equal(engine.fix("march"), null);
 });
+
+test("a whole messy line is read as a sentence, and a clean one is left alone", () => {
+  assert.equal(engine.tidy("it shoul dbe good but still amke sense of it"), "it should be good but still make sense of it");
+  assert.equal(engine.tidy("I wan tit to be mor eattractive adn interacive."), "I want it to be more attractive and interactive.");
+  assert.equal(engine.tidy("like ook at this type style opf writing"), "like look at this type style of writing");
+  for (const clean of ["Publishing requires the account owner's authorised session.", "Each agent's own success steers its picks.", "Ask Priya about the git commit, then call me."]) assert.equal(engine.tidy(clean), clean);
+});

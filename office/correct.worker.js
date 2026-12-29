@@ -12,6 +12,7 @@ onmessage = async ({ data }) => {
     queue = [];
   } else if (data.type === "learn") engine?.learn(data);
   else if (!engine) queue.push(data);
+  else if (data.type === "tidy") postMessage({ id: data.id, tidy: engine.tidy(data.text) });
   else {
     const fix = engine.fix(data.word, data.level, data.prev);
     // not sure enough to change it: offer the likeliest words instead (a capital is usually a name)
