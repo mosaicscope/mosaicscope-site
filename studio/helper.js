@@ -91,9 +91,17 @@ window.StudioHelper = function (api) {
   const ask = el('textarea', 'field'), log = el('div', 'stack'), chips = el('div', 'chips'); log.setAttribute('role', 'log');
   ask.rows = 2; ask.placeholder = 'Say it however you like, or paste text to put on your video.'; ask.setAttribute('aria-label', 'What do you want');
   const line = (who, words) => { const p = el('p', who === 'You' ? '' : 'hint', who + ': ' + words); log.prepend(p); return p; };
+  // choices as buttons, and suggestions while you type
+  const picks = el('div', 'chips'); picks.setAttribute('aria-label', 'Choices');
+  const show = (list) => { picks.textContent = ''; picks.style.cssText = 'max-height:30vh;overflow:auto'; list.forEach(e => { const b = button(e.name, () => send(e.run ? e.key : e.say), 'btn small'); b.title = e.key; picks.append(b); }); };
+  ask.addEventListener('input', () => { show(api.pool.find(ask.value)); });
+  ask.addEventListener('keydown', (e) => { if (e.key === 'Tab' && ask.value.startsWith('/')) { const hit = api.pool.find(ask.value, 1)[0]; if (hit) { e.preventDefault(); ask.value = hit.key; } } });
   async function send(text) {
     text = (text || ask.value).trim(); if (!text) return;
     ask.value = '';
+    picks.textContent = '';
+    const ready = await api.pool.answer(text, show);
+    if (ready) { line('Studio', ready); line('You', text); return ready; }
     // a yes or no to a guess, or a block of text pasted from somewhere else
     const short = api.brain.answer(text) || api.brain.pasted(text);
     if (short) { line('Studio', short); line('You', text.length > 120 ? text.slice(0, 120) + '…' : text); return short; }
@@ -110,14 +118,14 @@ window.StudioHelper = function (api) {
     const p = line('Studio', llm ? 'Thinking…' : 'I don’t know that one. Try: paint the car flames, tips for YouTube, build a scene, or turn on the bigger brain below.'); line('You', text);
     if (llm) { try { p.textContent = 'Studio: ' + await think(text); } catch (e) { p.textContent = 'Studio: the model could not answer on this computer.'; } }
   }
-  ['Fix my photo', 'What should I do next?', 'Surprise me', 'Add a banana car'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
+  ['/make tiktok', 'What lighting?', 'Show me vibes', 'Fix my photo'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
   chips.append(button('What can you do?', () => send('help'), 'btn small'));
   const slide = el('input'); slide.type = 'range'; slide.min = 0; slide.max = 100; slide.value = creative; slide.setAttribute('aria-label', 'How creative'); slide.addEventListener('input', () => { creative = +slide.value; });
   const cl = el('label', 'fld', 'How creative: only what I say ←→ surprise me'); cl.append(slide);
   const ql = el('label', 'fld', 'This computer'), qs = el('select', 'field'); [['Light', 'Light: old laptop or phone'], ['Balanced', 'Balanced'], ['Best', 'Best: strong PC']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; qs.append(o); }); qs.value = quality; qs.setAttribute('aria-label', 'This computer'); qs.addEventListener('change', () => setQuality(qs.value)); ql.append(qs);
   const brain = button('Add a bigger brain (about 270 MB download)', async () => { brain.disabled = true; try { await loadBrain((n) => { brain.textContent = 'Downloading ' + n + '%'; }); brain.textContent = 'Bigger brain is on'; } catch (e) { brain.disabled = false; brain.textContent = 'It could not load here. Try again'; } }, 'btn block');
   const more = el('details', 'sec'), sum = el('summary'), body = el('div', 'sec-body stack'); sum.append(el('h3', '', 'Settings')); body.append(cl, ql, brain, button('Use another AI instead', () => { box.d.close(); api.otherAI(); }, 'btn block')); more.append(sum, body);
-  box.body.append(ask, button('Do it', () => send(), 'btn primary block'), chips, log, more);
+  box.body.append(ask, button('Do it', () => send(), 'btn primary block'), el('p', 'hint', 'Shortcuts: /subs, /cut, /vibe, /light, /make, /speed 1-10, /cool 1-10'), picks, chips, log, more);
   ask.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
   const open = () => { if (!box.d.open) box.d.showModal(); ask.focus(); };
   const save = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save photo'), mineBtn = button('Ask', open); mineBtn.title = 'Ask the studio'; if (save) save.before(mineBtn);

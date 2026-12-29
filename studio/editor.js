@@ -245,6 +245,17 @@ window.StudioEditor = function (api) {
     if (cuts.length) { size(); frame(cuts[0], SET.joinTime, 0.6); }
     return cues.length;
   }
+  // how brightly each clip and photo is lit, 0 to 1
+  async function lighting() {
+    const out = [];
+    for (const c of clips) {
+      let light;
+      if (c.v) { await study(c); light = c.looks.reduce((n, l) => n + l.light, 0) / c.looks.length; }
+      else { const s = document.createElement('canvas'); s.width = s.height = 32; const x = s.getContext('2d', { willReadFrequently: true }); x.drawImage(c.img, 0, 0, 32, 32); const d = x.getImageData(0, 0, 32, 32).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; light = sum / (d.length / 4) / 255; }
+      out.push({ name: c.name, light });
+    }
+    return out;
+  }
   async function useFont(name) { const f = await api.fonts.load(name); SET.font = f; controls.forEach(fn => fn()); if (cuts.length) { size(); frame(cuts[0], SET.joinTime); } return f; }
   // what sits on top of the picture
   const whole = () => cuts.reduce((n, q) => n + (q.to - q.from) / q.speed, 0);
@@ -498,5 +509,5 @@ window.StudioEditor = function (api) {
   const host = document.getElementById('panel3D'), b = button('Video editor', open, 'btn block'); if (host) host.prepend(b);
   // setting things from outside: the Ask box and other AIs use this
   function set(o) { Object.keys(o).forEach(k => { if (k in SET) SET[k] = typeof SET[k] === 'number' ? (isFinite(+o[k]) ? +o[k] : SET[k]) : typeof SET[k] === 'boolean' ? !!o[k] : String(o[k]); }); if (!SHAPES[SET.shape]) SET.shape = 'Wide 16:9'; if (!(SET.style in STYLES)) SET.style = 'Let the AI choose'; if (SET.colour !== 'Auto' && !(SET.colour in COLOURS)) SET.colour = 'Auto'; if (SET.join !== 'Auto' && !JOINS.includes(SET.join)) SET.join = 'Auto'; SET.length = clamp(SET.length, 3, 600); controls.forEach(f => f()); }
-  return { open, set, settings: () => ({ ...SET }), post: (p) => post(p).catch(e => { say(e.message); return null; }), edit, script, add: take, addFile, subtitles, useFont, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, track, cuts: () => cuts, status: () => status.textContent };
+  return { open, set, settings: () => ({ ...SET }), post: (p) => post(p).catch(e => { say(e.message); return null; }), lighting, edit, script, add: take, addFile, subtitles, useFont, addMusic, convert, songs: () => songs, auto: make, save: () => save(say), play: () => play(say), stop, plan, clear, SHAPES: Object.keys(SHAPES), STYLES: Object.keys(STYLES), COLOURS: Object.keys(COLOURS), JOINS, count: () => clips.length, track, cuts: () => cuts, status: () => status.textContent };
 };
