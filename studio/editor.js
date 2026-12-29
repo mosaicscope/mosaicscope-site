@@ -365,9 +365,10 @@ window.StudioEditor = function (api) {
   // the AI gets to work by itself as soon as there is something to cut
   async function take(files) {
     let added = 0;
-    for (const f of files) { try { say('Opening ' + f.name + '…'); if (await addFile(f, say) !== 'music') added++; } catch (e) { say(e.message); } }
+    for (const f of files) { try { say('Opening ' + f.name + '…'); if (await addFile(await window.StudioFormats.open(f, say), say) !== 'music') added++; } catch (e) { say(e.message); } }
     if (added) await make();
   }
+  if (picker.accept) picker.accept += ',' + window.StudioFormats.ACCEPT;
   picker.addEventListener('change', () => { take([...picker.files]).catch(e => say(e.message)); picker.value = ''; });
   const tunes = el('div', 'stack'), musicPick = el('input'); musicPick.type = 'file'; musicPick.multiple = true; musicPick.hidden = true;
   musicPick.addEventListener('change', async () => { const files = [...musicPick.files]; musicPick.value = ''; for (const f of files) { try { say('Opening ' + f.name + '…'); await addMusic(f, say); } catch (e) { say(e.message || 'That file could not be read.'); } } });

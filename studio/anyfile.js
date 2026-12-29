@@ -6,11 +6,11 @@ window.StudioAnyFile = function (api) {
   const KIND = {
     photo: /^(jpe?g|png|webp|gif|bmp|avif|svg|tiff?)$/, video: /^(mp4|m4v|mov|webm|mkv|avi|wmv|flv|mpg|mpeg|3gp|ts|mts|m2ts|ogv)$/,
     sound: /^(mp3|wav|m4a|m4b|aac|ogg|oga|opus|flac|weba|aiff?|aifc|wma|amr|ac3|eac3|dts|ape|wv|tta|mka|caf|au|snd|ra|mp2|mpc|alac)$/,
-    model: /^(glb|gltf|obj|fbx|ply|splat|stl)$/, look: /^(cube|3dl|look|xmp)$/, subs: /^(srt|vtt)$/, words: /^(txt|md|rtf)$/, data: /^json$/, zip: /^zip$/, photoOdd: /^(heic|heif|raw|cr2|cr3|nef|arw|dng|psd)$/
-  };
-  const kindOf = (f) => Object.keys(KIND).find(k => KIND[k].test(ext(f.name))) || (/^image\//.test(f.type) ? 'photo' : /^video\//.test(f.type) ? 'video' : /^audio\//.test(f.type) ? 'sound' : 'unknown');
+    model: /^(glb|gltf|obj|fbx|ply|splat|stl)$/, look: /^(cube|3dl|look|xmp)$/, subs: /^(srt|vtt)$/, words: /^(txt|md|rtf)$/, data: /^json$/, zip: /^zip$/,   };
+  const kindOf = (f) => window.StudioFormats.needs(f) ? 'photo' : Object.keys(KIND).find(k => KIND[k].test(ext(f.name))) || (/^image\//.test(f.type) ? 'photo' : /^video\//.test(f.type) ? 'video' : /^audio\//.test(f.type) ? 'sound' : 'unknown');
   let many = 0;
   async function one(f, depth) {
+    if (window.StudioFormats.needs(f)) f = await window.StudioFormats.open(f, api.toast);
     const k = kindOf(f);
     if (k === 'photo') {
       // several pictures at once, or a film already on the go, means they are clips
@@ -37,7 +37,6 @@ window.StudioAnyFile = function (api) {
       many = all.length; const out = []; for (const [n, d] of all) out.push(await safe(new File([d], n.split('/').pop()), 1));
       return 'Unpacked ' + all.length + ' files. ' + out.join(' ');
     }
-    if (k === 'photoOdd') return f.name + ' is a ' + ext(f.name).toUpperCase() + ' file, which browsers cannot read. Save it as a JPG or PNG and bring that in.';
     return 'I do not know how to use ' + f.name + '. I can take photos, video, music, 3D models, colour looks, subtitles, text, characters, shows, scenes and zips.';
   }
   const safe = async (f, depth) => { try { return await one(f, depth); } catch (e) { return 'Could not use ' + f.name + ': ' + (e.message || e); } };

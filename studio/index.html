@@ -949,6 +949,7 @@
   <script src="fonts.js"></script>
   <script src="mind.js"></script>
   <script src="brain.js"></script>
+  <script src="formats.js"></script>
   <script src="pool.js"></script>
   <script src="show.js"></script>
   <script src="anyfile.js"></script>
@@ -5461,6 +5462,9 @@
       }
 
       async function handleIncomingFile(file) {
+        if (window.StudioFormats.needs(file)) {
+          try { file = await window.StudioFormats.open(file, showToast); } catch (e) { showToast(e.message); return; }
+        }
         const name = file.name;
         const ext = name.split('.').pop().toLowerCase();
 
@@ -6022,6 +6026,7 @@
 
       // Open Photo / Load LUT buttons
       const fileInputImage = document.getElementById('fileInputImage');
+      fileInputImage.accept += ',' + window.StudioFormats.ACCEPT;
       const fileInputLut = document.getElementById('fileInputLut');
       document.getElementById('btnOpenImage').addEventListener('click', () => fileInputImage.click());
       document.getElementById('btnSampleOpen').addEventListener('click', () => fileInputImage.click());
