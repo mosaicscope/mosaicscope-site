@@ -147,6 +147,8 @@ const WORDY_RE = phraseRegex(WORDY), STIFF_RE = phraseRegex(STIFF);
 const REDUNDANT_MAP = Object.fromEntries(REDUNDANT), LONG_MAP = Object.fromEntries(LONGWINDED), HEARD_MAP = Object.fromEntries(MISHEARD);
 const REDUNDANT_RE = phraseRegex(REDUNDANT_MAP), LONG_RE = phraseRegex(LONG_MAP), HEARD_RE = phraseRegex(HEARD_MAP);
 const CLICHE_RE = phraseRegex(Object.fromEntries(CLICHES.map((c) => [c, ""]))), CLAIM_RE = phraseRegex(Object.fromEntries(UNSUPPORTED.map((c) => [c, ""])));
+// one quick look for all of them, so ordinary text pays for one pattern instead of forty
+const ANY_CONTEXT = new RegExp(IN_CONTEXT.map((r) => `(?:${r[0].source})`).join("|"), "i");
 const LOOKALIKE = { а: "a", е: "e", о: "o", р: "p", с: "c", х: "x", у: "y", і: "i", ј: "j", ѕ: "s", А: "A", В: "B", Е: "E", К: "K", М: "M", Н: "H", О: "O", Р: "P", С: "C", Т: "T", Х: "X", ο: "o", α: "a", ν: "v", Α: "A", Ο: "O" };
 const fromMap = (map, m) => { const r = map[m.toLowerCase().replace(/’/g, "'")]; return r ? matchCase(m, r) : ""; };
 
@@ -167,7 +169,7 @@ export function check(text, { spelling = true, grammar = true, style = true } = 
   // the wrong word or phrase: these carry a ready fix, so they go ahead of the dictionary
   if (grammar) {
     scan(new RegExp(HEARD_RE), (m) => add(m.index, m[0].length, "grammar", "This phrase is usually written differently.", [fromMap(HEARD_MAP, m[0])]));
-    for (const [re, from, to, why] of IN_CONTEXT) scan(new RegExp(re.source, "gi"), (m) => {
+    if (ANY_CONTEXT.test(text)) for (const [re, from, to, why] of IN_CONTEXT) scan(new RegExp(re.source, "gi"), (m) => {
       const at = m[0].toLowerCase().indexOf(from);
       if (at < 0) return;
       const lead = from.length - from.trimStart().length, word = from.trim();
