@@ -165,12 +165,14 @@ window.StudioCharacter = function (api) {
 
   function putKey(id, f, v, ease) {
     const arr = anim.keys[id] || (anim.keys[id] = []);
-    const k = arr.find(x => x.f === f);
-    if (k) { k.v = v; return k; }
-    const prev = arr.filter(x => x.f < f).pop();
+    // The keys are in frame order, so the place is found by halving and nothing is ever sorted again
+    let lo = 0, hi = arr.length;
+    if (hi && arr[hi - 1].f < f) lo = hi;
+    else while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid].f < f) lo = mid + 1; else hi = mid; }
+    if (arr[lo] && arr[lo].f === f) { arr[lo].v = v; return arr[lo]; }
+    const prev = arr[lo - 1];
     const n = { f, v, ease: ease || (prev && prev.ease) || 'smooth' };
-    arr.push(n);
-    arr.sort((a, b) => a.f - b.f);
+    arr.splice(lo, 0, n);
     return n;
   }
   // The three axes of a joint are keyed together, or they would blend from different frames
@@ -864,7 +866,7 @@ window.StudioCharacter = function (api) {
 
   function drawOverlay() {
     record();
-    const w = viewportContainer.clientWidth, h = viewportContainer.clientHeight, dpr = window.devicePixelRatio || 1;
+    const w = viewportContainer.clientWidth, h = viewportContainer.clientHeight, dpr = window.Guard && window.Guard.light() ? 1 : window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
     const x = cv.getContext('2d');
     x.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -1,4 +1,4 @@
-/* 600 ready-made scenes for MosaicScope Studio, a mash-up generator, and a box for typing your own words.
+/* 800 ready-made scenes for MosaicScope Studio, a mash-up generator, and a box for typing your own words.
    Each scene is put together from a theme: its place, people, moves, lines, light and things. The same number
    always gives the same scene, and no two have the same name or the same set of lines. */
 window.StudioPresets = (function () {
@@ -75,12 +75,27 @@ window.StudioPresets = (function () {
   const WORLDS = ['Living room', 'Kitchen', 'Bedroom', 'Classroom', 'Office', 'Park', 'Forest', 'City street', 'Beach', 'Snowy village', 'Theatre stage', 'Music video', 'Castle', "Wizard's den", 'Space station', 'Moon base', 'Farm', 'Birthday party', 'Film studio'];
   const LIGHTS = [['studio', 1.3, '#ffffff'], ['sunset', 1.8, '#ffb070'], ['night', 0.8, '#9fb8ff'], ['sky', 2.2, '#fff4de'], ['studio', 1.1, '#ffd0f0'], ['sunset', 1.0, '#c8a0ff']];
   const ACTS = ['idle', 'chat', 'dance', 'twist', 'wave', 'clap', 'cheer', 'nod', 'shake', 'jump', 'punch', 'kick', 'walk', 'run', 'sneak', 'zombie'];
-  const COUNT = 600, per = Math.ceil(COUNT / THEMES.length), made = new Map();
+  // The first 600 are put together from the themes above; the ones after that were each written by hand (presets2.js)
+  const BASE = 600, BOOK = [];
+  { let head = null; (window.StudioPresetBook || '').trim().split('\n').forEach((line) => {
+    if (!line.trim()) return;
+    if (line[0] === '@') { const [name, acts, music, style, feels] = line.slice(1).split('|'); head = { name, acts: acts.split(','), music, style, feels: feels.split(' ') }; return; }
+    const [title, world, things, ...said] = line.split('|'); BOOK.push({ head, title, world, things: things.split('+'), said });
+  }); }
+  const COUNT = BASE + BOOK.length, made = new Map(), GENRES = [...THEMES.map(t => t.name), ...new Set(BOOK.map(b => b.head.name))];
 
   // The people: 360 faces in groups of 30; the third group are children, who stay out of scenes with weapons
   const person = (i, k, grown) => { let n = Math.floor(rnd(i, k) * 360); if (grown && Math.floor(n / 30) === 2) n = (n + 30) % 360; return n; };
   function scene(i) {
     if (made.has(i)) return made.get(i);
+    if (i >= BASE) {
+      const b = BOOK[i - BASE], h = b.head, two = (i - BASE) % 7 !== 6;
+      const out = { name: b.title, theme: h.name, n: i, world: b.world, who: two ? [person(i, 7), person(i, 8)] : [person(i, 7)], act: [h.acts[i % h.acts.length], h.acts[(i + 1) % h.acts.length]], music: h.music, style: h.style,
+        lines: b.said.map((text, k) => [two ? k % 2 : 0, text, h.feels[Math.floor(rnd(i, k + 2) * h.feels.length)]]), title: b.title,
+        light: rnd(i, 9) < 0.35 ? LIGHTS[Math.floor(rnd(i, 10) * LIGHTS.length)] : null, things: b.things.slice(), props: [], eyes: 0 };
+      made.set(i, out);
+      return out;
+    }
     const t = THEMES[i % THEMES.length], n = Math.floor(i / THEMES.length), two = rnd(i, 1) > 0.3, q = (n * 5 + i) % 216;
     const name = t.adj[n % 8] + ' ' + t.noun[(n * 3 + Math.floor(n / 8)) % 8];
     const lines = [t.a[q % 6], t.b[Math.floor(q / 6) % 6], t.c[Math.floor(q / 36) % 6]].map((text, k) => [two ? k % 2 : 0, text, t.feels[Math.floor(rnd(i, k + 2) * t.feels.length)]]);
@@ -116,14 +131,14 @@ window.StudioPresets = (function () {
     return { d, body };
   }
   function panel(api) {
-    const list = dialog('sceneDialog', '600 scenes'), words = dialog('wordsDialog', 'Your own words');
+    const list = dialog('sceneDialog', COUNT + ' scenes'), words = dialog('wordsDialog', 'Your own words');
     let theme = 'All', find = '', page = 0;
     const search = el('input', 'field'), chips = el('div', 'chips'), grid = el('div', 'bigbox-grid'), pager = el('div', 'row'), where = el('span', 'hint');
     search.placeholder = 'Search the scenes'; search.setAttribute('aria-label', 'Search the scenes'); search.addEventListener('input', () => { find = search.value.trim().toLowerCase(); page = 0; fill(); });
     const play = async (I) => { list.d.close(); await api.start(I); };
     list.body.append(search, chips, grid, pager);
     function fill() {
-      chips.replaceChildren(...['All', ...THEMES.map(t => t.name)].map(n => { const b = button(n, () => { theme = n; page = 0; fill(); }); b.setAttribute('aria-pressed', n === theme); return b; }));
+      chips.replaceChildren(...['All', ...GENRES].map(n => { const b = button(n, () => { theme = n; page = 0; fill(); }); b.setAttribute('aria-pressed', n === theme); return b; }));
       const all = Array.from({ length: COUNT }, (_, i) => scene(i)).filter(s => (theme === 'All' || s.theme === theme) && (!find || (s.name + ' ' + s.theme + ' ' + s.world + ' ' + s.lines.map(l => l[1]).join(' ')).toLowerCase().includes(find)));
       const pages = Math.max(1, Math.ceil(all.length / 30)); page = Math.min(page, pages - 1);
       grid.replaceChildren(...all.slice(page * 30, page * 30 + 30).map(s => { const b = button('', () => play(s), 'card'); b.append(el('strong', '', s.name), el('span', '', s.theme + ' · ' + s.world), el('span', '', '“' + s.lines[0][1] + '”')); return b; }));
@@ -149,7 +164,7 @@ window.StudioPresets = (function () {
       words.d.showModal();
     }
     const box = el('div', 'stack'), mine = button('Type your own words', editWords, 'btn block');
-    box.append(button('600 more scenes', () => { fill(); list.d.showModal(); }, 'btn primary block'), button('Mash-up generator', () => api.start(mash()), 'btn block'), mine);
+    box.append(button(COUNT + ' more scenes', () => { fill(); list.d.showModal(); }, 'btn primary block'), button('Mash-up generator', () => api.start(mash()), 'btn block'), mine);
     document.getElementById('startList').after(box);
     return { editWords, open: () => { fill(); list.d.showModal(); } };
   }

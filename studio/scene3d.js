@@ -122,7 +122,7 @@ window.StudioScene3D = function (api) {
           const t = i / 64 * Math.PI * 2, r = a.clone().multiplyScalar(Math.cos(t)).addScaledVector(b, Math.sin(t));
           pts.push(Object.assign(toScreen(o.clone().addScaledVector(r, len)), { front: r.dot(look) > -0.05 }));
         }
-        parts.push({ k, pts });
+        parts.push({ k, pts, edge: Math.abs(v.dot(look)) < 0.15 });
       } else parts.push({ k, end: toScreen(o.clone().addScaledVector(v, len)) });
     });
     return { c, parts };
@@ -132,15 +132,18 @@ window.StudioScene3D = function (api) {
     return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
   };
   function hitGizmo(p, touch) {
-    const e = sel3D(), g = e && !e.hide && !(e.kind === 'light' && mode === 'size') ? gizmo(e) : null;
+    const e = sel3D(), g = e && !e.hide && !e.lock && mode !== 'pose' && !(e.kind === 'light' && mode === 'size') ? gizmo(e) : null;
     if (!g) return null;
     const reach = touch ? 22 : 9;
     if (mode !== 'turn' && Math.hypot(p.x - g.c.x, p.y - g.c.y) < reach + 3) return 'free';
     let best = null, near = reach;
     g.parts.forEach(q => {
       let d = 1e9;
+      // A ring seen edge-on lies straight across the thing itself; dragging there should carry the thing instead
+      if (q.edge && !touch) return;
       if (q.pts) q.pts.forEach((s, i) => { if (i && s.front) d = Math.min(d, toSeg(p, q.pts[i - 1], s)); });
-      else if (Math.hypot(q.end.x - g.c.x, q.end.y - g.c.y) > 12) d = toSeg(p, g.c, q.end);
+      // Only the outer part of a stick grabs, so pressing on the thing itself carries it
+      else { const dx = q.end.x - g.c.x, dy = q.end.y - g.c.y, l = Math.hypot(dx, dy); if (l > 12) d = toSeg(p, { x: g.c.x + dx * 0.62, y: g.c.y + dy * 0.62 }, { x: q.end.x + dx / l * 16, y: q.end.y + dy / l * 16 }); }
       if (d < near) { near = d; best = q.k; }
     });
     return best;
@@ -151,6 +154,7 @@ window.StudioScene3D = function (api) {
   function begin(kind, axis, p, modal) {
     const e = sel3D();
     if (!e) return;
+    if (e.lock) { api.showToast(e.name + ' is locked. Press Unlock to change it.'); return; }
     const T = three();
     mode = kind;
     api.place3D(api.ensureRenderer3D(), aspect());
@@ -182,8 +186,13 @@ window.StudioScene3D = function (api) {
         const v = axisVec(e, ax), a = alongAxis(op.p0, op.o, v), b = alongAxis(op.p, op.o, v);
         d.copy(v).multiplyScalar(num !== null ? num : round(a === null || b === null ? 0 : b - a, 0.1));
       } else if (num !== null) d.x = num;
-      else { d.copy(onView(op.p, op.o)).sub(onView(op.p0, op.o)); AXES.forEach(k => { d[k] = round(d[k], 0.1); }); }
+      else { d.copy(onView(op.p, op.o)).sub(onView(op.p0, op.o)).addScaledVector(op.look, op.depth || 0); AXES.forEach(k => { d[k] = round(d[k], 0.1); }); }
       e.px += d.x / (HALF_H * aspect()); e.py += d.y / HALF_H; e.pz += d.z / HALF_H;
+    } else if (mode === 'turn' && op.direct) {
+      // Dragged by the body: sideways spins it, up and down tips it
+      const right = new T.Vector3(1, 0, 0).applyQuaternion(camera().quaternion), spin = round((op.p.x - op.p0.x) * 0.6, 15), tipBy = round((op.p.y - op.p0.y) * 0.6, 15);
+      const q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), spin * RAD).premultiply(new T.Quaternion().setFromAxisAngle(right, tipBy * RAD)).multiply(op.q0), r = new T.Euler().setFromQuaternion(q, 'XYZ');
+      e.rx = near360(r.x / RAD, f.rx); e.ry = near360(r.y / RAD, f.ry); e.rz = near360(r.z / RAD, f.rz);
     } else if (mode === 'turn') {
       const v = ax ? axisVec(e, ax) : op.look.clone().negate(), a = Math.atan2(op.p.y - op.c.y, op.p.x - op.c.x);
       let step = a - op.a0 - op.last;
@@ -195,8 +204,9 @@ window.StudioScene3D = function (api) {
       e.rx = near360(r.x / RAD, f.rx); e.ry = near360(r.y / RAD, f.ry); e.rz = near360(r.z / RAD, f.rz);
     } else {
       const d0 = Math.max(12, Math.hypot(op.p0.x - op.c.x, op.p0.y - op.c.y));
-      let k = Math.hypot(op.p.x - op.c.x, op.p.y - op.c.y) / d0;
-      if (ax && !op.modal) { const v = axisVec(e, ax), a = alongAxis(op.p0, op.o, v), b = alongAxis(op.p, op.o, v); if (a !== null && b !== null && Math.abs(a) > 1e-4) k = b / a; }
+      // From the middle dot or the thing itself, up makes it bigger and down smaller, at a steady rate
+      let k = op.direct || (op.axis === 'free' && !op.modal) ? Math.exp((op.p0.y - op.p.y) / 160) : Math.hypot(op.p.x - op.c.x, op.p.y - op.c.y) / d0;
+      if (ax && !op.modal) { const v = axisVec(e, ax), a = alongAxis(op.p0, op.o, v), b = alongAxis(op.p, op.o, v); if (a !== null && b !== null && Math.abs(a) > 1e-4) k = Math.max(0.15, b / a); }
       k = clamp(num !== null ? num : round(k, 0.1), 0.01, 100);
       if (ax) e['s' + ax] = clamp(f['s' + ax] * k, 0.01, 100); else e.s = clamp(f.s * k, 0.01, 100);
     }
@@ -206,6 +216,7 @@ window.StudioScene3D = function (api) {
   function finish(keep) {
     if (!op) return;
     if (!keep) FIELDS.forEach(k => { op.e[k] = op.from[k]; });
+    if (op.back) { mode = op.back; syncModes(); }
     op = null;
     tip('');
     done();
@@ -235,7 +246,7 @@ window.StudioScene3D = function (api) {
     x.moveTo(s.x, s.y); x.lineTo(e.x, e.y);
   }
   function drawOverlay() {
-    const w = viewportContainer.clientWidth, h = viewportContainer.clientHeight, dpr = window.devicePixelRatio || 1, on = active();
+    const w = viewportContainer.clientWidth, h = viewportContainer.clientHeight, dpr = window.Guard && window.Guard.light() ? 1 : window.devicePixelRatio || 1, on = active();
     $('bar3D').classList.toggle('hidden', !on || !state.objs3D.length);
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
     const x = cv.getContext('2d');
@@ -267,7 +278,8 @@ window.StudioScene3D = function (api) {
       stroke(e.color, 2);
       x.beginPath(); x.arc(s.x, s.y, 7, 0, 7); x.fillStyle = e.color; x.fill(); stroke(e.id === state.sel3D ? '#fff' : '#ddd', 1.5);
     });
-    const e = sel3D(), g = e && !e.hide && !(e.kind === 'light' && mode === 'size') ? gizmo(e) : null;
+    drawJoints(x);
+    const e = sel3D(), g = e && !e.hide && !e.lock && mode !== 'pose' && !(e.kind === 'light' && mode === 'size') ? gizmo(e) : null;
     if (g) {
       const lit = op ? op.axis : hover;
       g.parts.forEach(q => {
@@ -298,6 +310,89 @@ window.StudioScene3D = function (api) {
     });
   }
 
+  /* ---------------------------------------------------------------- DRAGGING THINGS AND POSING THEM */
+  // How many bones bend when a joint is pulled
+  const BEND = { LHand: 2, RHand: 2, LFoot: 2, RFoot: 2, LFore: 1, RFore: 1, LShin: 1, RShin: 1, head: 1, neck: 1, chest: 1 };
+  let limb = null;
+  const scenery = (e) => !!(e.set && api.set().isBack && api.set().isBack(e));
+  const v3 = (b) => new (three().Vector3)().setFromMatrixPosition(b.matrixWorld);
+  function joints(e) {
+    const bones = e && e.kind === 'model' && !e.hide && !e.lock ? api.pose.bones(e) : [];
+    if (!bones.length) return [];
+    e.root.updateMatrixWorld(true);
+    const named = bones.filter(b => BEND[b.userData.role]);
+    return (named.length >= 4 ? named : bones.filter(b => b.parent && b.parent.isBone).slice(0, 80)).map(b => ({ b, at: v3(b) })).filter(j => inFront(j.at)).map(j => ({ ...j, s: toScreen(j.at) }));
+  }
+  function drawJoints(x) {
+    if (mode !== 'pose') return;
+    joints(sel3D()).forEach(j => {
+      x.beginPath(); x.arc(j.s.x, j.s.y, 7, 0, 7); x.fillStyle = limb && limb.b === j.b ? '#fff36b' : '#ffffff'; x.fill(); x.lineWidth = 2; x.strokeStyle = 'rgba(0,0,0,0.7)'; x.stroke();
+    });
+  }
+  function grabJoint(p, touch) {
+    let best = null, near = touch ? 24 : 13;
+    joints(sel3D()).forEach(j => { const d = Math.hypot(j.s.x - p.x, j.s.y - p.y); if (d < near) { near = d; best = j; } });
+    if (!best) return false;
+    const look = camera().getWorldDirection(new (three().Vector3)());
+    limb = { e: sel3D(), b: best.b, look, at: best.at.clone(), from: onPlane(p, best.at, look), moved: false };
+    drawOverlay();
+    return true;
+  }
+  const onPlane = (p, o, look) => { const T = three(); return rayAt(p).ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(look, o), new T.Vector3()) || o.clone(); };
+  function pullJoint(p) {
+    const to = onPlane(p, limb.at, limb.look).sub(limb.from).add(limb.at);
+    limb.moved = true;
+    api.pose.pull(limb.e, limb.b, to, BEND[limb.b.userData.role] || 2);
+    soon();
+  }
+  // Grabbing something by its body
+  function carry(e, p) {
+    const was = mode;
+    state.sel3D = e.id;
+    api.refresh3DPanel();
+    begin(was === 'pose' ? 'move' : e.kind === 'light' ? 'move' : was, 'free', p, false);
+    if (!op) return;
+    op.direct = true; op.depth = 0;
+    if (was !== op.back) op.back = was;
+  }
+
+  /* What you can do to the thing you have picked */
+  function floorIt() {
+    const e = sel3D();
+    if (!e || e.lock) return;
+    const T = three();
+    api.place3D(api.ensureRenderer3D(), aspect());
+    e.root.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(e.root, true);
+    if (box.isEmpty()) return;
+    // the floor is the one the grid shows
+    e.py = +(e.py + ((state.shadow3.on === 'floor' ? state.shadow3.pos : -0.5) - box.min.y) / HALF_H).toFixed(4);
+    done();
+  }
+  function faceMe() {
+    const e = sel3D();
+    if (!e || e.lock) return;
+    const c = camera().position, o = e.root.position;
+    e.ry = +(Math.atan2(c.x - o.x, c.z - o.z) / RAD).toFixed(2); e.rx = 0; e.rz = 0;
+    done();
+  }
+  function lock() {
+    const e = sel3D();
+    if (!e) return;
+    if (e.lock) delete e.lock; else e.lock = true;
+    done(); syncTools();
+  }
+  function syncTools() {
+    const e = sel3D(), box = $('bar3DSel');
+    box.classList.toggle('hidden', !e);
+    if (e) { $('btnLock3D').textContent = e.lock ? 'Unlock' : 'Lock'; $('btnLock3D').setAttribute('aria-pressed', !!e.lock); }
+  }
+  $('btnFloor3D').addEventListener('click', floorIt);
+  $('btnFace3D').addEventListener('click', faceMe);
+  $('btnLock3D').addEventListener('click', lock);
+  $('btnCopy3D').addEventListener('click', () => duplicate());
+  $('btnBin3D').addEventListener('click', () => { const e = sel3D(); if (e && !e.lock) { api.remove3D(); api.commitSoon(); } });
+
   /* ---------------------------------------------------------------- POINTER */
   let nav = null, partDrag = false;
   const partAt = (p) => { const e = sel3D(); return e && (e.parts || e.head) ? rayAt(p).intersectObject(e.root, true)[0] : null; };
@@ -317,15 +412,21 @@ window.StudioScene3D = function (api) {
     if (ev.button === 0 && api.sculpt().on && api.sculpt().down(p, ev)) return;
     if (ev.button === 0 && api.physics().poking && api.physics().pokeDown(partAt(p), api.ensureRenderer3D().camera)) return;
     if (ev.button === 0 && !ev.shiftKey && api.faceParts().editing() && api.faceParts().grab(partAt(p))) { partDrag = true; return; }
-    const h = ev.button === 0 && !ev.shiftKey ? hitGizmo(p, ev.pointerType === 'touch') : null;
-    if (h) begin(mode, h, p, false);
-    else if (ev.button === 0 && !ev.shiftKey && !api.sculpt().on && !api.faceParts().editing() && api.set().grab(p)) return;
-    else nav = { x: p.x, y: p.y, p0: p, id: ev.pointerId, moved: false, pan: ev.shiftKey || ev.button === 2, click: ev.button === 0 };
+    const plain = ev.button === 0 && !ev.shiftKey && !ev.altKey, touch = ev.pointerType === 'touch';
+    const h = plain ? hitGizmo(p, touch) : null;
+    if (h) { begin(mode, h, p, false); return; }
+    const free = plain && !api.sculpt().on && !api.faceParts().editing();
+    if (free && mode === 'pose' && grabJoint(p, touch)) return;
+    const under = free ? pick(p) : null;
+    if (under && mode === 'move' && !under.lock && api.set().grab(p)) return;
+    // Pressing on a thing and dragging moves it; dragging empty space looks around (Alt does that from anywhere)
+    nav = { x: p.x, y: p.y, p0: p, id: ev.pointerId, moved: false, pan: ev.shiftKey || ev.button === 2, click: ev.button === 0, grab: under && !under.lock && !scenery(under) ? under : null };
   }, true);
   window.addEventListener('pointermove', (ev) => {
     if (active() && api.sculpt().on && api.sculpt().move(local(ev))) return;
     if (api.physics().pokeMove(rayAt(local(ev)).ray)) return;
     if (partDrag) { api.faceParts().dragTo(rayAt(local(ev)).ray); return; }
+    if (limb) { pullJoint(local(ev)); return; }
     if (!op && !nav && !api.set().holding) {
       if (active() && ev.pointerType === 'mouse' && viewportContainer.contains(ev.target)) { const h = hitGizmo(local(ev)); if (h !== hover) { hover = h; drawOverlay(); viewportContainer.style.cursor = h ? 'pointer' : 'default'; } }
       return;
@@ -336,6 +437,7 @@ window.StudioScene3D = function (api) {
     if (ev.pointerId !== nav.id) return;
     if (!nav.moved && Math.hypot(p.x - nav.p0.x, p.y - nav.p0.y) < 4) return;
     nav.moved = true;
+    if (nav.grab) { const g = nav; nav = null; carry(g.grab, g.p0); if (op) { op.p = p; apply(ev.ctrlKey || $('chkSnap3D').checked); } return; }
     if (nav.pan) pan(p.x - nav.x, p.y - nav.y); else orbit(p.x - nav.x, p.y - nav.y);
     nav.x = p.x; nav.y = p.y;
   }, true);
@@ -345,6 +447,7 @@ window.StudioScene3D = function (api) {
     if (api.sculpt().up()) return;
     if (api.physics().pokeUp()) return;
     if (partDrag) { partDrag = false; api.commitSoon(); return; }
+    if (limb) { const l = limb; limb = null; if (l.moved) api.pose.done(); drawOverlay(); return; }
     if (op && !op.modal) { finish(ev.type === 'pointerup'); return; }
     if (!nav || ev.pointerId !== nav.id) return;
     const n = nav;
@@ -364,6 +467,8 @@ window.StudioScene3D = function (api) {
     if (!active() || !state.objs3D.length || ev.ctrlKey || ev.metaKey) return; // Ctrl + wheel still zooms the photo
     ev.preventDefault();
     ev.stopImmediatePropagation();
+    // While carrying something, the wheel pushes it further away or pulls it closer
+    if (op && op.direct && mode === 'move') { op.depth += -clamp(ev.deltaY, -120, 120) * 0.002; apply(); return; }
     dolly(Math.exp(-clamp(ev.deltaY, -120, 120) * 0.0015));
     api.commitSoon();
   }, { capture: true, passive: false });
@@ -494,9 +599,11 @@ window.StudioScene3D = function (api) {
   }
 
   /* ---------------------------------------------------------------- UNDO */
-  const KEEP = [...FIELDS, 'name', 'set', 'world', 'starter', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts', 'head', 'body', 'soft', 'fx', 'phys', 'shape', 'talks', 'voice', 'voicePitch', 'vox', 'song', 'cast'];
+  const KEEP = [...FIELDS, 'lock', 'name', 'set', 'world', 'starter', 'look', 'rough', 'color', 'depth', 'hide', 'power', 'cone', 'parts', 'head', 'body', 'soft', 'fx', 'phys', 'shape', 'talks', 'voice', 'voicePitch', 'vox', 'song', 'cast'];
+  // How each skeleton is bent, so undo and saved projects remember a pose. Nothing is kept for one standing at rest.
+  const poseOf = (e) => { const p = (e.bones || []).map(b => { const f = b.userData.fk; return f && Math.hypot(f.x, f.y, f.z) > 0.05 ? [f.x, f.y, f.z].map(v => Math.round(v * 100) / 100) : 0; }); return p.some(Boolean) ? p : null; };
   function snapshot() {
-    return { objs: state.objs3D.slice(), data: { list: state.objs3D.map(e => [e.id, ...KEEP.map(k => e[k])]), cam: { ...cam }, light: { ...state.light3 }, shadow: { ...state.shadow3 }, shots: shots() } };
+    return { objs: state.objs3D.slice(), data: { poses: state.objs3D.map(poseOf), list: state.objs3D.map(e => [e.id, ...KEEP.map(k => e[k])]), cam: { ...cam }, light: { ...state.light3 }, shadow: { ...state.shadow3 }, shots: shots() } };
   }
   function restore(objs, d) {
     if (objs.length || state.objs3D.length) {
@@ -509,6 +616,8 @@ window.StudioScene3D = function (api) {
       const was = [e.look, e.rough, e.color, JSON.stringify(e.fx)].join(), deep = e.depth;
       KEEP.forEach((k, j) => { const v = d.list[i][j + 1]; if (v === null || v === undefined) delete e[k]; else e[k] = v; });
       if (e.kind === 'light') return;
+      const pose = d.poses && d.poses[i];
+      if (d.poses && (pose || poseOf(e))) api.pose.set(e, pose);
       if (e.kind === 'text' && e.depth !== deep) api.rebuild3DText(e);
       if ([e.look, e.rough, e.color, JSON.stringify(e.fx)].join() !== was) { if (e.kind === 'text') { const m = e.root.children[0]; (m.userData.origMat || m.material).color.set(e.color); } api.applyLook(e); }
     });
@@ -534,6 +643,7 @@ window.StudioScene3D = function (api) {
     document.querySelectorAll('[data-mode3d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode3d === mode));
   }
   function syncPanel() {
+    syncTools();
     Object.keys(SLIDERS).forEach(k => { const v = SLIDERS[k][0](), s = $('param-' + k); if (document.activeElement !== s || nav || op) s.value = v; $('val-' + k).textContent = k === 'camClose' ? num(Math.pow(2, v)) + '×' : Math.round(v * 10) / 10; });
     document.querySelectorAll('[data-lens]').forEach(b => b.setAttribute('aria-pressed', Math.round(cam.lens) === +b.dataset.lens));
     $('btnTrace').setAttribute('aria-pressed', $('chkPT').checked);
@@ -549,7 +659,7 @@ window.StudioScene3D = function (api) {
     if (light) $('light3DColor').value = e.color;
     [['rotX', e.rx], ['rotY', e.ry], ['rotZ', e.rz], ['s3', e.s], ['px3', e.px], ['py3', e.py], ['pz3', e.pz], ['sx3', e.sx], ['sy3', e.sy], ['sz3', e.sz]].forEach(([k, v]) => { const s = $('param-' + k); if (document.activeElement !== s || nav || op) s.value = v; $('val-' + k).textContent = num(v); });
   }
-  document.querySelectorAll('[data-mode3d]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode3d; hover = null; syncModes(); drawOverlay(); }));
+  document.querySelectorAll('[data-mode3d]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode3d; hover = null; syncModes(); if (mode === 'pose') { const e = sel3D(); tip(e && joints(e).length ? 'Drag a white dot to bend that part. Drag anywhere else on the model to move all of it.' : 'Pick a character first, then drag the white dots to pose it.'); clearTimeout(tipTimer); tipTimer = setTimeout(() => tip(''), 6000); } drawOverlay(); }));
   document.querySelectorAll('[data-view3d]').forEach(b => b.addEventListener('click', () => view(b.dataset.view3d)));
   document.querySelectorAll('[data-lens]').forEach(b => b.addEventListener('click', () => { setLens(+b.dataset.lens); done(); }));
   document.querySelectorAll('[data-shape]').forEach(b => b.addEventListener('click', () => addShape(b.dataset.shape)));
@@ -583,5 +693,5 @@ window.StudioScene3D = function (api) {
   $('btnCamCut').addEventListener('click', () => key(true));
   syncModes();
 
-  return { pick, soon, lightEntry, duplicate, rayAt, toScreen, worldPerPixel, copies, drawOverlay, syncPanel, placeLight, snapshot, restore, get busy() { return !!(op || nav); }, cancel: () => { if (op) finish(false); nav = null; hover = null; tip(''); } };
+  return { pick, soon, lightEntry, duplicate, rayAt, toScreen, worldPerPixel, copies, drawOverlay, syncPanel, placeLight, snapshot, restore, get busy() { return !!(op || nav || limb); }, cancel: () => { if (op) finish(false); nav = null; limb = null; hover = null; tip(''); }, joints: () => joints(sel3D()).map(j => ({ role: j.b.userData.role || j.b.name, x: j.s.x, y: j.s.y })) };
 };

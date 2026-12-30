@@ -472,48 +472,6 @@ label{display:grid;gap:4px}textarea,select{width:100%;min-height:44px;padding:8p
   }
   $('zineFill').addEventListener('click', () => { playful(); done(); const n = mag().pages.filter(p => p.fun).length; api.showToast(n ? n + (n === 1 ? ' page has a game now' : ' pages have games now') : 'Add more pages first. The cover has no game.'); });
 
-  /* ================================================================ ONE SENTENCE START
-     Looks for words it knows. It is a list, not an AI: the stories are still the example ones. */
-  const KNOW = {
-    Fashion: 'fashion clothes clothing outfit style dress sewing thrift vintage shoes sneakers', Food: 'food cook cooking recipe recipes dinner kitchen bake baking cake pizza ramen soup coffee eat eating', Travel: 'travel trip trips road holiday train journey abroad map backpacking', Music: 'music band bands song songs album punk rap jazz gig guitar dj vinyl concert', Sport: 'sport sports football soccer basketball running skate skateboarding surf cycling boxing team gym', Tech: 'tech computer computers code coding robot robots gadget gadgets internet ai app apps', Nature: 'nature bird birds animal animals garden gardening cat cats dog dogs pet pets insects mushrooms flowers', Games: 'game games gaming arcade chess console pixel', Home: 'home house room interior furniture plants decor flat', Cars: 'car cars motor motorbike engine drift garage truck',
-    Utopia: 'utopia paradise community neighbours neighbors kindness better', 'New planet': 'space planet planets mars moon star stars alien aliens universe rocket galaxy', 'Solar age': 'solar sun energy power electricity', 'Wild Earth': 'wild forest forests river rivers climate rewilding wolves trees mountain mountains', 'Ocean reborn': 'ocean sea whale whales fish reef beach coral waves', 'Revolution of love': 'love revolution protest heart rights justice romance queer pride', 'City of the future': 'city cities street streets roof roofs rooftops building buildings architecture urban', Dreams: 'dream dreams sleep night surreal strange weird magic ghost ghosts', 'One world': 'world peace borders language languages culture cultures migration', Superhuman: 'body human strong mind health superhuman hero heroes', 'Immortal art': 'art artist artists paint painting drawing museum poetry poem poems photography', 'Free time': 'time work lazy rest slow boredom hobby hobbies weekend', 'Forever young': 'old age young grandma grandpa grandmother grandfather family childhood kids memories', 'After the storm': 'storm hope sad grief healing recovery rebuild'
-  };
-  const MOOD = [['dark night gothic moody goth', 'Night'], ['neon cyber cyberpunk electric glowing', 'Electric', 'Neon'], ['pink soft romantic sweet cute', 'Rose light'], ['gold golden luxury rich', 'Gold leaf'], ['minimal clean simple plain', 'Mono'], ['punk loud angry messy', 'Banner', 'Loud speech'], ['dreamy purple magical', 'Dream'], ['green fresh', 'Eden'], ['blue calm quiet', 'Open sky'], ['typewriter diy homemade', 'Chalk', 'Typed'], ['happy funny silly playful colourful colorful', 'Candy']];
-  const small = 'a an the my our your his her their of and in on for to with about some'.split(' ');
-  function understand(said) {
-    const s = oneLine(said), has = s.toLowerCase().split(/[^a-z0-9']+/).filter(Boolean);
-    const hits = (list) => list.split(' ').filter(w => has.includes(w)).length;
-    // The first thing named is the subject, so it counts most. After that, more matching words win
-    const lead = s.toLowerCase().replace(/^.*?zine\b/, '').split(/ (?:and|with|in|for|but) |[,;.]/)[0].split(/[^a-z0-9']+/);
-    let topic = '', best = 0;
-    Object.keys(KNOW).forEach(k => { const l = KNOW[k].split(' '), first = has.findIndex(w => l.includes(w)), n = D.TOPICS[k] && first >= 0 ? hits(KNOW[k]) + (lead.some(w => l.includes(w)) ? 3 : 0) + 1 - first / 100 : 0; if (n > best) { best = n; topic = k; } });
-    let look = null; MOOD.forEach(q => { if (!look && hits(q[0])) look = q; });
-    const count = s.match(/\b(\d{1,2})[ -]?pages?\b/i);
-    let about = s.replace(/[,.]?\s*\b(with )?\d{1,2}[ -]?pages?\b/i, '').replace(/^.*?\b(maga)?zine\b\s*(that is |that's )?(about|on|for|of)?\s*/i, '').replace(/^(about|on)\s+/i, '').replace(/[.!?,\s]+$/, '') || s;
-    const w = about.split(' '), first = about.split(/\s+(?:and|with|where|who|that|in|for|but)\s+|[,;:.]/i)[0].split(' ').slice(0, 4);
-    while (first.length > 1 && small.includes(first[0].toLowerCase()) && first[0].toLowerCase() !== 'my') first.shift();
-    while (first.length > 1 && small.includes(first[first.length - 1].toLowerCase())) first.pop();
-    const cap = (q) => q.charAt(0).toUpperCase() + q.slice(1);
-    let head = w.slice(0, 6); while (head.length > 1 && small.includes(head[head.length - 1].toLowerCase())) head.pop();
-    return { topic, look, pages: count ? Math.max(2, Math.min(12, +count[1])) : 12, name: first.map(q => small.includes(q.toLowerCase()) && q.toLowerCase() !== 'my' ? q : cap(q)).join(' ').slice(0, 28).trim(), head: cap(head.join(' ')).slice(0, 48), about: cap(about) };
-  }
-  async function make() {
-    const said = $('zineSay').value, out = $('zineHeard');
-    if (!oneLine(said)) { out.textContent = 'Write what it is about first.'; $('zineSay').focus(); return; }
-    const u = understand(said), topic = u.topic || pick(['Dreams', 'Utopia', 'Free time', 'Immortal art']);
-    await M.loadFonts();
-    M.start(topic, u.pages);
-    const m = mag(), c = m.pages[0];
-    m.words.masthead = u.name; m.named = true;
-    c.words.headline = u.head === u.name ? D.TOPICS[topic].head : u.head;
-    c.words.deck = u.about;
-    if (u.look) { const p = D.PALETTES.find(q => q[0] === u.look[1]), f = u.look[2] && D.PAIRS.find(q => q[0].startsWith(u.look[2])); if (p) m.colors = p.slice(1); if (f) { m.head = f[1]; m.body = f[2]; } }
-    M.rebuildAll(); playful(); M.go(0); done();
-    out.textContent = (u.topic ? 'Used the ' + topic + ' idea' : 'No idea matched those words, so ' + topic + ' was picked') + (u.look ? ' in ' + u.look[1] + ' colours' : '') + '. The name and cover are yours. The stories are examples to write over.';
-  }
-  $('zineMake').addEventListener('click', make);
-  $('zineSay').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); make(); } });
-
   /* ================================================================ CHECK MY ZINE */
   function problems() {
     const m = mag(), out = [], C = M.contrast;
@@ -544,5 +502,5 @@ label{display:grid;gap:4px}textarea,select{width:100%;min-height:44px;padding:8p
     const x = f.x / 100 * W, y = f.y / 100 * H, r = W * 0.028;
     c.save(); c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, q = i % 2 ? r * 0.42 : r; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fillStyle = '#ffd84a'; c.strokeStyle = '#000'; c.lineWidth = 2; c.fill(); c.stroke(); c.restore();
   }
-  return { panel, mark };
+  return { panel, mark, playful };
 };

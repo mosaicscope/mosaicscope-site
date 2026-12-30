@@ -215,7 +215,7 @@ window.StudioVoice = function (api) {
     const v = own(e), mine = ++turn, todo = (e.talks || []).filter(t => t[3]);
     if (!todo.length || v.src === 'silent') return;
     try {
-      for (const t of todo) if (!now(v, t[3])) { tell('Making the lines in this voice…'); await make(v, t[3]); }
+      if (!await window.StudioLong.each(todo, async (t) => { if (!now(v, t[3])) { tell('Making the lines in this voice…'); await make(v, t[3]); } }, 'Remaking line')) return;
     } catch (err) { tell('The voice could not be made: ' + err.message + '.'); return; }
     if (mine !== turn || !state.objs3D.includes(e)) return;
     const starts = state.objs3D.flatMap(o => (o.talks || []).map(t => t[0])).sort((a, b) => a - b), subs = (state.movie && state.movie.subs) || [];
@@ -268,13 +268,14 @@ window.StudioVoice = function (api) {
   const beats = (T) => { let t = 0; const b = 60 / T.bpm; return T.n.map(([n, d]) => { const q = { t: +(t * b).toFixed(4), d: +(d * b * 0.95).toFixed(4), n, v: 0.8 }; t += d; return q; }); };
   function invent(words) {
     // Walks up and down a scale, comes home at the end, one note for each syllable
+    words = String(words).slice(0, 600);
     const bpm = 84 + Math.floor(Math.random() * 50), b = 60 / bpm, key = 57 + Math.floor(Math.random() * 6), S = Math.random() < 0.6 ? X.SCALES.Major : X.SCALES.Minor, P = [0, 2, 4, 7, 9, 11, 12].map(i => key + S[i % 7] + 12 * Math.floor(i / 7)), sy = X.syllables(X.words(words)), out = [];
     let i = 2, t = 0; const rhythm = [[1, 0.5, 0.5, 1], [0.5, 0.5, 0.5, 0.5], [1.5, 0.5, 1, 1], [0.75, 0.25, 0.5, 0.5]][Math.floor(Math.random() * 4)];
     sy.forEach((s, k) => { const end = k === sy.length - 1, d = end ? 3 : rhythm[k % 4]; i = end ? 0 : clamp(i + Math.round((Math.random() - 0.5) * 4), 0, P.length - 1); out.push({ t: +(t * b).toFixed(4), d: +(d * b * 0.94).toFixed(4), n: P[i], v: s.nuc.s === 1 ? 0.95 : 0.7 }); t += d; });
     return { bpm, notes: out };
   }
   const songFor = (e) => e.song || (e.song = { notes: beats(TUNES.Twinkle), words: TUNES.Twinkle.words, bpm: TUNES.Twinkle.bpm, hold: false, glide: 0.05 });
-  const songLine = (s) => ({ text: s.words, notes: s.notes.map(q => ({ t: q.t, d: q.d, n: q.n, v: q.v })), hold: s.hold, glide: s.glide, mood: 'Calm' });
+  const songLine = (s) => ({ text: String(s.words).slice(0, window.StudioLong.BOX), notes: s.notes.map(q => ({ t: q.t, d: q.d, n: q.n, v: q.v })), hold: s.hold, glide: s.glide, mood: 'Calm' });
 
   /* ---------------------------------------------------------------- PLAYING LIVE
      The same voice box, running inside the sound card's own thread, so a key answers at once */
@@ -513,7 +514,8 @@ registerProcessor('vox-live', class extends AudioWorkletProcessor {
       const b = document.querySelector('[data-listen]'); if (b) b.disabled = true;
       try {
         K.stop(); await dictionary(); if (isAI(q)) K.say('Making the voice…');
-        const r = await make(q, { text: words, mood }); if (id !== pending) return;
+        // Listening plays the start of a long script; the timeline gets all of it
+        const r = await make(q, { text: window.StudioLong.lines(words).slice(0, 2).join(' '), mood }); if (id !== pending) return;
         if (isAI(q)) { got.add(q.src === 'piper' ? q.pack : q.src); }
         if (!r) { K.say('Type some words first.'); return; }
         K.redraw(); K.say(what || ''); listen(K, e, r);
@@ -565,9 +567,7 @@ registerProcessor('vox-live', class extends AudioWorkletProcessor {
     const ta = el('textarea', FIELD); ta.rows = 3; ta.value = text; ta.placeholder = 'Hello! I live in your picture.'; ta.setAttribute('aria-label', 'What ' + e.name + ' says'); ta.addEventListener('input', () => { text = ta.value; });
     const listenB = btn('Listen', () => { if (heard) hush(K); else sample(words()); }); listenB.dataset.listen = '';
     step('2. Write what to say', ta, chips('Feeling', MOODS, mood, n => { mood = n; K.redraw(); sample(words()); }), row(listenB, btn('Put on the timeline', async () => {
-      const l = words().split('\n').map(s => s.trim()).filter(Boolean);
-      try { await dictionary(); if (isAI(v)) K.say('Making the voice…'); for (const t of l) await make(v, { text: t, mood }); } catch (err) { K.say('The voice could not be made: ' + err.message + '.'); return; }
-      own(e); api.movie().speak(K, e, l, mood);
+      own(e); await api.movie().speak(K, e, words(), mood);
     }, MAIN)));
 
     // Shape

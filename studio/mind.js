@@ -9,7 +9,7 @@ window.StudioMind = function () {
     'Drive': ['drive it', 'make the car go', 'take it for a spin', 'let it rip', 'get moving in the car'],
     'Crash': ['crash it', 'smash the car up', 'wreck it', 'total the thing', 'ram it into something'],
     'Time of day': ['make it night', 'turn the lights down outside', 'i want it dark out', 'evening vibes', 'make the sun go down'],
-    'Fix my photo': ['fix my photo', 'make my picture look better', 'this pic looks bad sort it', 'clean up the image', 'do your magic on the photo', 'it looks rubbish help'],
+    'Fix my photo': ['spruce up my photo', 'touch up this picture', 'fix my photo', 'make my picture look better', 'this pic looks bad sort it', 'clean up the image', 'do your magic on the photo', 'it looks rubbish help'],
     'Look at my photo': ['what is wrong with my photo', 'how does my picture look', 'is this shot any good', 'rate my pic'],
     'Fix my film': ['fix my film', 'make my video better', 'the edit is bad sort it out', 'do your thing on the video', 'make it pop more'],
     'Review my film': ['what do you think of my video', 'is my edit any good', 'rate my film', 'give me feedback on the cut'],
@@ -47,9 +47,11 @@ window.StudioMind = function () {
   }
   let learned = []; try { learned = JSON.parse(localStorage.getItem('studioMind')) || []; } catch (e) { /* none yet */ }
   let book = null, rare = null;
+  const taught = [];
+  const also = (more) => { taught.push(...more); book = null; };
   function build() {
     const rows = []; Object.entries(KNOW).forEach(([label, list]) => list.concat(label).forEach(t => rows.push({ label, text: t })));
-    learned.forEach(r => rows.push(r));
+    taught.concat(learned).forEach(r => rows.push({ label: r.label, text: r.text }));
     const seen = new Map(); rows.forEach(r => { r.bag = bag(r.text); r.bag.forEach((v, k) => seen.set(k, (seen.get(k) || 0) + 1)); });
     // a piece that turns up everywhere says little
     rare = (k) => Math.log(1 + rows.length / (1 + (seen.get(k) || 0))); book = rows;
@@ -58,7 +60,7 @@ window.StudioMind = function () {
   // best first, one entry per thing: [{label, score}]
   function read(text) {
     if (!book) build();
-    const q = bag(text), best = new Map();
+    const q = bag(String(text).slice(0, 600)), best = new Map();
     book.forEach(r => { const s = like(q, r.bag); if (s > (best.get(r.label) || 0)) best.set(r.label, s); });
     return [...best].map(([label, score]) => ({ label, score })).sort((a, b) => b.score - a.score);
   }
@@ -68,5 +70,5 @@ window.StudioMind = function () {
     book = null;
   }
   const forget = () => { learned = []; book = null; try { localStorage.removeItem('studioMind'); } catch (e) { /* fine */ } };
-  return { read, learn, forget, known: () => learned.length };
+  return { read, learn, forget, also, known: () => learned.length };
 };
