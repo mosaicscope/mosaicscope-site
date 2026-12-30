@@ -1,8 +1,8 @@
 {
- "at": 1798579648870,
+ "at": 1798589339929,
  "totals": {
   "duplicate-code": 11,
-  "long-function": 70,
+  "long-function": 71,
   "oversized-module": 19,
   "format": 23,
   "unused-css": 1
