@@ -8,6 +8,7 @@ window.StudioEngine = function (api) {
   // The written scenes, each under the style of film it belongs to
   const BOOK = [], GENRES = []; let head = null;
   window.StudioScenes.trim().split('\n').forEach((line) => {
+    if (!line.trim()) return;
     if (line[0] === '@') { const [name, places, light, mood, acts] = line.slice(1).split('|'); head = { name, places: places.split(','), light, mood, acts: acts.split(',') }; GENRES.push(name); return; }
     const [title, place, who, a, b] = line.split('|'); BOOK.push({ head, title, place: head.places[+place], who, lines: [a, b] });
   });

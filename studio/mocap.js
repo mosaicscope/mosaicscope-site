@@ -67,7 +67,7 @@ window.StudioMocap = function (api) {
       wide: pc(two('mouthStretch') * 1.4 - g('mouthPucker') - g('mouthFunnel') * 0.6, -100), press: pc(two('mouthPress') * 1.4), puff: pc(g('cheekPuff') * 2), sneer: pc(two('noseSneer') * 1.8),
       lookx: pc((g('eyeLookOutLeft') + g('eyeLookInRight') - g('eyeLookInLeft') - g('eyeLookOutRight')) / 2 * 1.5, -100), looky: pc((two('eyeLookUp') - two('eyeLookDown')) * 1.5, -100), bare: pc(two('mouthUpperUp')),
       // what each side does beyond the two together: winks, eyes that turn in, one raised brow
-      ...(() => { const x = [g('eyeLookOutLeft') - g('eyeLookInLeft'), g('eyeLookInRight') - g('eyeLookOutRight')], y = ['Left', 'Right'].map(s => g('eyeLookUp' + s) - g('eyeLookDown' + s)), b = ['Left', 'Right'].map(s => g('eyeBlink' + s)), o = ['Left', 'Right'].map(s => g('browOuterUp' + s) - g('browDown' + s)), off = (q, i, k) => pc((q[i] - (q[0] + q[1]) / 2) * k, -100); return { lookxL: off(x, 0, 1.5), lookxR: off(x, 1, 1.5), lookyL: off(y, 0, 1.5), lookyR: off(y, 1, 1.5), blinkL: off(b, 0, 1.5), blinkR: off(b, 1, 1.5), m_frontLL: off(o, 0, 1.1), m_frontLR: off(o, 1, 1.1) }; })()
+      ...(() => { const x = [g('eyeLookOutLeft') - g('eyeLookInLeft'), g('eyeLookInRight') - g('eyeLookOutRight')], y = ['Left', 'Right'].map(s => g('eyeLookUp' + s) - g('eyeLookDown' + s)), b = ['Left', 'Right'].map(s => g('eyeBlink' + s)), o = ['Left', 'Right'].map(s => g('browOuterUp' + s) - g('browDown' + s)), off = (q, i, k) => pc((q[i] - (q[0] + q[1]) / 2) * k, -100); const sq = ['Left', 'Right'].map(s => g('eyeSquint' + s)), wd = ['Left', 'Right'].map(s => g('eyeWide' + s)); return { squintL: pc((sq[0] - 0.4) * 1.8), squintR: pc((sq[1] - 0.4) * 1.8), openL: pc((wd[0] - 0.15) * 1.5), openR: pc((wd[1] - 0.15) * 1.5), lookxL: off(x, 0, 1.5), lookxR: off(x, 1, 1.5), lookyL: off(y, 0, 1.5), lookyR: off(y, 1, 1.5), blinkL: off(b, 0, 1.5), blinkR: off(b, 1, 1.5), m_frontLL: off(o, 0, 1.1), m_frontLR: off(o, 1, 1.1) }; })()
     };
   }
   // Which of the hand shapes is closest: how straight each finger is, thumb first
@@ -83,7 +83,7 @@ window.StudioMocap = function (api) {
     const out = { F: null, face: null, head: null, hands: {} };
     const p = models.pose.detectForVideo(source, time); if (p.worldLandmarks && p.worldLandmarks[0]) out.F = body(p.worldLandmarks[0], mirror);
     const f = models.face.detectForVideo(source, time);
-    if (f.faceBlendshapes && f.faceBlendshapes[0]) { out.face = face(f.faceBlendshapes[0].categories); if (mirror) { const v = out.face; v.lookx = -v.lookx; [v.lookxL, v.lookxR] = [-v.lookxR, -v.lookxL]; ['lookyL', 'blinkL', 'm_frontLL'].forEach(k => { const o = k.slice(0, -1) + 'R'; [v[k], v[o]] = [v[o], v[k]]; }); } }
+    if (f.faceBlendshapes && f.faceBlendshapes[0]) { out.face = face(f.faceBlendshapes[0].categories); if (mirror) { const v = out.face; v.lookx = -v.lookx; [v.lookxL, v.lookxR] = [-v.lookxR, -v.lookxL]; ['lookyL', 'blinkL', 'm_frontLL', 'squintL', 'openL'].forEach(k => { const o = k.slice(0, -1) + 'R'; [v[k], v[o]] = [v[o], v[k]]; }); } }
     if (f.facialTransformationMatrixes && f.facialTransformationMatrixes[0]) {
       const m = new (T().Matrix4)().fromArray(f.facialTransformationMatrixes[0].data), e = new (T().Euler)().setFromRotationMatrix(m, 'YXZ');
       out.head = [clamp(e.x * DEG, -40, 40), clamp((mirror ? -e.y : e.y) * DEG, -60, 60), clamp((mirror ? -e.z : e.z) * DEG, -35, 35)];

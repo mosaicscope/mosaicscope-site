@@ -34,13 +34,13 @@ window.StudioCharacter = function (api) {
   const OBJ = ['rx', 'ry', 'rz', 's', 'px', 'py', 'pz', 'sx', 'sy', 'sz', 'rough'], LAMP = ['power', 'cone'];
   const TEXT = ['x', 'y', 'size', 'arc', 'warpAmt', 'reveal', 'opacity'];
   const CAM = ['az', 'tilt', 'zoom', 'x', 'y', 'z', 'roll', 'lens'];
-  const FACE = ['mouth', 'blink', 'smile', 'brow', 'expr', 'wide', 'press', 'tongue', 'puff', 'sneer', 'lookx', 'looky', 'bare', 'bite', 'lookxL', 'lookxR', 'lookyL', 'lookyR', 'blinkL', 'blinkR'], MU = window.StudioMuscles;
+  const FACE = ['mouth', 'blink', 'smile', 'brow', 'expr', 'wide', 'press', 'tongue', 'puff', 'sneer', 'lookx', 'looky', 'bare', 'bite', 'lookxL', 'lookxR', 'lookyL', 'lookyR', 'blinkL', 'blinkR', 'tongueSide', 'tongueUp', 'tongueWide', 'squintL', 'squintR', 'openL', 'openR', 'pupil'], MU = window.StudioMuscles;
   const faceIds = (e) => e.head ? FACE.concat(MU.TRACKS) : FACE;
   const NAMES = {
     rx: 'Tilt', ry: 'Turn', rz: 'Roll', s: 'Size', px: 'Left / right', py: 'Up / down', pz: 'Back / forward', sx: 'Width', sy: 'Height', sz: 'Depth', power: 'Brightness', cone: 'Beam width', lens: 'Lens', rough: 'Roughness',
     az: 'Orbit', tilt: 'Height', zoom: 'Zoom', roll: 'Roll', int: 'Brightness', el: 'Height', x: 'X', y: 'Y', z: 'Z',
     size: 'Size', arc: 'Arc', warpAmt: 'Warp', reveal: 'Letters shown', opacity: 'Opacity', strength: 'Shadow strength', pos: 'Shadow position',
-    mouth: 'Mouth open', blink: 'Blink', smile: 'Smile', brow: 'Eyebrows', expr: 'Expression', wide: 'Round / wide', press: 'Lips together', tongue: 'Tongue', puff: 'Puffed cheeks', sneer: 'Snarl', bare: 'Show the teeth', bite: 'Lip on the teeth', ...MU.LABELS, lookx: 'Eyes left / right', looky: 'Eyes up / down', lookxL: 'Left eye, left / right', lookxR: 'Right eye, left / right', lookyL: 'Left eye, up / down', lookyR: 'Right eye, up / down', blinkL: 'Left lid', blinkR: 'Right lid', filterIntensity: 'Filter'
+    mouth: 'Mouth open', blink: 'Blink', smile: 'Smile', brow: 'Eyebrows', expr: 'Expression', wide: 'Round / wide', press: 'Lips together', tongue: 'Tongue', puff: 'Puffed cheeks', sneer: 'Snarl', bare: 'Show the teeth', bite: 'Lip on the teeth', ...MU.LABELS, lookx: 'Eyes left / right', looky: 'Eyes up / down', lookxL: 'Left eye, left / right', lookxR: 'Right eye, left / right', lookyL: 'Left eye, up / down', lookyR: 'Right eye, up / down', blinkL: 'Left lid', blinkR: 'Right lid', tongueSide: 'Tongue left / right', tongueUp: 'Tongue curl up / down', tongueWide: 'Tongue wide / narrow', squintL: 'Left squint', squintR: 'Right squint', openL: 'Left eye wide', openR: 'Right eye wide', pupil: 'Pupil size', filterIntensity: 'Filter'
   };
   const objOf = (id) => state.objs3D.find(x => x.id === id.split('|')[0]);
 
@@ -714,16 +714,33 @@ window.StudioCharacter = function (api) {
   function handles() {
     if (joints) return Object.keys(joints.P).map(r => ({ id: r, at: new (three().Vector3)(joints.P[r].x, joints.P[r].y, joints.P[r].z), label: jointLabel(r) }));
     const e = rigged();
-    if (!e) return [];
+    if (!e) { const h = tab === 'face' && active(); return h && h.headRig ? faceDots(h) : []; }
     if (!e.rig) return e.bones.map((b, i) => ({ id: 'b' + i, at: wpos(b), bone: b, small: true, label: b.name }));
     const R = e.rig.roles, T = three(), out = [];
-    ROLES.forEach(r => { if (R[r] && r !== 'spine' && r !== 'chest') out.push({ id: r, at: wpos(R[r]), bone: R[r], big: /Hand|Foot|hips/.test(r), label: r === 'neck' ? 'Chest: drag to lean' : jointLabel(r) }); });
+    ROLES.forEach(r => { if (R[r]) out.push({ id: r, at: wpos(R[r]), bone: R[r], big: /Hand|Foot|hips/.test(r), label: r === 'neck' ? 'Shoulders: drag to lean' : r === 'spine' ? 'Belly: drag to bend' : r === 'chest' ? 'Chest: drag to bend' : jointLabel(r) }); });
+    if (e.headRig) { // on a small figure the face dots would sit on top of the neck and head ones
+      const f = faceDots(e); if (f.length) { const a = toScreen(f[0].at), b = toScreen(f[3].at); if (Math.hypot(a.x - b.x, a.y - b.y) > 46) out.push(...f); }
+    }
     const tip = (bone, id, v, label) => out.push({ id, bone, label, at: bone.localToWorld(bone.worldToLocal(wpos(bone)).add(v)) });
     const local = (r, x, y, z) => new T.Vector3(x, y, z).multiplyScalar(e.rig.H).applyQuaternion(e.rig.S[r].clone().invert()).divideScalar(boneScale(e, R[r]));
     tip(R.head, 'headTip', local('head', 0, 0.16, 0), 'Head: drag to tilt');
     tip(R.LFoot, 'LToe', local('LFoot', 0, -0.03, 0.12), 'Left toe');
     tip(R.RFoot, 'RToe', local('RFoot', 0, -0.03, 0.12), 'Right toe');
     return out;
+  }
+  // Dots on the face itself: drag them to work the jaw, tongue, eyes and brows by hand
+  function faceDots(e) {
+    const T = three(), h = e.headRig; if (!h || !h.group || !h.group.visible) return [];
+    h.group.updateWorldMatrix(true, false);
+    return [['jaw', 0, -0.36, 'Jaw: drag down to open'], ['tongue', 0.17, -0.1, 'Tongue: drag down to stick out, sideways to steer'], ['eyes', 0, 0.56, 'Eyes: drag to look'], ['brows', 0, 0.82, 'Brows: drag up or down']]
+      .map(([k, x, y, label]) => ({ id: 'f:' + k, face: k, small: true, label, at: h.group.localToWorld(new T.Vector3(x, h.S.lineY + y, h.lipZ)) }));
+  }
+  const FACEDRAG = { jaw: [['mouth', 0, 0.8, 0]], tongue: [['tongue', 0, 0.8, 0], ['tongueSide', 1, 0, -100]], eyes: [['lookx', 1, 0, -100], ['looky', 0, -1, -100]], brows: [['brow', 0, -1.2, -100]] };
+  function dragFace(ev, d) {
+    const vals = {}, id = d.e.id + '|f|';
+    FACEDRAG[d.face].forEach(([k, ax, ay, lo]) => { vals[id + k] = Math.round(clamp(d.base[k] + (ev.clientX - d.x0) * ax + (ev.clientY - d.y0) * ay, lo, 100)); });
+    if (d.face === 'tongue' && vals[id + 'tongue'] > 5) vals[id + 'mouth'] = Math.max(d.base.mouth, 45);
+    setMany(vals);
   }
   const boneScale = (e, b) => { const v = new (three().Vector3)(); const s = b.getWorldScale(v).x, h = e.root.getWorldScale(new (three().Vector3)()).x; return s / h || 1; };
 
@@ -771,6 +788,7 @@ window.StudioCharacter = function (api) {
       return;
     }
     const e = d.e, id = d.id, R = e.rig && e.rig.roles;
+    if (d.face) { dragFace(ev, d); state.obj3DDirty = true; return; }
     if (d.twist) { // shift-drag spins the bone around its own length
       const kid = d.bone.children.find(c => c.isBone), axis = (kid ? wpos(kid).sub(wpos(d.bone)) : new T.Vector3(0, 1, 0)).normalize();
       turnWorld(d.bone, new T.Quaternion().setFromAxisAngle(axis, (ev.clientX - d.lastX) * 0.01));
@@ -787,11 +805,12 @@ window.StudioCharacter = function (api) {
     else if (id === 'headTip') aim(R.head, d.tip(), to);
     else if (/Toe/.test(id)) aim(R[id[0] + 'Foot'], d.tip(), to);
     else if (id === 'head') { const b = R.neck || R.head.parent; if (b.isBone) aim(b, wpos(R.head), to); }
+    else if (id === 'spine' || id === 'chest') { const b = R[id], up = id === 'spine' ? R.chest : R.neck; if (b && up) aim(b, wpos(up), wpos(up).add(to.clone().sub(d.tip()).multiplyScalar(0.45))); }
     else if (id === 'neck' || /Arm/.test(id)) { const b = R.spine || R.chest; if (b) aim(b, wpos(R[id]), to); }
     state.obj3DDirty = true;
   }
 
-  const posing = () => isOpen && api.tool() === 'animate' && !anim.playing && !anim.exporting && (joints || (tab === 'pose' && rigged()));
+  const posing = () => isOpen && api.tool() === 'animate' && !anim.playing && !anim.exporting && (joints || (tab === 'pose' && rigged()) || (tab === 'face' && active() && active().headRig));
   let queued = null;
   viewportContainer.addEventListener('pointerdown', (ev) => {
     if (!posing() || ev.button !== 0 || state.spacePressed || ev.target.closest('button')) return;
@@ -800,15 +819,17 @@ window.StudioCharacter = function (api) {
     handles().forEach(h => { const s = toScreen(h.at), d = Math.hypot(s.x - x, s.y - y) - (h.big ? 4 : 0); if (d < best) { best = d; hit = h; } });
     ev.preventDefault();
     ev.stopImmediatePropagation();
-    const e = joints ? joints.e : rigged();
+    const e = joints ? joints.e : rigged() || active();
+    if (!hit && !rigged() && !joints) return;
     if (hit) {
       const p = onPlane(ev, hit.at);
       drag = { start: hit.at.clone(), grab: hit.at.clone().sub(p), id: hit.id, bone: hit.bone, e, joint: joints ? hit.id : null, twist: ev.shiftKey && !joints, lastX: ev.clientX, hip: e.hip && Object.assign({}, e.hip) };
       drag.tip = () => handles().find(h => h.id === hit.id).at;
+      if (hit.face) { drag.face = hit.face; drag.x0 = ev.clientX; drag.y0 = ev.clientY; drag.base = Object.fromEntries(['mouth', 'tongue', 'tongueSide', 'lookx', 'looky', 'brow'].map(k => [k, get(e.id + '|f|' + k)])); }
       if (!joints) {
         mark();
         if (e.rig) { drag.feet = {}; ['LFoot', 'RFoot'].forEach(f => { drag.feet[f] = { p: wpos(e.rig.roles[f]), q: e.rig.roles[f].getWorldQuaternion(new (three().Quaternion)()) }; }); }
-        api.setBone(hit.bone);
+        if (hit.bone) api.setBone(hit.bone);
       }
       selHandle = hit.id;
     } else if (!joints) { mark(); drag = { spin: true, e, x: ev.clientX, y: ev.clientY, rx: e.rx, ry: e.ry }; selHandle = null; }
@@ -852,11 +873,12 @@ window.StudioCharacter = function (api) {
     const hs = handles(), at = {};
     hs.forEach(q => { at[q.id] = toScreen(q.at); });
     const e = joints ? null : rigged(), lines = [];
+    if (!hs.length) return;
     if (joints) JLINES.forEach(l => lines.push([at[l[0]], at[l[1]]]));
-    else if (e.rig) {
+    else if (e && e.rig) {
       ROLES.forEach(r => { const p = parentRole(e.rig, r); if (p && e.rig.roles[r]) lines.push([toScreen(wpos(e.rig.roles[p])), toScreen(wpos(e.rig.roles[r]))]); });
       lines.push([at.head, at.headTip], [at.LFoot, at.LToe], [at.RFoot, at.RToe]);
-    } else e.bones.forEach(b => { if (b.parent.isBone) lines.push([toScreen(wpos(b.parent)), toScreen(wpos(b))]); });
+    } else if (e) e.bones.forEach(b => { if (b.parent.isBone) lines.push([toScreen(wpos(b.parent)), toScreen(wpos(b))]); });
     [['rgba(0,0,0,0.55)', 5], ['#60a5fa', 2]].forEach(([c, lw]) => {
       x.strokeStyle = c; x.lineWidth = lw; x.lineCap = 'round';
       x.beginPath();
@@ -1969,6 +1991,7 @@ window.StudioCharacter = function (api) {
       chips('Mouth shapes', { 'Ah': T4(SHAPES.A), 'Eh': T4(SHAPES.E), 'Ee': T4(SHAPES.I), 'Oh': T4(SHAPES.O), 'Oo': T4(SHAPES.U), 'M B P': T4(SHAPES.M), 'F V': T4(SHAPES.F), 'Th': T4(SHAPES.TH), 'L': T4(SHAPES.L), 'S Z': T4(SHAPES.S), 'Sh Ch': T4(SHAPES.SH), 'R': T4(SHAPES.R), 'W': T4(SHAPES.W), Kiss: { mouth: 4, wide: -100, press: 35 }, 'Show teeth': { mouth: 3, bare: 100, wide: 40 }, 'Bite lip': { bite: 100, mouth: 6 } });
       p.append(grid(...[['Mouth open', 'mouth', 0], ['Round / wide', 'wide', -100], ['Lips together', 'press', 0], ['Tongue', 'tongue', 0], ['Smile', 'smile', -100], ['Snarl', 'sneer', 0], ['Show the teeth', 'bare', 0], ['Lip on the teeth', 'bite', 0], ['Puffed cheeks', 'puff', 0], ['Eyebrows', 'brow', -100], ['Blink', 'blink', 0], ['Eyes left / right', 'lookx', -100], ['Eyes up / down', 'looky', -100]].map(([t, k, a]) => track(t, id + k, a, 100, 1))));
       p.append(fold('Each eye on its own', note('These add to the sliders above, so you can wink, cross the eyes or let one wander.'), grid(...['lookxL', 'lookxR', 'lookyL', 'lookyR', 'blinkL', 'blinkR'].map(k => track(NAMES[k], id + k, -100, 100, 1)))));
+      p.append(fold('Tongue and eyes, fine control', note('Open the mouth a little to see the tongue. You can also drag the dots on the face.'), grid(...[['tongueSide', -100], ['tongueUp', -100], ['tongueWide', -100], ['pupil', -100], ['squintL', 0], ['squintR', 0], ['openL', 0], ['openR', 0]].map(([k, lo]) => track(NAMES[k], id + k, lo, 100, 1)))));
       if (e.head) {
         const seen = check('Show the muscles', !!e.muscles, (on) => { api.faceParts().showMuscles(e, on); state.obj3DDirty = true; render(); });
         p.append(fold('Muscles', note(MU.COUNT + ' muscles and ' + MU.POINTS.length + ' soft points move this face. The sliders add to what the face is already doing.'), seen, ...MU.GROUPS.map(g => fold(g, grid(...MU.TRACKS.filter(t => MU.LIST[t.slice(2)] ? MU.LIST[t.slice(2)][8] === g : MU.LIST[t.slice(2, -1)][8] === g).map(t => track(MU.LABELS[t], id + t, -100, 100, 1)))))));
