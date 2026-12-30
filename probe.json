@@ -1,5 +1,5 @@
 {
- "at": 1798589337333,
+ "at": 1798613663241,
  "target": "https://mosaicscope.pages.dev",
  "sha": "6c28315cdd3c6386b8e041e8119b655afe978280",
  "results": [
@@ -23,15 +23,15 @@
     }
    ],
    "failed": [],
-   "requests": 136,
-   "bytes": 3812,
+   "requests": 138,
+   "bytes": 3814,
    "ownBytes": 336,
-   "thirdParty": 111,
+   "thirdParty": 113,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 675,
-    "loadMs": 1690,
-    "lcpMs": 1104,
+    "domContentLoadedMs": 387,
+    "loadMs": 1784,
+    "lcpMs": 816,
     "cls": 0.155,
     "tbtMs": 374,
     "longTasks": 3,
@@ -145,19 +145,19 @@
     }
    ],
    "failed": [],
-   "requests": 139,
-   "bytes": 3847,
+   "requests": 141,
+   "bytes": 3849,
    "ownBytes": 336,
-   "thirdParty": 114,
+   "thirdParty": 116,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 233,
-    "loadMs": 1060,
-    "lcpMs": 276,
+    "domContentLoadedMs": 219,
+    "loadMs": 1068,
+    "lcpMs": 240,
     "cls": 0.097,
-    "tbtMs": 406,
+    "tbtMs": 422,
     "longTasks": 4,
-    "heapMB": 20.7,
+    "heapMB": 23.4,
     "domNodes": 1897,
     "renderBlocking": 9,
     "resourceEntries": 38,
@@ -272,11 +272,11 @@
    "thirdParty": 3,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 613,
-    "loadMs": 613,
-    "lcpMs": 208,
+    "domContentLoadedMs": 637,
+    "loadMs": 637,
+    "lcpMs": 180,
     "cls": 0,
-    "tbtMs": 293,
+    "tbtMs": 317,
     "longTasks": 6,
     "heapMB": 10.1,
     "domNodes": 20,
@@ -313,12 +313,12 @@
    "thirdParty": 3,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 657,
-    "loadMs": 657,
-    "lcpMs": 136,
+    "domContentLoadedMs": 644,
+    "loadMs": 644,
+    "lcpMs": 104,
     "cls": 0,
-    "tbtMs": 1141,
-    "longTasks": 18,
+    "tbtMs": 1107,
+    "longTasks": 19,
     "heapMB": 9.5,
     "domNodes": 20,
     "renderBlocking": 1,
@@ -354,10 +354,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 118,
-    "loadMs": 161,
-    "lcpMs": 128,
-    "cls": 0.013,
+    "domContentLoadedMs": 192,
+    "loadMs": 297,
+    "lcpMs": 212,
+    "cls": 0.007,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -395,10 +395,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 114,
-    "loadMs": 159,
-    "lcpMs": 140,
-    "cls": 0.152,
+    "domContentLoadedMs": 190,
+    "loadMs": 282,
+    "lcpMs": 220,
+    "cls": 0.146,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -477,84 +477,84 @@
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 390,
-   "ms": 2044,
+   "ms": 2623,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 390,
-   "ms": 2015,
+   "ms": 2000,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 390,
-   "ms": 2132,
+   "ms": 2142,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 390,
-   "ms": 1965,
+   "ms": 1962,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 390,
-   "ms": 2657,
+   "ms": 2519,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 390,
-   "ms": 959,
+   "ms": 1056,
    "status": "pass"
   },
   {
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 1280,
-   "ms": 2056,
+   "ms": 2802,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 1280,
-   "ms": 2286,
+   "ms": 2216,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 1280,
-   "ms": 2468,
+   "ms": 2348,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 1280,
-   "ms": 2223,
+   "ms": 2129,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 1280,
-   "ms": 1840,
+   "ms": 2637,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 1280,
-   "ms": 1011,
+   "ms": 1084,
    "status": "pass"
   }
  ]
