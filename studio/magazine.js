@@ -305,6 +305,13 @@ window.StudioMagazine = function (api) {
     pg.items = [...(D.COVERS[layout] || D.INSIDE[layout])[1](L).map(i => { Object.keys(i).forEach(k => { if (i[k] === undefined) delete i[k]; }); return i; }), ...own];
     // Word art chosen by the maker stays on through a change of look
     if (pg.art) pg.items.forEach(i => { if (pg.art[i.key]) i.wa = pg.art[i.key]; });
+    // A long headline must not push the summary off the page: the headline gets smaller until both fit
+    const top = pg.items.find(i => i.key === 'headline' && i.type === 'text'), under = pg.items.find(i => i.key === 'deck' && i.type === 'text');
+    const space = top && under ? under.y - top.y - heightOf(top, pg) : 99;
+    if (space < 6 && under.y > top.y && under.x < top.x + top.w && under.x + under.w > top.x) {
+      const gap = Math.max(1, space);
+      for (let n = 0; n < 20 && top.size > 5 && under.y + heightOf(under, pg) > H() - 6; n++) { top.size *= 0.94; under.y = top.y + heightOf(top, pg) + gap; }
+    }
     // Short page shapes: slide anything below the edge back on
     pg.items.forEach(i => { if (i.type === 'text') { const h = heightOf(i, pg); if (i.y + h > H() - 1.5) i.y = Math.max(1, H() - 1.5 - h); } else if (i.h < 4 && i.type === 'photo') i.h = 4; });
     return pg;
