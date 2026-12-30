@@ -132,7 +132,7 @@ window.StudioProject = function (api) {
     const got = (await all()).sort((a, b) => b.at - a.at);
     const row = (p) => { const r = el('div', 'row'); r.append(el('span', '', (p.auto ? '' : p.name + ', ') + when(p.at)), button('Open', () => run('Opening…', async () => { title = p.name; await load(p); box.d.close(); api.toast('Opened.'); }), 'btn primary'), button('Delete', async () => { await tx('readwrite', s => s.delete(p.id)); fill(); })); return r; };
     const mine = got.filter(p => !p.auto), auto = got.filter(p => p.auto);
-    list.replaceChildren(el('h3', '', 'Saved projects'), ...(mine.length ? mine.map(row) : [el('p', 'hint', 'Nothing saved yet.')]), el('h3', '', 'Earlier versions (saved for you)'), ...(auto.length ? auto.map(row) : [el('p', 'hint', 'These appear as you work.')]));
+    list.replaceChildren(...(window.Guard ? [button('Speed and problems', () => { box.d.close(); window.Guard.panel(); }, 'btn block')] : []), el('h3', '', 'Saved projects'), ...(mine.length ? mine.map(row) : [el('p', 'hint', 'Nothing saved yet.')]), el('h3', '', 'Earlier versions (saved for you)'), ...(auto.length ? auto.map(row) : [el('p', 'hint', 'These appear as you work.')]));
   }
   function open() {
     if (!box) {

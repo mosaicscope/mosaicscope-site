@@ -195,7 +195,7 @@ window.StudioSet = function (api) {
   // Puts a thing at a chosen spot, as part of a scene
   function place(name, o = {}) {
     if (!api.threeReady()) return null;
-    const e = entry(name, o), R = api.ensureRenderer3D(); R.scene.add(e.root); api.place3D(R, aspect()); check(e); api.addEntry3D(e); api.done(); return e;
+    const e = entry(name, o), R = api.ensureRenderer3D(); if (o.world) e.world = o.world; R.scene.add(e.root); api.place3D(R, aspect()); check(e); api.addEntry3D(e); api.done(); return e;
   }
   function add(name) {
     if (!api.threeReady()) return null;
@@ -214,7 +214,8 @@ window.StudioSet = function (api) {
       }
     } else if (/wall|curtain/i.test(name)) e.pz = Y(-2.4);
     api.addEntry3D(e);
-    if (first) view(back(name) ? { x: 0, y: FLOOR + 1.1, z: 0, d: 6, az: 0, tilt: 10 } : { x: e.px * HALF * aspect(), y: (b.min.y + b.max.y) / 2, z: e.pz * HALF, d: Math.max(0.5, size.length() * 2.1), az: 22, tilt: 14 });
+    // Only pieces already in the list are placed, so the first one is measured again where it really stands
+    if (first) { api.place3D(R, aspect()); const at = boxOf(e).getCenter(new T.Vector3()); view(back(name) ? { x: 0, y: FLOOR + 1.1, z: 0, d: 6, az: 0, tilt: 10 } : { x: at.x, y: at.y, z: at.z, d: Math.max(0.5, size.length() * 2.1), az: 22, tilt: 14 }); }
     api.done(); sync();
     return e;
   }
@@ -260,6 +261,7 @@ window.StudioSet = function (api) {
 
   /* ---------------------------------------------------------------- PUSHING THINGS AROUND: they stay on the floor */
   let held = null;
+  const isBack = (e) => !!(e.set && back(e.set.name));
   const movable = (e) => e && !e.hide && ((e.set && !back(e.set.name)) || (e.body && state.objs3D.some(q => q.set)));
   function grab(p) {
     const e = api.pick(p); if (!movable(e)) return false;
@@ -292,13 +294,44 @@ window.StudioSet = function (api) {
   let show = 'Worlds', find = '';
   const pic = (i) => { const p = EL('i', 'set'); p.style.backgroundPosition = -(i % COLS) * CELL + 'px ' + -Math.floor(i / COLS) * CELL + 'px'; return p; };
   const NW = Object.keys(WORLDS).length;
-  function cell(name, i, fn) { const b = EL('button', 'face'); b.type = 'button'; b.append(pic(i), EL('span', '', name)); b.addEventListener('click', fn); return b; }
+  // Pieces newer than the preview sheet are photographed one at a time while their buttons are on screen
+  const MORE = window.StudioSetData.extra || new Set(), shots = new Map();
+  let studio = null, waiting = [], shooting = false;
+  function photograph(name) {
+    const T = three();
+    if (!studio) {
+      const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(192, 192, false);
+      const s = new T.Scene(), l = new T.DirectionalLight(0xffffff, 2.2); l.position.set(-2, 3, 4); s.add(l, new T.HemisphereLight(0xffffff, 0x555560, 1.1));
+      // A plain bright room to reflect, so metal and glass do not come out black
+      const W = 16, H = 8, px = new Uint8Array(W * H * 4); for (let i = 0; i < W * H; i++) { const v = 60 + Math.floor(i / W) * 26 + (i % W === 4 || i % W === 11 ? 50 : 0); px.set([v, v, Math.min(255, v + 8), 255], i * 4); }
+      const env = new T.DataTexture(px, W, H); env.mapping = T.EquirectangularReflectionMapping; env.colorSpace = T.SRGBColorSpace; env.needsUpdate = true; s.environment = env; s.environmentIntensity = 0.6;
+      studio = { r, s, c: new T.PerspectiveCamera(28, 1, 0.01, 60) };
+    }
+    const g = build(name), box = new T.Box3().setFromObject(g), ball = box.getBoundingSphere(new T.Sphere()), d = ball.radius / Math.sin(14 * RAD) * 1.02;
+    studio.s.add(g); studio.c.position.set(ball.center.x + d * 0.42, ball.center.y + d * 0.34, ball.center.z + d * 0.84); studio.c.lookAt(ball.center); studio.r.render(studio.s, studio.c); studio.s.remove(g);
+    g.traverse(o => { if (o.isMesh) { if (!o.userData.surface && o.material.map) o.material.map.dispose(); o.geometry.dispose(); o.material.dispose(); } });
+    return studio.r.domElement.toDataURL();
+  }
+  const paint = (p, url) => { p.style.backgroundImage = 'url(' + url + ')'; p.style.backgroundPosition = '0 0'; p.style.backgroundSize = 'contain'; };
+  function develop() {
+    if (!waiting.length || !dlg.open || window.ThreeKitError) { shooting = false; return; }
+    if (!window.ThreeKit) { setTimeout(develop, 400); return; }
+    const [p, name] = waiting.shift();
+    // Long lists are shown as a dropdown of names, so only buttons actually on screen need a picture
+    if (p.getClientRects().length) { try { if (!shots.has(name)) shots.set(name, photograph(name)); paint(p, shots.get(name)); } catch (err) { console.warn('No preview for ' + name, err); } }
+    setTimeout(develop, 0);
+  }
+  function cell(name, i, fn) {
+    const b = EL('button', 'face'), p = pic(i); b.type = 'button';
+    if (MORE.has(name)) { p.style.backgroundImage = 'none'; if (shots.has(name)) paint(p, shots.get(name)); else waiting.push([p, name]); }
+    b.append(p, EL('span', '', name)); b.addEventListener('click', fn); return b;
+  }
   function fill() {
-    const words = find.trim().toLowerCase(), kinds = ['Worlds', ...Object.keys(D)];
+    const words = find.trim().toLowerCase(), kinds = ['Worlds', ...Object.keys(D)]; waiting = [];
     $('setKinds').replaceChildren(...kinds.map(k => { const b = EL('button', 'btn small', k); b.type = 'button'; b.setAttribute('aria-pressed', !words && k === show); b.addEventListener('click', () => { show = k; find = $('setFind').value = ''; fill(); }); return b; }));
     const out = []; if (words ? true : show === 'Worlds') Object.keys(WORLDS).forEach((n, i) => { if (!words || n.toLowerCase().includes(words)) out.push(cell(n, i, () => { dlg.close(); world(n); api.showToast('Welcome to: ' + n + '. Drag anything to move it.'); })); });
     LIST.forEach(([n, g], i) => { if (words ? (n + ' ' + g).toLowerCase().includes(words) : g === show) out.push(cell(n, NW + i, () => { const e = add(n); if (e) { if (!$('setStay').checked) dlg.close(); api.showToast(e.name + ' is in. Drag it where you want it.'); } })); });
-    $('setGrid').replaceChildren(...out); if (!out.length) $('setGrid').append(EL('p', 'hint', 'Nothing with that name. Try another word.')); $('setGrid').scrollTop = 0;
+    $('setGrid').replaceChildren(...out); if (!out.length) $('setGrid').append(EL('p', 'hint', 'Nothing with that name. Try another word.')); $('setGrid').scrollTop = 0; if (waiting.length && !shooting) { shooting = true; setTimeout(develop, 150); }
   }
   const open = (k) => { if (k) show = k; find = $('setFind').value = ''; fill(); dlg.showModal(); };
   $('btnWorlds').addEventListener('click', () => open('Worlds')); $('btnSetAdd').addEventListener('click', () => open(show === 'Worlds' ? 'Living room' : show)); $('setClose').addEventListener('click', () => dlg.close()); $('setFind').addEventListener('input', (ev) => { find = ev.target.value; fill(); });
@@ -307,5 +340,5 @@ window.StudioSet = function (api) {
   act('setTurn', e => { e.ry = ((e.ry + 45 + 180) % 360) - 180; }); act('setBig', e => { e.s = +clamp(e.s * 1.2, 0.05, 20).toFixed(3); }); act('setSmall', e => { e.s = +clamp(e.s / 1.2, 0.05, 20).toFixed(3); }); $('setCopy').addEventListener('click', () => { if (sel()) { api.duplicate(); sync(); } }); $('setGone').addEventListener('click', () => { if (sel()) { api.remove(); api.done(); sync(); } });
   $('setColor').addEventListener('change', (ev) => { const e = sel(); if (e) { e.set = { ...e.set, color: ev.target.value }; api.done(); } });
   function sync() { const e = sel(); $('setBar').classList.toggle('hidden', !e); if (e) { $('setName').textContent = e.name; $('setColor').value = e.set.color || (window.StudioElements.has(e.set.name) ? window.StudioElements.KINDS[e.set.name].color : (WHERE.has(e.set.name) ? D[WHERE.get(e.set.name)][e.set.name] : window.StudioCatalog.spec(e.set.name))[0]); } $('btnSetClear').classList.toggle('hidden', !state.objs3D.some(q => q.set)); }
-  return { worldPic: (n) => pic(Object.keys(WORLDS).indexOf(n)), D, LIST, WORLDS, count: LIST.length, build, check, add, place, world, clear, trace, grab, drag, drop, open, sync, entry, has: () => state.objs3D.some(e => e.set), get holding() { return !!held; } };
+  return { worldPic: (n) => pic(Object.keys(WORLDS).indexOf(n)), D, LIST, WORLDS, count: LIST.length, build, check, add, place, world, clear, trace, grab, drag, drop, open, sync, entry, isBack, has: () => state.objs3D.some(e => e.set), get holding() { return !!held; } };
 };

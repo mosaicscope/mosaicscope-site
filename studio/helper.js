@@ -63,7 +63,14 @@ window.StudioHelper = function (api) {
       return { say: n ? 'Put ' + pattern.toLowerCase() + ' on ' + (target === 'selected' ? 'what you picked' : 'the ' + target) + '.' : 'There is nothing there to paint yet. Add it, or pick it, then ask again.' };
     }
     if (/textur/.test(t)) { X.open(); return { say: 'Here are the textures.' }; }
-    if (/magazine|zine/.test(t)) { api.tool('magazine'); return { say: 'Opened Magazine. Pick a preset, drop your photo in, then change the headline to six words or fewer.' }; }
+    if (/magazine|zine/.test(t)) {
+      api.tool('magazine');
+      // anything more than "open it" is a description, so hand it to the magazine maker
+      const describes = t.replace(/\b(open|go|to|take|me|the|a|an|i|want|need|make|create|design|my|zine|magazine|maker|please|show)\b/g, '').trim().length > 2;
+      const field = document.getElementById('zineSay'), make = document.getElementById('zineMake');
+      if (describes && field && make) { box.d.close(); field.value = text; setTimeout(() => make.click(), 400); return { say: 'Making that magazine now.' }; }
+      return { say: 'Opened Magazine. Describe what you want in the box at the top and press “Make my magazine”.' };
+    }
     if (/slow|lag|laptop|old computer|faster/.test(t)) { setQuality('Light'); return { say: 'Set to Light: no shadows, smaller video. Change it back any time.' }; }
     if (/best quality|4k|high.?end/.test(t)) { setQuality('Best'); return { say: 'Set to Best: shadows and 4K video.' }; }
     if (/tips?|edit|improve|better/.test(t)) return { say: EDIT_TIPS.join(' ') };
@@ -99,6 +106,17 @@ window.StudioHelper = function (api) {
   // plain questions about where things are, getting walked through, files and the show
   function holdHand(text) {
     const t = text.toLowerCase().trim();
+    // a set piece by its name: "add a tabla pair", "put three of the chai kettle in"
+    const want = t.replace(/[.!?]+$/, '').match(/^(?:please )?(?:add|put|bring|place|give me|i want|i need|drop in)(?: in)? (?:(a|an|the|some|one|two|three|four|five|\d) )?(.+?)(?: (?:in|into) (?:the |my )?(?:scene|set|room|picture))?(?: in)?$/);
+    if (want && api.set && api.set()) {
+      const name = want[2].replace(/\b(tuk tuk)\b/, 'auto rickshaw'), hit = api.set().LIST.map(q => q[0]).find(n => n.toLowerCase() === name || n.toLowerCase() + 's' === name);
+      if (hit) {
+        const many = { two: 2, three: 3, four: 4, five: 5 }[want[1]] || Math.min(5, +want[1] || 1); let got = 0;
+        api.tool('three');
+        for (let i = 0; i < many; i++) if (api.set().add(hit)) got++;
+        box.d.close(); return got ? 'Added ' + (got > 1 ? got + ' × ' : '') + hit + '. Drag it where you want it.' : 'The 3D tools are still loading. Try again in a moment.';
+      }
+    }
     const named = api.guide.names.find(n => t === n.toLowerCase()); if (named) { box.d.close(); return api.guide.walk(named); }
     const who = t.match(/^(?:please )?(?:add|make|create|i want) (?:me )?(?:a |an |another |a new )?(character|person|guy|girl|man|woman|child|kid|elder|hero|alien)$/);
     if (who) { box.d.close(); api.show.add({ character: 'Woman', person: 'Woman', guy: 'Man', man: 'Man', girl: 'Woman', woman: 'Woman', child: 'Child', kid: 'Child', elder: 'Elder', hero: 'Hero', alien: 'Alien' }[who[1]]); return 'Added. Say "save this character" to keep them for your show.'; }
@@ -121,6 +139,8 @@ window.StudioHelper = function (api) {
   }
   async function send(text) {
     text = (text || ask.value).trim(); if (!text) return;
+    // a wording from the prompt library means the same as the first one in its row
+    const known = window.StudioPrompts && window.StudioPrompts.canon(text); if (known) text = known;
     ask.value = '';
     picks.textContent = '';
     const help = holdHand(text);
@@ -145,6 +165,12 @@ window.StudioHelper = function (api) {
   }
   ['Walk me through it', 'Make it for me'].forEach((s) => chips.append(button(s, () => send(s === 'Brick world' ? 'put brick on the world' : s), 'btn small')));
   chips.append(button('What can you do?', () => send('help'), 'btn small'));
+  if (window.StudioPrompts) {
+    const lib = window.StudioPrompts.panel({ run: (words) => { open(); send(words); } });
+    chips.append(button('Prompt library', () => { box.d.close(); lib.open(); }, 'btn small'));
+    // the other wordings also teach the little model, so near misses are understood too
+    window.StudioPrompts.ROWS.forEach(r => { const f = api.brain.nameFor(r.ways[0]); if (f) api.brain.mind.also(r.ways.map(w => ({ label: f, text: w }))); });
+  }
   const slide = el('input'); slide.type = 'range'; slide.min = 0; slide.max = 100; slide.value = creative; slide.setAttribute('aria-label', 'How creative'); slide.addEventListener('input', () => { creative = +slide.value; });
   const cl = el('label', 'fld', 'How creative: only what I say ←→ surprise me'); cl.append(slide);
   const ql = el('label', 'fld', 'This computer'), qs = el('select', 'field'); [['Light', 'Light: old laptop or phone'], ['Balanced', 'Balanced'], ['Best', 'Best: strong PC']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; qs.append(o); }); qs.value = quality; qs.setAttribute('aria-label', 'This computer'); qs.addEventListener('change', () => setQuality(qs.value)); ql.append(qs);

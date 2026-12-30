@@ -3,7 +3,7 @@
 window.StudioBrain = function (api) {
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const WORDS = 'paint texture video edit film movie music subtitle subtitles font caption captions colour color faster slower longer shorter surprise parody scene build drive crash headlights underglow hazards night sunset daytime scary dreamy banana toaster goofy remove clear undo save photo title hashtags script dialogue magazine text tips help instagram youtube tiktok facebook online find driving'.split(' ');
-  const SAME = { ad: 'add', adn: 'and', teh: 'the', mkae: 'make', automobile: 'car', vehicle: 'car', clip: 'video', clips: 'video', footage: 'video', song: 'music', tune: 'music', soundtrack: 'music', lettering: 'font', typeface: 'font', captions: 'subtitles', picture: 'photo', delete: 'remove', erase: 'remove', vid: 'video', pic: 'photo', lil: 'little', gimme: 'add', wanna: 'want', ute: 'pickup', lorry: 'truck' };
+  const SAME = { ad: 'add', adn: 'and', teh: 'the', mkae: 'make', automobile: 'car', vehicle: 'car', clip: 'video', clips: 'video', vid: 'video', vids: 'video', snap: 'photo', selfie: 'photo', footage: 'video', song: 'music', tune: 'music', soundtrack: 'music', lettering: 'font', typeface: 'font', captions: 'subtitles', picture: 'photo', delete: 'remove', erase: 'remove', vid: 'video', pic: 'photo', lil: 'little', gimme: 'add', wanna: 'want', ute: 'pickup', lorry: 'truck' };
   // how many letters apart two words are
   function apart(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; let row = [...Array(b.length + 1)].map((_, i) => i); for (let i = 1; i <= a.length; i++) { let was = row[0]; row[0] = i; for (let j = 1; j <= b.length; j++) { const t = row[j]; row[j] = Math.min(row[j] + 1, row[j - 1] + 1, was + (a[i - 1] === b[j - 1] ? 0 : 1)); was = t; } } return row[b.length]; }
   // quoted words are left exactly as typed
@@ -164,8 +164,8 @@ window.StudioBrain = function (api) {
   function answer(text) {
     if (!asked) return null;
     const q = asked; asked = null;
-    if (/^\s*(y|ye|yes|yeah|yep|yup|sure|ok|okay|do it|go|go on)\b/i.test(text)) { api.mind.learn(q.text, q.label); return act(q.label, q.text) || 'Learned.'; }
-    if (/^\s*(n|no|nah|nope)\b/i.test(text)) return 'All right. Say it another way, or type "help".';
+    if (/^\s*(y|ye|yes|yeah|yep|yup|yas|aye|sure|ok|okay|do it|go|go on|go for it|alright|all right|absolutely|definitely|of course|sounds good|please do|that one|exactly|haan|bet)\b|^\s*(right|correct|please|that)\s*[.!]*$/i.test(text)) { api.mind.learn(q.text, q.label); return act(q.label, q.text) || 'Learned.'; }
+    if (/^\s*(n|no|nah|nahh|nope|not really|never ?mind|cancel|wrong|not that|leave it|skip it|forget it)\b/i.test(text)) return 'All right. Say it another way, or type "help".';
     return null;
   }
   // text pasted from somewhere else becomes the words on the video
@@ -186,5 +186,5 @@ window.StudioBrain = function (api) {
     return 'Put your words on the video as ' + n + ' timed lines' + (api.editor.cuts().length ? '.' : '. Add your clips and they will show over them.') + ' Say "remove the words" to take them off.';
   }
 
-  return { guess, answer, pasted, tidy, split, run, remember: (p) => { last = p; }, FEATURES: FEATURES.map(f => [f[0], f[1]]) };
+  return { guess, answer, pasted, tidy, split, run, remember: (p) => { last = p; }, FEATURES: FEATURES.map(f => [f[0], f[1]]), mind: api.mind, nameFor: (t) => { const f = FEATURES.find(x => x[2].test(t.toLowerCase())); return f ? f[0] : null; } };
 };

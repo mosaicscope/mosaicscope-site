@@ -291,15 +291,26 @@ window.StudioMovie = function (api) {
   }
   // AI voices are made before their lines are laid down, so the lips get the real timing
   async function ready(K, e, l, mood) {
-    try { await V().dictionary(); if (V().isAI(V().vox(e))) { V().tell(K.say); K.say('Making the voice…'); } for (const text of l) await V().make(V().vox(e), { text, mood }); return true; } catch (err) { K.say('The voice could not be made: ' + err.message + '.'); return false; }
+    try { await V().dictionary(); if (V().isAI(V().vox(e))) { V().tell(K.say); K.say('Making the voice…'); } return await window.StudioLong.each(l, text => V().make(V().vox(e), { text, mood }), 'Making line'); } catch (err) { K.say('The voice could not be made: ' + err.message + '.'); return false; }
   }
-  // Lines one after the other from the playhead, with subtitles
-  function speak(K, e, l, mood) {
-    K.mark();
-    const m = M(), keep = anim.frames; let f = anim.frame; anim.frames = MAXF;
-    l.forEach(text => { const a = f; f = say(K, e, text, f, mood) + 4; m.subs = m.subs.filter(s => s.who !== e.id || s.f1 <= a || s.f0 >= f); m.subs.push({ f0: a, f1: f, text, who: e.id }); f += 3; });
-    anim.frames = Math.max(keep, Math.min(MAXF, f + 4)); m.subs.sort((a, b) => a.f0 - b.f0);
-    K.done(e.name + ' says ' + (l.length === 1 ? 'it' : l.length + ' lines') + '. Press Play to watch.'); api.changed();
+  // One script at a time, so two presses never run over each other
+  let talking = false;
+  async function oneScript(K, job) {
+    if (talking) { K.say('Still working on the last script.'); return; }
+    talking = true;
+    try { await job(); } finally { talking = false; }
+  }
+  // Lines one after the other from the playhead, with subtitles. A long script is made a part at a time
+  function speak(K, e, script, mood) {
+    return oneScript(K, () => window.StudioLong.inParts(window.StudioLong.lines(script), async (l, part, total) => {
+      if (!await ready(K, e, l, mood)) return false;
+      K.mark();
+      if (total > 1) { K.stop(); K.showFrame(0); clear(e); }
+      const m = M(), keep = total > 1 ? 10 : anim.frames; let f = total > 1 ? 6 : anim.frame; anim.frames = MAXF;
+      await window.StudioLong.each(l, text => { const a = f; f = say(K, e, text, f, mood) + 4; m.subs = m.subs.filter(s => s.who !== e.id || s.f1 <= a || s.f0 >= f); m.subs.push({ f0: a, f1: f, text, who: e.id }); f += 3; }, 'Voicing line');
+      anim.frames = Math.max(keep, Math.min(MAXF, f + 4)); m.subs.sort((a, b) => a.f0 - b.f0);
+      K.done(e.name + ' says ' + (l.length === 1 ? 'it' : l.length + ' lines') + '. Press Play to watch.'); api.changed();
+    }));
   }
   async function makeIdea(name, K) {
     const I = IDEAS[name];
@@ -356,29 +367,41 @@ window.StudioMovie = function (api) {
   };
   let last = null;
   async function start(name, K) {
-    const I = typeof name === 'string' ? STARTS[name] : name; if (I !== name) name = I && name; else name = I.name; last = I;
+    let I = typeof name === 'string' ? STARTS[name] : name; if (I !== name) name = I && name; else name = I.name; if (!I.part) last = I;
+    // A long script becomes parts, each made like a scene of its own with the same people
+    if (I.lines && !I.part) {
+      const flat = I.lines.flatMap(([w, text, feel]) => window.StudioLong.cut(text, window.StudioLong.LINE).map(t => [w, t, feel]));
+      if (window.StudioLong.parts(flat).length > 1) { await window.StudioLong.inParts(flat, (lines, i) => start(Object.assign({}, I, { name, lines, part: i + 1, keep: I.keep || i > 0, title: i ? '' : I.title }), K)); return; }
+      I = Object.assign({}, I, { lines: flat });
+    }
     const SE = api.set(), FP = api.faceParts(), FA = api.faces(), fps = anim.fps, mine = JSON.stringify(state.objs3D.map(e => e.id));
     K.stop(); K.say('Getting ready…'); K.mark();
     await V().dictionary(); if (JSON.stringify(state.objs3D.map(e => e.id)) !== mine) return;
     // People from an earlier start leave; your own people step out of the picture but stay in the list
     const had = I.keep ? state.objs3D.filter(e => e.head && !e.hide && e.starter) : [], keep = had.length >= I.who.length;
     if (!keep) state.objs3D.filter(e => e.head).forEach(e => { if (e.starter) api.drop(e); else e.hide = true; });
-    const team = keep ? had.slice(0, I.who.length) : I.who.map(n => { const e = api.addHead('Woman'); if (!e) return null; FP.setBody(e, true); FA.wear(e, FA.recipe(n)); e.starter = name; return e; }); if (team.includes(null)) return;
+    // One thing at a time with a breath between, so building the scene never locks the page
+    const team = keep ? had.slice(0, I.who.length) : [];
+    if (!keep) for (const n of I.who) { await window.StudioLong.breathe(); const e = api.addHead('Woman'); if (!e) return; FP.setBody(e, true); FA.wear(e, FA.recipe(n || 0)); e.starter = name; team.push(e); }
     anim.keys = Object.fromEntries(Object.entries(anim.keys).filter(([id]) => !id.startsWith('cam|')));
     if (I.look !== undefined) window.StudioCreatures.become(team[0], I.look, FP);
+    await window.StudioLong.breathe();
     if (!keep) SE.world(I.world, true);
+    await window.StudioLong.breathe();
+    if (I.part > 1) team.forEach(clear);
     const n = team.length, spot = state.objs3D.filter(e => e.head && !e.hide), k = 1 / (api.HALF_H * state.imgWidth / state.imgHeight);
     spot.forEach((e, i) => { e.px = +((i - (n - 1) / 2) * 0.95 * k).toFixed(4); e.ry = n > 1 ? (i ? -22 : 22) : 0; if (I.go) e.pz = +(1.25 / api.HALF_H).toFixed(4); });
     // One drawing first, so everyone has a skeleton before they get their moves
     state.obj3DDirty = true; api.render();
+    await window.StudioLong.breathe();
     const m = state.movie = Object.assign(JSON.parse(JSON.stringify(EMPTY)), { music: I.music || 'None', voiceAt: 0 }), cam = { ...state.cam3 };
     anim.frame = 0; anim.frames = MAXF; let f = 8; const cuts = [], at = [];
     if (I.song) f = await V().sing(K, team[0], I.song, 6) + 14;
-    else if (I.lines) { for (const [w, text, feel] of I.lines) { const a = f; f = say(K, team[w], text, f, feel) + 4; at.push([a, f, w]); m.subs.push({ f0: a, f1: f, text, who: team[w].id }); f += 7; } f += 12; }
+    else if (I.lines) { await window.StudioLong.each(I.lines, ([w, text, feel]) => { const a = f; f = say(K, team[w], text, f, feel) + 4; at.push([a, f, w]); m.subs.push({ f0: a, f1: f, text, who: team[w].id }); f += 7; }, 'Voicing line'); f += 12; }
     else f = Math.round(I.sec * fps);
     anim.frames = Math.min(MAXF, f); anim.frame = 0;
     // The body moves under the talking: the head keeps what the words gave it
-    team.forEach((e, i) => { const said = {}; Object.keys(anim.keys).forEach(id => { if (id.startsWith(e.id + '|')) said[id] = anim.keys[id]; }); K.motion(e, I.act[i] || 'idle', !!I.go); if (I.act[i] === 'chat' || I.act[i] === 'wave' || I.act[i] === 'clap') K.motion(e, 'idle', false, true); Object.assign(anim.keys, said); K.blinkKeys(e); K.glanceKeys(e); });
+    for (const [i, e] of team.entries()) { K.say('Moving ' + e.name + '…'); await window.StudioLong.breathe(); const said = {}; Object.keys(anim.keys).forEach(id => { if (id.startsWith(e.id + '|')) said[id] = anim.keys[id]; }); K.motion(e, I.act[i] || 'idle', !!I.go); if (I.act[i] === 'chat' || I.act[i] === 'wave' || I.act[i] === 'clap') { await window.StudioLong.breathe(); K.motion(e, 'idle', false, true); } Object.assign(anim.keys, said); K.blinkKeys(e); K.glanceKeys(e); }
     const v = (z, more) => ({ az: cam.az, tilt: cam.tilt, zoom: cam.zoom * z, x: 0, y: cam.y, z: 0, roll: 0, ...more }), face = (e, i) => { const w = world(e); return v(1, { zoom: 1.75, x: w.x, y: (I.world === 'Theatre stage' ? 0.43 : 0) + 0.55, z: 0.3, az: i % 2 ? -14 : 12, tilt: 3 }); };
     shot(K, 0, I.song ? 52 : at[1] ? at[1][0] - 2 : anim.frames, v(1), 1.1);
     if (I.lines) at.forEach(([a, b, w], i) => { if (i) shot(K, a - 2, b + 6, i % 3 === 2 ? v(1.1) : face(team[w], i), 1.06); });
@@ -425,18 +448,22 @@ window.StudioMovie = function (api) {
     const words = el('textarea', FIELD);
     words.rows = 4; words.placeholder = 'One line per subtitle'; words.setAttribute('aria-label', 'Subtitle lines');
     const add = async (talk) => {
-      const l = words.value.split('\n').map(s => s.trim()).filter(Boolean);
-      if (!l.length) { K.say('Type a line first.'); return; }
+      const all = window.StudioLong.lines(words.value);
+      if (!all.length) { K.say('Type a line first.'); return; }
       open.add('Subtitles');
-      if (talk) { if (await ready(K, talker, l, 'Calm')) speak(K, talker, l, 'Calm'); return; }
-      K.mark();
-      let f = anim.frame;
-      const keep = anim.frames;
-      l.forEach(text => { const a = f; f += Math.round(anim.fps * Math.max(1.1, text.length * 0.065)); m.subs.push({ f0: a, f1: f, text }); f += 3; });
-      anim.frames = Math.max(keep, Math.min(MAXF, f + 4));
-      m.subs.sort((a, b) => a.f0 - b.f0);
-      K.done(l.length + (l.length === 1 ? ' subtitle added.' : ' subtitles added.'));
-      api.changed();
+      if (talk) { await speak(K, talker, all, 'Calm'); return; }
+      await window.StudioLong.inParts(all, async (l, part, total) => {
+        K.mark();
+        // A later part takes the place of the one before it
+        if (total > 1) m.subs = m.subs.filter(s => s.who);
+        let f = total > 1 ? 0 : anim.frame;
+        const keep = total > 1 ? 10 : anim.frames;
+        l.forEach(text => { const a = f; f += Math.round(anim.fps * Math.max(1.1, text.length * 0.065)); m.subs.push({ f0: a, f1: f, text }); f += 3; });
+        anim.frames = Math.max(keep, Math.min(MAXF, f + 4));
+        m.subs.sort((a, b) => a.f0 - b.f0);
+        K.done(l.length + (l.length === 1 ? ' subtitle added.' : ' subtitles added.'));
+        api.changed();
+      });
     };
     const list = el('div', 'stack');
     m.subs.forEach((s, i) => { const t = 'Subtitle ' + (i + 1); const box = el('div', 'sub-row'); box.append(field(t + ' words', s.text, v => { s.text = v; }, 'area'), field(t + ' start, seconds', +(s.f0 / anim.fps).toFixed(2), v => { s.f0 = Math.round(v * anim.fps); }, 'number'), field(t + ' end, seconds', +(s.f1 / anim.fps).toFixed(2), v => { s.f1 = Math.max(s.f0 + 1, Math.round(v * anim.fps)); grow(s.f1); }, 'number'), btn('Go to', () => K.showFrame(s.f0)), btn('Remove', () => { m.subs.splice(i, 1); redraw(); })); box.children[3].setAttribute('aria-label', 'Go to ' + t.toLowerCase()); box.children[4].setAttribute('aria-label', 'Remove ' + t.toLowerCase()); list.append(box); });
@@ -540,16 +567,18 @@ window.StudioMovie = function (api) {
     api.changed(); K.play();
   }
   async function sayLines(K, e) {
-    const l = line.split('\n').map(s => s.trim()).filter(Boolean);
-    if (!l.length) { K.say('Type what it should say first.'); return; }
-    if (!await ready(K, e, l, mood)) return;
-    K.stop(); K.showFrame(0); K.mark(); clear(e);
-    const m = M(); if (m.voiceWho === e.id) { voice = null; m.voiceWho = null; }
-    let f = 6; anim.frames = MAXF;
-    l.forEach(text => { const a = f; f = say(K, e, text, f, mood) + 4; m.subs.push({ f0: a, f1: f, text, who: e.id }); f += 5; });
-    m.subs.sort((a, b) => a.f0 - b.f0);
-    anim.frames = clamp(Math.max(f + 8, ...m.subs.map(s => s.f1 + 4)), 10, MAXF); anim.frame = 0;
-    K.blinkKeys(e); K.done(e.name + ' is talking.'); api.changed(); K.play();
+    const all = window.StudioLong.lines(line);
+    if (!all.length) { K.say('Type what it should say first.'); return; }
+    await oneScript(K, () => window.StudioLong.inParts(all, async (l) => {
+      if (!await ready(K, e, l, mood)) return false;
+      K.stop(); K.showFrame(0); K.mark(); clear(e);
+      const m = M(); if (m.voiceWho === e.id) { voice = null; m.voiceWho = null; }
+      let f = 6; anim.frames = MAXF;
+      await window.StudioLong.each(l, text => { const a = f; f = say(K, e, text, f, mood) + 4; m.subs.push({ f0: a, f1: f, text, who: e.id }); f += 5; }, 'Voicing line');
+      m.subs.sort((a, b) => a.f0 - b.f0);
+      anim.frames = clamp(m.subs.reduce((n, s) => Math.max(n, s.f1 + 4), f + 8), 10, MAXF); anim.frame = 0;
+      K.blinkKeys(e); K.done(e.name + ' is talking.'); api.changed(); K.play();
+    }));
   }
   function easy(p, K) {
     const { el, btn, row, note: hint, FIELD, MAIN } = K, e = easyHead(), FP = api.faceParts();

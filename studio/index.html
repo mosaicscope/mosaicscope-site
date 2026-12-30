@@ -743,10 +743,12 @@
 
       <!-- ANIMATE: filled by character.js -->
       <div id="panelMagazine" class="tool-body hidden">
+        <details class="sec" open><summary><h3>Build it step by step</h3></summary><div class="sec-body" id="magGuide"></div></details>
         <div class="stack">
-          <label class="fld">What is your zine about?<input type="text" id="zineSay" class="field" maxlength="200" placeholder="My cat Biscuit and city rooftops" /></label>
-          <button type="button" id="zineMake" class="btn primary block">Make my zine</button>
+          <label class="fld">Describe the magazine you want<textarea id="zineSay" class="field" rows="3" maxlength="600" placeholder="An 8 page magazine about street food in Mumbai called Night Bites, with recipes, bollywood style"></textarea></label>
+          <button type="button" id="zineMake" class="btn primary block">Make my magazine</button>
           <p id="zineHeard" class="hint" role="status"></p>
+          <details class="mag-group"><summary>Examples to try</summary><div id="zineTries" class="chips" role="group" aria-label="Example requests"></div></details>
           <h4>Or start from a big idea</h4>
           <div id="magBig" class="chips" role="group" aria-label="Big ideas"></div>
           <h4>Everyday ideas</h4>
@@ -757,6 +759,8 @@
           <p id="magOver" class="hint hidden" role="status">Some words do not fit on this page. Make the box bigger or the text shorter.</p>
         </div>
         <section id="magSelSec" class="hidden stack mag-sel" aria-labelledby="magSelName"><h3 id="magSelName">Text</h3><div id="magSel" class="stack"></div></section>
+        <details class="sec" id="magThemeSec" open><summary><h3>Themes</h3></summary><div class="sec-body" id="magThemes"></div></details>
+        <details class="sec"><summary><h3>Theme sliders</h3></summary><div class="sec-body" id="magFine"></div></details>
         <details class="sec" open><summary><h3>Make it playful</h3></summary><div class="sec-body">
           <p class="hint">Games and movement work in a web zine, not on paper.</p>
           <div id="zineFun" class="stack"></div>
@@ -774,6 +778,10 @@
         </div></details>
         <details class="sec" open><summary><h3>Layout</h3></summary><div class="sec-body">
           <h4>Covers</h4><div id="magCovers" class="thumbs mag-thumbs"></div>
+          <details class="mag-group"><summary>High fashion covers</summary><div class="stack"><div id="magFashion" class="thumbs mag-thumbs"></div></div></details>
+          <details class="mag-group"><summary>Covers through the years</summary><div class="stack"><div id="magEras" class="thumbs mag-thumbs"></div></div></details>
+          <details class="mag-group"><summary>Indian design covers</summary><div class="stack"><div id="magIndia" class="thumbs mag-thumbs"></div></div></details>
+          <details class="mag-group"><summary>Covers from around the world</summary><div class="stack"><div id="magWorld" class="thumbs mag-thumbs"></div></div></details>
           <h4>Inside pages</h4><div id="magInside" class="thumbs mag-thumbs"></div>
           <button type="button" id="magReset" class="btn small">Put this layout back</button>
         </div></details>
@@ -783,6 +791,8 @@
           <div id="magPairs" class="chips" role="group" aria-label="Font pairs"></div>
         </div></details>
         <details class="sec" open><summary><h3>Add to the page</h3></summary><div class="sec-body"><div id="magAdd" class="chips"></div></div></details>
+        <details class="sec" id="magWordSec"><summary><h3>Word art</h3></summary><div class="sec-body" id="magWordArt"></div></details>
+        <details class="sec" id="magClipSec"><summary><h3>Clip art and shapes</h3></summary><div class="sec-body" id="magClip"></div></details>
         <details class="sec"><summary><h3>On this page</h3></summary><div class="sec-body"><ul id="magItems" class="list"></ul></div></details>
         <details class="sec"><summary><h3>Pages</h3></summary><div class="sec-body">
           <p id="magPos" class="hint"></p>
@@ -810,7 +820,7 @@
 
         <div id="dragOverlay" class="drop hidden"><strong>Drop your file here</strong><span>Photos, 3D models and colour looks</span></div>
 
-        <div id="bar3D" class="bar3d hidden" role="group" aria-label="Handles"><button type="button" class="btn small" data-mode3d="move">Move</button><button type="button" class="btn small" data-mode3d="turn">Turn</button><button type="button" class="btn small" data-mode3d="size">Size</button><button type="button" id="btnTrace" class="btn small" aria-pressed="false" title="Turn realistic light on or off">Ray tracing</button></div>
+        <div id="bar3D" class="bar3d hidden" role="group" aria-label="Handles"><button type="button" class="btn small" data-mode3d="move">Move</button><button type="button" class="btn small" data-mode3d="turn">Turn</button><button type="button" class="btn small" data-mode3d="size">Size</button><button type="button" class="btn small" data-mode3d="pose" title="Drag hands, feet and head">Pose</button><button type="button" id="btnTrace" class="btn small" aria-pressed="false" title="Turn realistic light on or off">Ray tracing</button><span id="bar3DSel" class="bar3d-sel hidden"><button type="button" id="btnFloor3D" class="btn small" title="Put it on the floor">To floor</button><button type="button" id="btnFace3D" class="btn small" title="Turn it to look at you">Face me</button><button type="button" id="btnCopy3D" class="btn small">Copy</button><button type="button" id="btnLock3D" class="btn small" aria-pressed="false" title="Stop it being moved by accident">Lock</button><button type="button" id="btnBin3D" class="btn small">Delete</button></span></div>
         <p id="tip3D" class="tip3d hidden" role="status"></p>
         <div id="ms-zoomcl" class="zoom" role="group" aria-label="Zoom">
           <button type="button" data-z="out" aria-label="Zoom out" title="Zoom out (-)">−</button>
@@ -924,6 +934,7 @@
   <script src="sculpt.js"></script>
   <script src="physics.js"></script>
   <script src="movie.js"></script>
+  <script src="longtext.js"></script>
   <script src="voxcore.js"></script>
   <script src="voice.js"></script>
   <script src="props.js"></script>
@@ -933,11 +944,13 @@
   <script src="faces.js"></script>
   <script src="protools.js"></script>
   <script src="setdata.js"></script>
+  <script src="setextra.js"></script>
   <script src="elements.js"></script>
   <script src="expressions.js"></script>
   <script src="gameexport.js"></script>
   <script src="catalog.js"></script>
   <script src="maker.js"></script>
+  <script src="presets2.js"></script>
   <script src="presets.js"></script>
   <script src="creatures.js"></script>
   <script src="weapons.js"></script>
@@ -947,6 +960,7 @@
   <script src="scenes.js"></script>
   <script src="scenes2.js"></script>
   <script src="scenes3.js"></script>
+  <script src="scenes4.js"></script>
   <script src="engine.js"></script>
   <script src="cars.js"></script>
   <script src="media.js"></script>
@@ -973,12 +987,21 @@
   <script src="toon.js"></script>
   <script src="reel.js"></script>
   <script src="reskin.js"></script>
+  <script src="prompts.js"></script>
   <script src="helper.js"></script>
   <script src="worldshare.js"></script>
   <script src="setkit.js"></script>
   <script src="magbig.js"></script>
   <script src="magdata.js"></script>
+  <script src="magformats.js"></script>
+  <script src="magart.js"></script>
+  <script src="magworlds.js"></script>
+  <script src="magauto.js"></script>
+  <script src="magshelves.js"></script>
   <script src="zine.js"></script>
+  <script src="magthemes.js"></script>
+  <script src="maglooks.js"></script>
+  <script src="magguide.js"></script>
   <script src="magazine.js"></script>
   <script>
     (() => {
@@ -2834,6 +2857,13 @@
           w = Math.floor(w * ratio);
           h = Math.floor(h * ratio);
         }
+        // An enormous picture can take the whole page down, so it is worked on a little smaller
+        if (w * h > 80e6) {
+          const ratio = Math.sqrt(80e6 / (w * h));
+          w = Math.floor(w * ratio);
+          h = Math.floor(h * ratio);
+          if (window.Guard) window.Guard.say('That photo is enormous, so it is being edited at ' + w + ' × ' + h + ' to keep the page steady.');
+        }
 
         state.imgWidth = w;
         state.imgHeight = h;
@@ -3074,7 +3104,8 @@
         const dispH = Math.round(state.imgHeight * state.zoom);
 
         // Cap the drawing buffer so extreme zoom can't exhaust GPU memory (CSS size stays exact)
-        const bufScale = Math.min(1, 8192 / Math.max(dispW, dispH, 1));
+        // Light mode draws the preview smaller; saved pictures stay full size
+        const bufScale = Math.min(1, (window.Guard && window.Guard.light() ? 1600 : 8192) / Math.max(dispW, dispH, 1));
         glCanvas.width = Math.max(1, Math.round(dispW * bufScale));
         glCanvas.height = Math.max(1, Math.round(dispH * bufScale));
         glCanvas.style.width = `${dispW}px`;
@@ -3781,7 +3812,10 @@
         const W = txCanvas.width, H = txCanvas.height;
         ctx.clearRect(0, 0, W, H);
         state.texts.forEach(t => {
+          const full = t.opacity;
+          if (txDrag && txDrag.moved && txDrag.id === t.id) t.opacity = (full === undefined ? 100 : full) * 0.45;   // see-through while you move it
           t._b = (t.warp && t.warp !== 'none') ? drawWarped(ctx, t, W, H) : layoutAndDrawText(ctx, t, W, H);
+          t.opacity = full;
         });
         uploadTextToGPU();
       }
@@ -4501,6 +4535,37 @@
 
       function rigChanged() { CS.record(); state.obj3DDirty = true; render(); refreshRig(); }
 
+      // Turns one bone so that the point "from" under it swings round to "to"
+      function aimBone(j, from, to) {
+        const T = window.ThreeKit.THREE, at = new T.Vector3().setFromMatrixPosition(j.matrixWorld), a = from.clone().sub(at).normalize(), b = to.clone().sub(at).normalize();
+        if (a.lengthSq() < 1e-8 || b.lengthSq() < 1e-8) return;
+        const dq = new T.Quaternion().setFromUnitVectors(a, b), pw = new T.Quaternion(), w = new T.Quaternion();
+        j.parent.getWorldQuaternion(pw); j.getWorldQuaternion(w);
+        j.quaternion.copy(pw.invert().multiply(dq.multiply(w)));
+        j.updateMatrixWorld(true);
+      }
+      // Pulling a joint by hand. Two bones (an arm or a leg) bend at the elbow or knee and keep it on the same side.
+      function pullBone(e, bone, target, len) {
+        const T = window.ThreeKit.THREE, at = (b) => new T.Vector3().setFromMatrixPosition(b.matrixWorld);
+        const one = bone.parent && bone.parent.isBone ? bone.parent : null, two = one && one.parent && one.parent.isBone ? one.parent : null;
+        if (!one) return;
+        e.root.updateMatrixWorld(true);
+        const turned = [one];
+        if (len >= 2 && two) {
+          const A = at(two), B = at(one), C = at(bone), up = B.distanceTo(A), low = C.distanceTo(B), line = target.clone().sub(A);
+          const d = Math.max(Math.abs(up - low) + 1e-4, Math.min(up + low - 1e-4, line.length()));
+          line.normalize();
+          const side = B.clone().sub(A); side.addScaledVector(line, -side.dot(line));
+          if (side.lengthSq() < 1e-6) { side.set(0, 0, /Foot/.test(bone.userData.role || '') ? 1 : -1).applyQuaternion(e.root.quaternion); side.addScaledVector(line, -side.dot(line)); }
+          const cos = Math.max(-1, Math.min(1, (up * up + d * d - low * low) / (2 * up * d)));
+          const elbow = A.clone().addScaledVector(line, up * cos).addScaledVector(side.normalize(), up * Math.sqrt(1 - cos * cos));
+          aimBone(two, B, elbow);
+          aimBone(one, at(bone), A.clone().addScaledVector(line, d));
+          turned.push(two);
+        } else aimBone(one, at(bone), target);
+        turned.forEach(syncFK);
+      }
+
       // CCD: walk up the chain, turning each bone so the tip swings toward the target
       function solveIK() {
         const T = window.ThreeKit.THREE;
@@ -5186,6 +5251,7 @@
         state, render, sel3D, viewportContainer, glCanvas, uvToScreen, CAM_Z, CAM_HALF_H, LENS: state.cam3.lens, camDistance,
         ensureRenderer3D, place3D, threeReady, make3DEntry, addEntry3D, applyLook, rebuild3DText, refresh3DPanel, remove3D,
         faceParts: () => FP, physics: () => PH, set: () => SE, sculpt: () => FA.on ? FA : SC,
+        pose: { bones: (e) => { if (!e.bones) initBones(e); return e.bones; }, pull: (e, b, to, n) => pullBone(e, b, to, n), done: () => { rigChanged(); commitSoon(); }, set: (e, list) => { if (!e.bones) initBones(e); e.bones.forEach((b, i) => { const v = list && list[i]; b.userData.fk = v ? { x: v[0], y: v[1], z: v[2] } : { x: 0, y: 0, z: 0 }; applyFK(b); }); } },
         tool: () => activeTool, painting: () => paintOn, typing: () => typing(), commitSoon: () => commitSoon(),
         showToast: (m) => showToast(m), floorHeight: () => CS.floorHeight(), keyCamera: (v, cut) => CS.keyCamera(v, cut),
         pickText: (ev) => { const r = glCanvas.getBoundingClientRect(), t = hitText((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height); if (t) { state.selectedTextId = t.id; updateTextPanel(); render(); } return !!t; }
@@ -5301,7 +5367,7 @@
       window.proTools = window.StudioProTools({ state, canvas: glCanvas, load: (img, name) => { uploadSourceImage(img, name); document.getElementById('sampleHint').classList.add('hidden'); }, render: () => render(), toast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n), core: () => window.studioCore });
       window.portraits = window.StudioPortraits({ redraw: () => { state.obj3DDirty = true; render(); }, state, faces: () => FA, addHead: (n) => FP.addHead(n), tool: pickTool, show: window.show, editor: window.editor, open: handleIncomingFile, download: saveFile });
       window.music = window.StudioMusic({ editor: window.editor, download: saveFile });
-      window.helper = window.StudioHelper({ guide: window.guide, anyFile: window.anyFile, show: window.show, pool: (window.pool = window.StudioPool({ editor: window.editor, features: window.brain.FEATURES })), brain: window.brain, state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });
+      window.helper = window.StudioHelper({ guide: window.guide, anyFile: window.anyFile, show: window.show, pool: (window.pool = window.StudioPool({ editor: window.editor, features: window.brain.FEATURES })), brain: window.brain, state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), set: () => SE, movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });
       window.hub = window.StudioHub({ engine: window.engine, editor: window.editor, pool: window.pool, portraits: window.portraits, music: window.music, tool: pickTool, toast: (m) => showToast(m), ask: () => window.helper.open() });
       window.StudioGameExport({ state, ensureRenderer3D, place: (R) => place3D(R, state.imgWidth / state.imgHeight || 1.5), floor: -0.81, showToast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n) });
 
@@ -5874,6 +5940,8 @@
           const uv = screenToUV(sx, sy);
           const dt = state.texts.find(x => x.id === txDrag.id);
           if (dt) {
+            txDrag.moved = true;
+            if (txInput) closeTextEditor();   // the typing box would stay behind
             dt.x = Math.max(0, Math.min(1, uv.u + txDrag.du));
             dt.y = Math.max(0, Math.min(1, uv.v + txDrag.dv));
             refreshTexts();
@@ -5969,7 +6037,9 @@
         lastBrushUV = null;
         glowPainting = false;
         glowLast = null;
+        const wasMoving = txDrag && txDrag.moved;
         txDrag = null;
+        if (wasMoving) refreshTexts();
         if (viewportContainer.hasPointerCapture && viewportContainer.hasPointerCapture(e.pointerId)) {
           viewportContainer.releasePointerCapture(e.pointerId);
         }
@@ -6652,7 +6722,11 @@
         // The Animate tool keeps its own list, so its changes only move the starting point here
         // Moving through a clip changes values too, but that is not an edit
         const onlyTime = now.frame !== current.frame && now.keyText === current.keyText && now.keyText !== '{}';
-        if (activeTool !== 'animate' && !onlyTime) { undoList.push(current); if (undoList.length > KEEP) undoList.shift(); redoList = []; }
+        if (activeTool !== 'animate' && !onlyTime) {
+          undoList.push(current); if (undoList.length > KEEP) undoList.shift(); redoList = [];
+          // Very large work keeps fewer steps back, so the page does not run out of memory
+          let size = 0; for (let i = undoList.length - 1; i >= 0; i--) { size += undoList[i].text.length + undoList[i].keyText.length; if (size > 6e7 && undoList.length - i > 5) { undoList.splice(0, i); break; } }
+        }
         current = now;
         syncHistoryButtons();
       }
