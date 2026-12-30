@@ -305,9 +305,10 @@ window.StudioHeads = function (api) {
     const gap = A[qr * 3 + 1] - A[lo * 3 + 1], open = gap > 0.006;
     h.gap = gap; h.upper.visible = h.lower.visible = h.tongue.visible = open;
     // The tongue rests on the floor of the mouth; its tip rises to the teeth for l, t, d, n and comes between them for th
+    const side = clamp(v.tongueSide || 0, -100, 100) / 100, curl = clamp(v.tongueUp || 0, -100, 100) / 100, broad = clamp(v.tongueWide || 0, -100, 100) / 100;
     const tg = pc('tongue'), out = Math.max(0, tg - 0.82) / 0.18, tip = Math.sin(Math.min(1, tg / 0.82) * Math.PI / 2) * (1 - 0.6 * out), T0 = h.tongueRest, tp = h.tongue.geometry.attributes.position;
-    if (open) { for (let i = 0; i < tp.count; i++) { const z = T0[i * 3 + 2], t = clamp((z + 0.05) / 0.32, 0, 1); tp.setXYZ(i, T0[i * 3] * (1 + 0.12 * str - 0.2 * round), T0[i * 3 + 1] + t * t * 0.13 * tip + 0.03 * str * (1 - t), z); } tp.needsUpdate = true; h.tongue.geometry.computeVertexNormals(); }
-    h.tongue.position.set(0, S.lineY - 0.14 + tg * 0.03 - HINGE[1], h.lipZ - 0.42 + 0.1 * tip + 0.27 * out - HINGE[2]);
+    if (open) { for (let i = 0; i < tp.count; i++) { const z = T0[i * 3 + 2], t = clamp((z + 0.05) / 0.32, 0, 1); tp.setXYZ(i, T0[i * 3] * (1 + 0.12 * str - 0.2 * round) * (1 + 0.35 * broad) + side * 0.15 * t * t, T0[i * 3 + 1] + t * t * 0.14 * curl + t * t * 0.13 * tip + 0.03 * str * (1 - t), z); } tp.needsUpdate = true; h.tongue.geometry.computeVertexNormals(); }
+    h.tongue.position.set(side * 0.06 * (0.4 + out), S.lineY - 0.14 + tg * 0.03 - HINGE[1], h.lipZ - 0.42 + 0.1 * tip + 0.27 * out - HINGE[2]);
     if (h.view) h.view.userData.sync();
     geo.userData.moved = (geo.userData.moved || 0) + 1;
   }

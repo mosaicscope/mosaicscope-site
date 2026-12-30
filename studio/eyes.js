@@ -194,13 +194,14 @@ window.StudioEyes = (function () {
       if (it.odd && flip < 0 && !odd) { odd = paint(it.color2 || '#35c4e8'); irisMat.map = odd; if (it.glow) irisMat.emissiveMap = odd; }
       // Side to side mirrors with the eye; crossing turns each one toward the nose
       ball.rotation.set(-ly * 0.42, lx * 0.55 * flip - o.cross * 0.35, o.roll * 0.6 + lx * ly * 0.1);
-      pupil.scale.setScalar(1 + 0.06 * Math.sin(t * 1.9) - 0.12 * Math.max(0, ly));
+      pupil.scale.setScalar(Math.max(0.3, (1 + 0.06 * Math.sin(t * 1.9) - 0.12 * Math.max(0, ly)) * (1 + clamp(v.pupil || 0, -100, 100) / 100 * 0.8)));
+      const sqz = clamp(v.squint || 0, 0, 100) / 100, opn = clamp(v.open || 0, 0, 100) / 100;
       // A shut eye lies flatter than an open one
       g.scale.z = 1 - 0.55 * k * k;
       if (v.lids) { a.rotation.x = -v.lids[0]; b.rotation.x = v.lids[1]; return; }
       if (it.lids) { a.rotation.x = mix(rest, 0.2, k); b.rotation.x = mix(low, -0.12, k); return; }
-      a.rotation.x = mix(rest - ly * 0.24 - wide * 0.1 + sq * 0.15 + twitch, 0.2, k);
-      b.rotation.x = mix(low - ly * 0.1 - twitch * 0.4, -0.12, Math.max(k, s * 0.28, sq * 0.4));
+      a.rotation.x = mix(rest - ly * 0.24 - wide * 0.1 + sq * 0.15 + twitch - opn * 0.18 + sqz * 0.22, 0.2, k);
+      b.rotation.x = mix(low - ly * 0.1 - twitch * 0.4 + opn * 0.06, -0.12, Math.max(k, s * 0.28, sq * 0.4, sqz * 0.75));
     } };
   }
   return { CONTROLS, read, make, GROUPS, SHAPES: Object.keys(SHAPES), PATTERNS, crazy, crazyLook, wearEyes };

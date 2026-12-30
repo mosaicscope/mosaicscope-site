@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script src="/guard.js"></script>
   <meta name="description" content="mosaicStudios: edit photos in your browser. Adjust colour and light, add filters, text and 3D characters." />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>mosaicStudios photo editor</title>
@@ -362,7 +363,7 @@
         <div class="stack">
           <h4 id="headsTitle">Heads that can talk</h4>
           <div id="addHeads" class="chips" role="group" aria-labelledby="headsTitle"></div>
-          <div class="row"><button type="button" id="btnFacesAdd" class="btn small primary">Pick from 360 faces</button><button type="button" id="btnMine" class="btn small hidden">My characters</button></div>
+          <div class="row"><button type="button" id="btnFacesAdd" class="btn small primary">Pick from 380 faces</button><button type="button" id="btnMine" class="btn small hidden">My characters</button></div>
           <h4>Shapes and lights</h4>
         </div>
         <div class="stack" role="group" aria-label="Add a shape or light">
@@ -404,7 +405,7 @@
           <summary><h3>Face</h3></summary>
           <div class="sec-body">
             <div id="headShape" class="hidden stack">
-              <div class="row"><button type="button" id="btnFaces" class="btn small">360 faces</button><button type="button" id="btnSavePerson" class="btn small">Save this character</button></div>
+              <div class="row"><button type="button" id="btnFaces" class="btn small">380 faces</button><button type="button" id="btnSavePerson" class="btn small">Save this character</button></div>
               <h4 id="shaperTitle">Face shaper</h4>
               <button type="button" id="btnPull" class="btn primary block" aria-pressed="false">Pull the face into shape</button>
               <p class="hint hidden" id="pullHint">Drag a dot. Both sides move together. Turn the head to pull the nose, chin or brow forward. Dragging beside the dots turns the view.</p>
@@ -930,6 +931,7 @@
   <script src="eyes.js"></script>
   <script src="faceparts.js"></script>
   <script src="faces.js"></script>
+  <script src="protools.js"></script>
   <script src="setdata.js"></script>
   <script src="elements.js"></script>
   <script src="expressions.js"></script>
@@ -943,6 +945,8 @@
   <script src="photo3d.js"></script>
   <script src="facelab.js"></script>
   <script src="scenes.js"></script>
+  <script src="scenes2.js"></script>
+  <script src="scenes3.js"></script>
   <script src="engine.js"></script>
   <script src="cars.js"></script>
   <script src="media.js"></script>
@@ -5294,6 +5298,7 @@
         }
       });
       (() => { const head = document.querySelector('header'); if (!head) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'reskinBtn'; b.textContent = 'Rebuild video'; b.addEventListener('click', async () => { if (!window.ThreeKit) showToast('Getting the 3D tools ready.'); for (let k = 0; k < 100 && !window.ThreeKit; k++) await new Promise(r => setTimeout(r, 100)); window.reskin.open(); }); head.append(b); })();
+      window.proTools = window.StudioProTools({ state, canvas: glCanvas, load: (img, name) => { uploadSourceImage(img, name); document.getElementById('sampleHint').classList.add('hidden'); }, render: () => render(), toast: (m) => showToast(m), download: (b, n) => downloadBlob(b, n), core: () => window.studioCore });
       window.portraits = window.StudioPortraits({ redraw: () => { state.obj3DDirty = true; render(); }, state, faces: () => FA, addHead: (n) => FP.addHead(n), tool: pickTool, show: window.show, editor: window.editor, open: handleIncomingFile, download: saveFile });
       window.music = window.StudioMusic({ editor: window.editor, download: saveFile });
       window.helper = window.StudioHelper({ guide: window.guide, anyFile: window.anyFile, show: window.show, pool: (window.pool = window.StudioPool({ editor: window.editor, features: window.brain.FEATURES })), brain: window.brain, state, editor: window.editor, online: window.online, textures: window.textures, ready: () => threeReady(), renderer: () => ensureRenderer3D(), render: () => { state.obj3DDirty = true; render(); }, size: (n) => CS.setSize(n), tool: (t) => { if (activeTool !== t) document.querySelector('[data-tool=' + t + ']').click(); }, words: (t) => window.engine.fromWords(t), movie: (p) => window.engine.movie(p, {}), lights: window.director.LIGHTS, randomProp: () => window.StudioCatalog.nameOf(Math.floor(Math.random() * window.StudioCatalog.COUNT)), otherAI: () => window.director.open() });

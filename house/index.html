@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+  <script src="/guard.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:image" content="https://mosaicscope.pages.dev/og.jpg">
 <meta property="og:title" content="The Flying House">
@@ -24,7 +25,7 @@
 <div class="hud" aria-hidden="true"><b>THE FLYING HOUSE</b><br>drag to look · scroll to zoom</div>
 <div class="fallback" id="fallback">This needs WebGL. Try a newer browser.</div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r160/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 (() => {
   if (!window.THREE) { document.getElementById("fallback").style.display = "grid"; return; }

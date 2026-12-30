@@ -1,4 +1,4 @@
-/* Faces for MosaicScope Studio: 360 ready people, the face shaper, and characters that can be saved and used again.
+/* Faces for MosaicScope Studio: 360 ready people and 20 movie stars, the face shaper, and characters that can be saved and used again.
 
    A face is a recipe: numbers for the shape, a set of teeth, parts, clothes and a voice. The 360 are worked out
    from their number, so the same number always gives the same person. None of them is a real one. */
@@ -11,7 +11,7 @@ window.StudioFaces = function (api) {
   const OUTLINE = ['width', 'skull', 'long', 'foreTall', 'foreOut', 'cheeks', 'cheekHigh', 'jaw', 'jawLow', 'chin', 'chinWide', 'chinOut'];
   const FORM = H.FORM;
 
-  /* ---------------------------------------------------------------- 360 PEOPLE */
+  /* ---------------------------------------------------------------- THE 360 WORKED-OUT PEOPLE */
   const SKIN = ['#f2cdb4', '#eab99a', '#e0ab8c', '#d9a184', '#c98f6e', '#b87a58', '#a86f4d', '#8d5a3e', '#7d4f36', '#5f3a28', '#4a2c1e'], EYES = ['#5b3a24', '#4a2f1c', '#3a2415', '#6a4a2c', '#8a6a2a', '#4a6f94', '#5f86a8', '#5a7d4c', '#6f8796', '#3f7a68'];
   const DARK = ['#120c0a', '#1c1310', '#2b1d14', '#3b2a20'], LIGHT = ['#4a2f1f', '#6b4226', '#8a5a2b', '#a33d1e', '#c8602a', '#c9a35a', '#d8b36a'], WILD = ['#c2185b', '#2a7de1', '#1fb88a', '#8a3fd1', '#f0c419', '#e8482f', '#f2f2f2', '#ff7ab8'], CLOTH = ['#b8465a', '#3a5a8c', '#38724f', '#e0a92e', '#6b3fa0', '#d8792a', '#24262a', '#e8e4da', '#2a8f9a', '#8c2f39', '#7a8a3a', '#d77a9a'];
   const FIRST = 'Ada Aki Alba Amara Anouk Asha Aya Bea Bibi Bo Cam Cleo Coco Dina Dot Edie Eli Elio Ember Esme Etta Fay Fern Finn Flo Gia Gus Hana Hugo Ida Imani Ines Io Iris Ivo Jae Jada Joss Juno Kai Kaya Kit Koa Lale Lars Leo Lior Lola Lux Mabel Mae Malik Mara Milo Mina Moss Nadia Nell Nia Nico Noor Ode Olga Omar Opal Otis Otto Pax Pearl Pia Quinn Ravi Rae Remy Rio Roma Rosa Rufus Sage Sami Sasha Selma Shay Sol Sunny Suki Tariq Tess Theo Tomo Uma Vada Vera Vik Wren Xan Yara Yuki Yusuf Zadie Zane Zeb Zola Zuri Abel Agnes Basil Clem Dara Enzo Faye Goran Hedda Idris Jules Klaus Lena Marlo Nils Petra'.split(' ');
@@ -31,9 +31,48 @@ window.StudioFaces = function (api) {
     ['Aliens', { skull: 1, foreTall: 0.7, jaw: -1, chin: -0.4, noseLong: -0.8, noseWide: -0.7, lips: -0.6, mouthWide: -0.3, eyeSize: 0.8, eyeWide: 0.6, brow: -0.8, neck: -1 }, 0.9, { ears: '', names: 2, brows: false, tint: ['#8fb58a', '#8aa7d8', '#b79ad8', '#d89ab0', '#7ac0b8', '#c8c06a', '#a8b0b8', '#e0926a'], hair: ['', '', '', '', 'Mohawk', 'Spiky'], wild: true, eyes: ['Dot', 'Cat', 'Glowing', 'Big', 'Natural'], eyeWild: true, teeth: ['Pointed', 'Natural', 'Gap'], body: 'Alien', voice: ['Alien', 'Robot', 'Chipmunk'] }],
     ['Cartoon', { noseLong: 0.7, noseBall: 1, mouthWide: 0.6, cheeks: 0.4, eyeSize: 0.6 }, 1.5, { hair: ['Mohawk', 'Spiky', 'Bowl', 'Afro', 'Puffs', 'Pompadour', 'Pigtails', 'Messy', ''], wild: 0.45, eyes: ['Big', 'Big', 'Natural', 'Sleepy'], glasses: 0.3, extra: [['hat', 0.35]], teeth: ['Big front', 'Gap', 'One missing', 'Braces', 'Natural'], tash: 0.18, body: 'Goofy', voice: ['Goofy', 'Chipmunk', 'Witch', 'Child'] }]
   ];
-  const PER = 30, COUNT = GROUPS.length * PER, made = new Map();
+  /* ---------------------------------------------------------------- 20 MOVIE STARS */
+  // Hand-made, realistic screen types. All invented: none copies a real person
+  // [name, type, head shape, skin, eyes, lashes, hair, other parts, skin life, body, clothes, voice]
+  const STARS = [
+    ['Cole Brannigan', 'Action lead', { jaw: 0.75, chin: 0.45, chinWide: 0.5, cheekHigh: 0.55, cheeks: -0.3, brow: 0.45, cleft: 0.5, neck: 0.6 }, '#d9a184', '#4a6f94', 0, ['Short', '#2b1d14'], [], { stubble: 0.55, age: 0.2 }, 'Hero', ['Jacket', 'Jeans', '#24262a'], 'Hero'],
+    ['Vivienne Larkspur', 'Golden age siren', { jaw: -0.4, cheekHigh: 0.7, lips: 0.5, eyeSize: 0.3, noseWide: -0.3, chin: -0.1, neck: -0.4 }, '#f2cdb4', '#5f86a8', 1, ['Waves', '#d8b36a'], [['earring']], { moles: 0.5 }, 'Woman', ['Long sleeves', 'Long skirt', '#8c2f39'], 'Woman'],
+    ['Julian Ashcombe', 'Charming rogue', { long: 0.3, jaw: 0.1, chin: 0.2, cheekHigh: 0.5, mouthWide: 0.3, mouthTilt: 0.6, noseLong: 0.2 }, '#e0ab8c', '#6a4a2c', 0, ['Slick', '#3b2a20'], [], { stubble: 0.25 }, 'Man', ['Jacket', 'Jeans', '#3a5a8c'], 'Man'],
+    ['Imara Solenne', 'Commanding lead', { cheekHigh: 0.9, jaw: -0.2, lips: 0.7, noseWide: 0.35, long: 0.15, neck: -0.2 }, '#5f3a28', '#3a2415', 1, ['Buzz', '#120c0a'], [['earring']], {}, 'Woman', ['Long sleeves', 'Jeans', '#e0a92e'], 'Woman'],
+    ['Silas Thorne', 'Brooding antihero', { long: 0.4, cheeks: -0.6, cheekHigh: 0.8, brow: 0.6, eyeDeep: 0.4, jaw: 0.3 }, '#eab99a', '#6f8796', 0, ['Messy', '#1c1310'], [], { stubble: 0.7, age: 0.25, bags: 0.3 }, 'Man', ['Hoodie', 'Jeans', '#24262a'], 'Man'],
+    ['Mei Harlowe', 'Martial arts star', { jaw: -0.45, cheekHigh: 0.6, chin: 0.1, eyeTilt: 0.5, noseBridge: -0.2, neck: -0.3 }, '#e0ab8c', '#3a2415', 1, ['Ponytail', '#120c0a'], [], {}, 'Woman', ['Vest', 'Joggers', '#38724f'], 'Woman'],
+    ['Augustus Penrose', 'Elder statesman', { long: 0.3, noseLong: 0.45, brow: 0.3, lips: -0.3, jaw: 0.2 }, '#eab99a', '#5f86a8', 0, ['Short', '#d8d4cc'], [['beard', 'Short beard', '#d8d4cc']], { age: 0.85, bags: 0.45 }, 'Elder', ['Jacket', 'Jeans', '#5a5048'], 'Elder'],
+    ['Dolores Quill', 'Grande dame', { cheekHigh: 0.6, noseLong: 0.3, chin: 0.15, lips: -0.2, jaw: -0.2 }, '#f2cdb4', '#5a7d4c', 1, ['Bun', '#b8b4ac'], [['glasses', 'Round', '#c9a35a'], ['earring']], { age: 0.8, bags: 0.3 }, 'Elder', ['Long sleeves', 'Long skirt', '#6b3fa0'], 'Elder'],
+    ['Rafael Montevar', 'Romantic lead', { jaw: 0.4, chin: 0.25, cheekHigh: 0.6, lips: 0.2, eyeSize: 0.1, noseBridge: 0.2 }, '#b87a58', '#4a2f1c', 0, ['Waves', '#1c1310'], [], { stubble: 0.35 }, 'Man', ['Long sleeves', 'Jeans', '#e8e4da'], 'Man'],
+    ['Freya Kincaid', 'Fiery heroine', { jaw: -0.2, cheekHigh: 0.5, noseUp: 0.3, eyeSize: 0.35, chin: 0.15, lips: 0.25 }, '#f2cdb4', '#3f7a68', 1, ['Curly', '#a33d1e'], [], { freckles: 0.75 }, 'Woman', ['Jacket', 'Jeans', '#7a8a3a'], 'Woman'],
+    ['Tobias Wren', 'Awkward genius', { long: 0.45, jaw: -0.5, chin: -0.2, noseLong: 0.35, width: -0.35, neck: -0.3 }, '#f2cdb4', '#6f8796', 0, ['Curly', '#6b4226'], [['glasses', 'Square', '#20242b']], { freckles: 0.3 }, 'Man', ['Long sleeves', 'Jeans', '#2a8f9a'], 'Man'],
+    ['Priya Sundaram', 'Secret agent', { cheekHigh: 0.7, jaw: -0.3, eyeSize: 0.3, noseBridge: 0.15, lips: 0.35, eyeTilt: 0.25 }, '#a86f4d', '#4a2f1c', 1, ['Bob', '#120c0a'], [['earring']], {}, 'Woman', ['Jacket', 'Jeans', '#24262a'], 'Newsreader'],
+    ['Bruno Kastellan', 'Heavy villain', { width: 0.45, jaw: 0.9, brow: 0.8, noseWide: 0.55, neck: 1, eyeDeep: 0.4, lips: -0.25 }, '#d9a184', '#5b3a24', 0, ['', ''], [['beard', 'Goatee', '#2b1d14']], { age: 0.45, stubble: 0.4 }, 'Heavy', ['Jacket', 'Jeans', '#24262a'], 'Giant'],
+    ['Odette Marchand', 'Ice queen', { long: 0.35, cheekHigh: 1, cheeks: -0.5, noseWide: -0.4, chin: 0.25, eyeTilt: 0.4 }, '#f2cdb4', '#6f8796', 1, ['Pixie', '#e8e6e0'], [['earring']], {}, 'Woman', ['Long sleeves', 'Long skirt', '#e8e4da'], 'Woman'],
+    ['Kwame Delacourt', 'Comic lead', { mouthWide: 0.75, mouthTilt: 0.7, cheeks: 0.4, noseWide: 0.4, lips: 0.45, eyeSize: 0.25 }, '#7d4f36', '#3a2415', 0, ['Afro', '#120c0a'], [], { stubble: 0.2 }, 'Man', ['T-shirt', 'Jeans', '#d8792a'], 'Man'],
+    ['Jonah Pike', 'Frontier drifter', { long: 0.35, jaw: 0.5, cheeks: -0.55, cheekHigh: 0.7, brow: 0.5, noseHump: 0.3 }, '#c98f6e', '#5f86a8', 0, ['Short', '#8a5a2b'], [['hat', 'Fedora', '#5a5048'], ['beard', 'Short beard', '#6b4226']], { age: 0.45, stubble: 0.6 }, 'Man', ['Vest', 'Jeans', '#7a4a2a'], 'Man'],
+    ['Hana Mizuki', 'Indie darling', { width: 0.15, jaw: -0.55, cheeks: 0.25, noseLong: -0.25, eyeSize: 0.45, chin: -0.25 }, '#eab99a', '#3a2415', 1, ['Long', '#1c1310'], [], {}, 'Woman', ['Hoodie', 'Jeans', '#d77a9a'], 'Woman'],
+    ['Dex Harlan', 'Space pilot', { jaw: 0.45, chin: 0.35, chinOut: 0.2, cheekHigh: 0.45, noseLong: 0.1, neck: 0.4 }, '#c98f6e', '#5a7d4c', 0, ['Undercut', '#4a2f1f'], [], { stubble: 0.3 }, 'Hero', ['Jacket', 'Joggers', '#38724f'], 'Hero'],
+    ['Marisol Vega', 'Dance film star', { cheekHigh: 0.55, lips: 0.55, eyeSize: 0.3, jaw: -0.3, mouthWide: 0.25 }, '#b87a58', '#6a4a2c', 1, ['Braids', '#2b1d14'], [['earring']], {}, 'Woman', ['Vest', 'Joggers', '#b8465a'], 'Woman'],
+    ['Winston Hale', 'Faithful butler', { long: 0.55, noseLong: 0.6, width: -0.3, lips: -0.45, chin: 0.2, brow: -0.1 }, '#eab99a', '#6f8796', 0, ['Balding', '#8d8d8d'], [['glasses', 'Monocle', '#c9a35a']], { age: 0.7, bags: 0.35 }, 'Elder', ['Jacket', 'Jeans', '#20242b'], 'Newsreader']
+  ];
+  const PER = 30, BASE_COUNT = GROUPS.length * PER, COUNT = BASE_COUNT + STARS.length, made = new Map();
+  function star(n) {
+    const [name, type, shape, skin, eye, lashes, hair, extra, life, kind, clothes, voice] = STARS[n - BASE_COUNT], grey = life.age > 0.6, hairTone = hair[1] || '#2b1d14';
+    const head = { ...BASE, ...Object.fromEntries(FORM.map(k => [k, 0])), ...shape };
+    // Kept gentle: strong cheek and jaw numbers turn a real-looking face lumpy
+    Object.entries({ cheekHigh: 0.35, jaw: 0.6, cheeks: (shape.cheeks || 0) < 0 ? 0.15 : 0.5 }).forEach(([k, q]) => { if (head[k]) head[k] = +(head[k] * q).toFixed(2); });
+    Object.assign(head, { skin, lip: blend(skin, lashes ? '#a8303f' : '#8d3238', lashes ? 0.55 : 0.34), uneven: 0.2, blush: lashes ? 0.45 : 0.25, freckles: 0, moles: 0, age: 0.08, bags: 0, stubble: 0, fuzz: 0.25, seed: n + 1, teeth: 'Natural', toothSize: 0, toothGap: 0, crooked: 0.05, toothShade: grey ? 0.35 : 0.08, overbite: 0 }, life);
+    const parts = [['eyes', lashes ? 'Lashes' : 'Natural', eye], ['brows', lashes ? 'Thin' : 'Natural', grey ? '#b8b4ac' : blend(hairTone, '#2b1d14', 0.5)], ['ears', 'Natural', '', 1]];
+    if (hair[0]) parts.push(['hair', hair[0], hairTone, 1]);
+    extra.forEach(([t, s, col]) => parts.push([t, s || FP.stylesOf(t)[0], col || (t === 'earring' ? '#e0c068' : '#20242b')]));
+    const body = { ...FP.BODY.BASE, ...FP.BODY.FOR[kind] };
+    body.top = clothes[0]; body.bottom = clothes[1]; body.shoes = 'Boots'; body.topColor = clothes[2]; body.bottomColor = '#24262a'; body.shoeColor = '#24262a';
+    return { n, name, type, group: 'Movie stars', head, parts, body, voice, pitch: 1 };
+  }
   function recipe(n) {
     if (made.has(n)) return made.get(n);
+    if (n >= BASE_COUNT) { const s = star(n); made.set(n, s); return s; }
     const g = Math.floor(n / PER), [group, bias, amp, o] = GROUPS[g]; let c = 0;
     const r = () => hash(n + 1, ++c), pick = (l) => l[Math.floor(r() * l.length) % l.length], head = { ...BASE, ...Object.fromEntries(FORM.map(k => [k, 0])) };
     FORM.forEach(k => { const a = r() + r() - 1; head[k] = +clamp((bias[k] || 0) + a * amp, -1.6, 1.6).toFixed(2); });
@@ -214,7 +253,7 @@ window.StudioFaces = function (api) {
   const button = (t, fn, c) => { const b = el('button', c || 'btn small', t); b.type = 'button'; b.addEventListener('click', fn); return b; };
   function choose(e) { dlg.close(); api.settled(); if (e) state.sel3D = e.id; FP.done(); api.refresh3D(); if (after) after(e); }
   function fill() {
-    const g = $('facesGrid'), l = saved(), kinds = ['All', ...(l.length ? ['My characters'] : []), ...GROUPS.map(q => q[0])]; if (!kinds.includes(show)) show = 'All';
+    const g = $('facesGrid'), l = saved(), kinds = ['All', ...(l.length ? ['My characters'] : []), 'Movie stars', ...GROUPS.map(q => q[0])]; if (!kinds.includes(show)) show = 'All';
     $('facesKinds').replaceChildren(...kinds.map(k => { const b = button(k, () => { show = k; fill(); }); b.setAttribute('aria-pressed', k === show); return b; }));
     $('facesHint').textContent = into ? 'Pick a face for ' + into.name + '. Their motion and their lines stay.' : 'Pick someone to add them to your picture.';
     const out = document.createDocumentFragment();
@@ -224,7 +263,7 @@ window.StudioFaces = function (api) {
       const del = button('Delete', () => { if (del.dataset.sure) { keep(saved().filter(o => o.id !== c.id)); fill(); sync(); } else { del.dataset.sure = 1; del.textContent = 'Delete for good?'; } });
       const row = el('div', 'row'); row.append(name, button('Save file', () => api.download(new Blob([JSON.stringify(c)], { type: 'application/json' }), c.name.replace(/[^\w -]/g, '') + '.character.json')), del); d.append(b, row); out.append(d);
     });
-    else for (let n = 0; n < COUNT; n++) { const f = recipe(n); if (show !== 'All' && f.group !== show) continue; const b = button('', () => choose(cast(f, into)), 'face'), p = el('i'); p.style.backgroundPosition = -(n % COLS) * CELL + 'px ' + -Math.floor(n / COLS) * CELL + 'px'; b.append(p, el('span', '', f.name)); out.append(b); }
+    else for (let n = 0; n < COUNT; n++) { const f = recipe(n); if (show !== 'All' && f.group !== show) continue; const b = button('', () => choose(cast(f, into)), 'face'), p = el('i'); p.style.backgroundPosition = -(n % COLS) * CELL + 'px ' + -Math.floor(n / COLS) * CELL + 'px'; b.append(p, el('span', '', f.name)); if (f.type) b.title = f.name + ': ' + f.type; out.append(b); }
     g.replaceChildren(out); g.classList.toggle('mine', show === 'My characters'); g.scrollTop = 0;
   }
   function open(e, kind, then) { into = e || null; after = then || null; if (kind) show = kind; fill(); if (!dlg.open) dlg.showModal(); }
