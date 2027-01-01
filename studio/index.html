@@ -170,7 +170,7 @@
           <div class="sec-body">
           <div class="ctl">
             <div class="ctl-top"><label for="param-exposure" data-param="exposure">Exposure</label><span class="val"><span id="val-exposure" data-param="exposure">0.00</span></span></div>
-            <input type="range" id="param-exposure" class="slider" min="-3" max="3" step="0.05" value="0" />
+            <input type="range" id="param-exposure" class="slider" min="-3" max="3" step="0.01" value="0" />
           </div>
           <div class="ctl">
             <div class="ctl-top"><label for="param-contrast" data-param="contrast">Contrast</label><span class="val"><span id="val-contrast" data-param="contrast">0</span></span></div>
@@ -252,9 +252,9 @@
           <summary><h3>Curve</h3></summary>
           <div class="sec-body">
             <canvas id="histogramCanvas" class="hist" role="img" aria-label="Graph of how many dark and light pixels the photo has"></canvas>
-            <canvas id="toneCurveCanvas" width="256" height="140" class="curve" tabindex="0" role="slider" aria-label="Tone curve" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="curveHelp"></canvas>
+            <canvas id="toneCurveCanvas" width="256" height="256" class="curve" tabindex="0" role="slider" aria-label="Tone curve" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="curveHelp"></canvas>
             <div class="ends" aria-hidden="true"><span>Dark</span><span>Light</span></div>
-            <p id="curveHelp" class="hint">Drag up to brighten, down to darken. With the keyboard, left and right pick a point, up and down move it.</p>
+            <p id="curveHelp" class="hint">Press to add a point and drag it anywhere. Double-click or drag it off the graph to remove it. Shift drags finely. Keys: arrows pick and move, Alt moves sideways, Enter adds, Delete removes.</p>
             <button type="button" id="btnResetCurve" class="btn small">Reset curve</button>
           </div>
         </details>
@@ -926,6 +926,8 @@
   <!-- ===================================================================== -->
   <!-- APPLICATION LOGIC: WEBGL2 ENGINE, FILTERS, LOOKS & EXPORT -->
   <!-- ===================================================================== -->
+  <script src="prosliders.js"></script>
+  <script src="curves.js"></script>
   <script src="character.js"></script>
   <script src="scene3d.js"></script>
   <script src="muscles.js"></script>
@@ -1033,8 +1035,8 @@
         lift: { x: 0, y: 0 },
         gamma: { x: 0, y: 0 },
         gain: { x: 0, y: 0 },
-        // 11-point parametric tone curve, nodes evenly spaced across x = 0..1 (was 5)
-        curvePoints: Array.from({ length: 11 }, (_, i) => i / 10)
+        // Tone curve: free points, for all colours and for red, green and blue (curves.js)
+        curves: window.StudioCurves.fresh()
       });
 
       const defaultMaskAdjustments = () => ({
@@ -2601,8 +2603,8 @@
 
           // Master Parametric Tone Curve Lookup
           col.r = texture(u_curveTex, vec2(col.r, 0.5)).r;
-          col.g = texture(u_curveTex, vec2(col.g, 0.5)).r;
-          col.b = texture(u_curveTex, vec2(col.b, 0.5)).r;
+          col.g = texture(u_curveTex, vec2(col.g, 0.5)).g;
+          col.b = texture(u_curveTex, vec2(col.b, 0.5)).b;
 
           // Vibrance
           if (abs(u_vibrance) > 0.001) {
@@ -2813,35 +2815,10 @@
       gl.uniform1i(uniforms.u_curveTex, 4);
 
       function syncToneCurveToGPU() {
-        const pts = state.global.curvePoints; // N control points evenly spaced across x = 0..1
-        const data = new Uint8Array(256 * 4);
-        for (let i = 0; i < 256; i++) {
-          const t = i / 255;
-          const scaled = t * (pts.length - 1);
-          const idx = Math.min(pts.length - 2, Math.floor(scaled));
-          const f = scaled - idx;
-          // Catmull-Rom / smooth cubic interpolation across all nodes
-          const p0 = pts[Math.max(0, idx - 1)];
-          const p1 = pts[idx];
-          const p2 = pts[idx + 1];
-          const p3 = pts[Math.min(pts.length - 1, idx + 2)];
-          const f2 = f * f;
-          const f3 = f2 * f;
-          const y = 0.5 * (
-            (2 * p1) +
-            (-p0 + p2) * f +
-            (2 * p0 - 5 * p1 + 4 * p2 - p3) * f2 +
-            (-p0 + 3 * p1 - 3 * p2 + p3) * f3
-          );
-          const v = Math.max(0, Math.min(255, Math.round(y * 255)));
-          data[i * 4 + 0] = v;
-          data[i * 4 + 1] = v;
-          data[i * 4 + 2] = v;
-          data[i * 4 + 3] = 255;
-        }
+        const data = window.StudioCurves.table(window.StudioCurves.ensure(state.global), 1024);
         gl.activeTexture(gl.TEXTURE4);
         gl.bindTexture(gl.TEXTURE_2D, curveTexture);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1024, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
       }
 
       // Upload Source Image to GPU (Preserving Full 6K+ Native Resolution)
@@ -3143,21 +3120,24 @@
         gl.viewport(0, 0, width, height);
 
         const g = state.global;
+        // Precise near the middle, up to half as strong again at the very end of a slider
+        const hit = (v, top) => v * (1 + 0.5 * Math.pow(Math.min(1, Math.abs(v) / top), 3));
+        const rise = (v) => (v > 0 ? hit(v, 100) : v);
         gl.uniform2f(uniforms.u_texelSize, 1.0 / state.imgWidth, 1.0 / state.imgHeight);
         gl.uniform1f(uniforms.u_aspectRatio, state.imgWidth / state.imgHeight);
 
         gl.uniform1f(uniforms.u_temperature, g.temperature);
         gl.uniform1f(uniforms.u_tint, g.tint);
-        gl.uniform1f(uniforms.u_vibrance, g.vibrance);
-        gl.uniform1f(uniforms.u_saturation, g.saturation);
-        gl.uniform1f(uniforms.u_exposure, g.exposure);
-        gl.uniform1f(uniforms.u_contrast, g.contrast);
-        gl.uniform1f(uniforms.u_highlights, g.highlights);
-        gl.uniform1f(uniforms.u_shadows, g.shadows);
-        gl.uniform1f(uniforms.u_whites, g.whites);
-        gl.uniform1f(uniforms.u_blacks, g.blacks);
-        gl.uniform1f(uniforms.u_clarity, g.clarity);
-        gl.uniform1f(uniforms.u_dehaze, g.dehaze);
+        gl.uniform1f(uniforms.u_vibrance, rise(g.vibrance));
+        gl.uniform1f(uniforms.u_saturation, rise(g.saturation));
+        gl.uniform1f(uniforms.u_exposure, hit(g.exposure, 3));
+        gl.uniform1f(uniforms.u_contrast, rise(g.contrast));
+        gl.uniform1f(uniforms.u_highlights, hit(g.highlights, 100));
+        gl.uniform1f(uniforms.u_shadows, hit(g.shadows, 100));
+        gl.uniform1f(uniforms.u_whites, hit(g.whites, 100));
+        gl.uniform1f(uniforms.u_blacks, hit(g.blacks, 100));
+        gl.uniform1f(uniforms.u_clarity, hit(g.clarity, 100));
+        gl.uniform1f(uniforms.u_dehaze, rise(g.dehaze));
         gl.uniform1f(uniforms.u_vignetteAmount, g.vignetteAmount);
         gl.uniform1f(uniforms.u_vignetteFeather, g.vignetteFeather);
         gl.uniform1f(uniforms.u_grain, g.grain);
@@ -3400,110 +3380,13 @@
       ------------------------------------------------------------------- */
       function setupToneCurve() {
         const canvas = document.getElementById('toneCurveCanvas');
-        const ctx = canvas.getContext('2d');
-        const w = canvas.width;
-        const h = canvas.height;
-        let draggingIdx = -1;
-
-        const drawCurve = () => {
-          ctx.clearRect(0, 0, w, h);
-
-          // Grid lines
-          ctx.strokeStyle = 'rgba(255,255,255,0.07)';
-          ctx.lineWidth = 1;
-          [0.25, 0.5, 0.75].forEach(p => {
-            ctx.beginPath();
-            ctx.moveTo(w * p, 0); ctx.lineTo(w * p, h);
-            ctx.moveTo(0, h * p); ctx.lineTo(w, h * p);
-            ctx.stroke();
-          });
-
-          // Diagonal identity reference line
-          ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.moveTo(0, h);
-          ctx.lineTo(w, 0);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          // Smooth spline curve
-          const pts = state.global.curvePoints;
-          ctx.strokeStyle = '#3b82f6';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          for (let px = 0; px <= w; px += 2) {
-            const t = px / w;
-            const scaled = t * (pts.length - 1);
-            const idx = Math.min(pts.length - 2, Math.floor(scaled));
-            const f = scaled - idx;
-            const p0 = pts[Math.max(0, idx - 1)];
-            const p1 = pts[idx];
-            const p2 = pts[idx + 1];
-            const p3 = pts[Math.min(pts.length - 1, idx + 2)];
-            const f2 = f * f;
-            const f3 = f2 * f;
-            const yVal = 0.5 * (
-              (2 * p1) +
-              (-p0 + p2) * f +
-              (2 * p0 - 5 * p1 + 4 * p2 - p3) * f2 +
-              (-p0 + 3 * p1 - 3 * p2 + p3) * f3
-            );
-            const py = h - Math.max(0, Math.min(1, yVal)) * h;
-            if (px === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          }
-          ctx.stroke();
-
-          // Control Nodes
-          pts.forEach((yVal, i) => {
-            const cx = (i / (pts.length - 1)) * w;
-            const cy = h - yVal * h;
-            ctx.fillStyle = draggingIdx === i || canvas._key === i ? '#8ab8ff' : '#ffffff';
-            ctx.beginPath();
-            ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#101012';
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-          });
-        };
-
-        canvas._redraw = drawCurve;
-        drawCurve();
-
-        canvas.addEventListener('pointerdown', (e) => {
-          const rect = canvas.getBoundingClientRect();
-          const mx = ((e.clientX - rect.left) / rect.width) * w;
-          const my = ((e.clientY - rect.top) / rect.height) * h;
-          // Grab the node in the nearest column, from anywhere in the graph (no hit radius).
-          const n = state.global.curvePoints.length;
-          const best = Math.max(0, Math.min(n - 1, Math.round((mx / w) * (n - 1))));
-          draggingIdx = best;
-          state.global.curvePoints[best] = 1.0 - Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-          canvas.setPointerCapture(e.pointerId);
-          syncToneCurveToGPU();
-          drawCurve();
-          render();
+        const ed = window.StudioCurves.editor(canvas, {
+          curves: () => window.StudioCurves.ensure(state.global),
+          change: () => { syncToneCurveToGPU(); render(); },
+          done: () => commitSoon()
         });
-
-        canvas.addEventListener('pointermove', (e) => {
-          if (draggingIdx === -1) return;
-          const rect = canvas.getBoundingClientRect();
-          const normY = 1.0 - Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-          state.global.curvePoints[draggingIdx] = normY;
-          syncToneCurveToGPU();
-          drawCurve();
-          render();
-        });
-
-        canvas.addEventListener('pointerup', () => { draggingIdx = -1; drawCurve(); });
-        document.getElementById('btnResetCurve').addEventListener('click', () => {
-          state.global.curvePoints = Array.from({ length: 11 }, (_, i) => i / 10);
-          syncToneCurveToGPU();
-          drawCurve();
-          render();
-        });
+        canvas._redraw = ed.draw;
+        document.getElementById('btnResetCurve').addEventListener('click', ed.reset);
       }
 
       /* -------------------------------------------------------------------
@@ -6320,7 +6203,7 @@
         document.getElementById('slider-filterParam2').value = state.filterParam2; document.getElementById('val-filterParam2').textContent = state.filterParam2 + '%';
         const g = state.global; state.selectedMaskId = null;
         g.temperature = Math.round(rnd(-40, 40)); g.tint = Math.round(rnd(-25, 25)); g.contrast = Math.round(rnd(-20, 40)); g.saturation = Math.round(rnd(-30, 35)); g.grain = Math.round(rnd(0, 45)); g.vignetteAmount = Math.round(rnd(-40, 10));
-        g.curvePoints = Array.from({ length: 11 }, (_, i) => (i === 0 || i === 10) ? i / 10 : i / 10 + rnd(-0.04, 0.04));
+        window.StudioCurves.ensure(g).rgb = [[0, 0], [0.25, 0.25 + rnd(-0.07, 0.05)], [0.75, 0.75 + rnd(-0.05, 0.07)], [1, 1]];
         if (state.luts.length > 1) { const l = pickR(state.luts.slice(1)); state.activeLutId = l.id; uploadLUTToGPU(l); }
         syncToneCurveToGPU(); document.getElementById('toneCurveCanvas')._redraw(); syncSlidersToActiveTarget(); syncFilterUI(); renderLUTList(); render();
         redrawPreviews();
@@ -6848,27 +6731,6 @@
         else { state.panX -= a[0] * 40; state.panY -= a[1] * 40; updateCanvasLayout(); render(); }
       });
 
-      const curveEl = document.getElementById('toneCurveCanvas');
-      const curveSay = () => {
-        const i = curveEl._key ?? 5, v = Math.round(state.global.curvePoints[i] * 100);
-        curveEl.setAttribute('aria-valuenow', v);
-        curveEl.setAttribute('aria-valuetext', 'Point ' + (i + 1) + ' of 11, ' + v + ' percent');
-      };
-      curveEl.addEventListener('focus', () => { if (curveEl.matches(':focus-visible')) { curveEl._key ??= 5; curveSay(); curveEl._redraw(); } });
-      curveEl.addEventListener('blur', () => { delete curveEl._key; curveEl._redraw(); });
-      curveEl.addEventListener('keydown', (e) => {
-        const a = ARROWS[e.key];
-        if (!a) return;
-        e.preventDefault();
-        curveEl._key ??= 5;
-        const pts = state.global.curvePoints;
-        if (a[0]) curveEl._key = Math.max(0, Math.min(pts.length - 1, curveEl._key + a[0]));
-        else pts[curveEl._key] = Math.max(0, Math.min(1, pts[curveEl._key] - a[1] * (e.shiftKey ? 0.1 : 0.02)));
-        curveSay();
-        syncToneCurveToGPU();
-        curveEl._redraw();
-        render();
-      });
       ['lift', 'gamma', 'gain'].forEach(k => {
         const c = document.getElementById('wheel-' + k);
         c.addEventListener('keydown', (e) => {
