@@ -1,5 +1,5 @@
 {
- "at": 1798747277895,
+ "at": 1798787989096,
  "target": "https://mosaicscope.pages.dev",
  "sha": "169d128d31f48cf63a252bd446f110df2ad16ab3",
  "results": [
@@ -10,10 +10,6 @@
    "errors": [],
    "consoleErrors": [
     {
-     "text": "Failed to load resource: the server responded with a status of 402 ()",
-     "own": false
-    },
-    {
      "text": "Permissions policy violation: encrypted-media is not allowed in this document.",
      "own": false
     },
@@ -24,50 +20,35 @@
     {
      "text": "Permissions policy violation: encrypted-media is not allowed in this document.",
      "own": false
-    },
-    {
-     "text": "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js' violates the following Content Security Policy directive: \"script-src 'self' 'wasm-unsa",
-     "own": true
     }
    ],
-   "failed": [
-    {
-     "url": "https://feeds.behold.so/BTTwoWiBb9xHhr96wOcE",
-     "own": false,
-     "why": "HTTP 402"
-    },
-    {
-     "url": "https://www.youtube-nocookie.com/embed/cZFXA3scOC4",
-     "own": false,
-     "why": "net::ERR_ABORTED"
-    },
-    {
-     "url": "https://static.cloudflareinsights.com/beacon.min.js",
-     "own": false,
-     "why": "csp"
-    }
-   ],
-   "requests": 185,
-   "bytes": 3425,
-   "ownBytes": 285,
-   "thirdParty": 107,
+   "failed": [],
+   "requests": 138,
+   "bytes": 3384,
+   "ownBytes": 339,
+   "thirdParty": 113,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 482,
-    "loadMs": 1519,
-    "lcpMs": 1032,
-    "cls": 0.123,
-    "tbtMs": 474,
+    "domContentLoadedMs": 376,
+    "loadMs": 2912,
+    "lcpMs": 760,
+    "cls": 0.155,
+    "tbtMs": 303,
     "longTasks": 3,
-    "heapMB": 18.4,
-    "domNodes": 1511,
+    "heapMB": 40.1,
+    "domNodes": 1575,
     "renderBlocking": 9,
-    "resourceEntries": 31,
-    "screens": 10.4
+    "resourceEntries": 38,
+    "screens": 10.9
    },
    "ui": {
     "overflowPx": 0,
     "smallTargets": [
+     {
+      "el": "#hero-plate",
+      "w": 127,
+      "h": 20
+     },
      {
       "el": "a.follow",
       "w": 119,
@@ -90,6 +71,10 @@
      {
       "el": "span.slide__label > span",
       "px": 11
+     },
+     {
+      "el": "span.reel-tag",
+      "px": 10
      },
      {
       "el": "button.cdp > svg > text",
@@ -135,7 +120,7 @@
     "hierarchyInverted": true
    },
    "interactions": {
-    "clicked": 10,
+    "clicked": 6,
     "broken": [],
     "newErrors": 0
    }
@@ -147,10 +132,6 @@
    "errors": [],
    "consoleErrors": [
     {
-     "text": "Failed to load resource: the server responded with a status of 402 ()",
-     "own": false
-    },
-    {
      "text": "Permissions policy violation: encrypted-media is not allowed in this document.",
      "own": false
     },
@@ -161,55 +142,35 @@
     {
      "text": "Permissions policy violation: encrypted-media is not allowed in this document.",
      "own": false
-    },
-    {
-     "text": "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js' violates the following Content Security Policy directive: \"script-src 'self' 'wasm-unsa",
-     "own": true
     }
    ],
-   "failed": [
-    {
-     "url": "https://feeds.behold.so/BTTwoWiBb9xHhr96wOcE",
-     "own": false,
-     "why": "HTTP 402"
-    },
-    {
-     "url": "https://www.youtube-nocookie.com/s/_/ytembeds/_/js/k=ytembeds.base.en_US.H_qAiIsMt64.es5.O/am=AAAAAAABAMAB/d=1/excm=base",
-     "own": false,
-     "why": "net::ERR_ABORTED"
-    },
-    {
-     "url": "https://www.youtube-nocookie.com/s/player/e03ac44d/player_embed_tcl.vflset/en_US/base.js",
-     "own": false,
-     "why": "net::ERR_ABORTED"
-    },
-    {
-     "url": "https://static.cloudflareinsights.com/beacon.min.js",
-     "own": false,
-     "why": "csp"
-    }
-   ],
-   "requests": 194,
-   "bytes": 3629,
-   "ownBytes": 283,
+   "failed": [],
+   "requests": 141,
+   "bytes": 3849,
+   "ownBytes": 339,
    "thirdParty": 116,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 242,
-    "loadMs": 1244,
-    "lcpMs": 268,
-    "cls": 0.095,
-    "tbtMs": 605,
+    "domContentLoadedMs": 163,
+    "loadMs": 1117,
+    "lcpMs": 192,
+    "cls": 0.097,
+    "tbtMs": 340,
     "longTasks": 3,
     "heapMB": 22,
-    "domNodes": 1833,
+    "domNodes": 1897,
     "renderBlocking": 9,
-    "resourceEntries": 31,
-    "screens": 9.4
+    "resourceEntries": 38,
+    "screens": 10.1
    },
    "ui": {
     "overflowPx": 0,
     "smallTargets": [
+     {
+      "el": "#hero-plate",
+      "w": 127,
+      "h": 20
+     },
      {
       "el": "a.follow",
       "w": 119,
@@ -226,6 +187,10 @@
       "px": 11
      },
      {
+      "el": "span.cat-photo",
+      "px": 11
+     },
+     {
       "el": "span.cat-film",
       "px": 11
      },
@@ -236,6 +201,10 @@
      {
       "el": "span.slide__label > span",
       "px": 11
+     },
+     {
+      "el": "span.reel-tag",
+      "px": 10
      },
      {
       "el": "button.cdp > svg > text",
@@ -285,7 +254,7 @@
     "hierarchyInverted": true
    },
    "interactions": {
-    "clicked": 11,
+    "clicked": 7,
     "broken": [],
     "newErrors": 0
    }
@@ -303,12 +272,12 @@
    "thirdParty": 3,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 734,
-    "loadMs": 734,
-    "lcpMs": 176,
+    "domContentLoadedMs": 539,
+    "loadMs": 539,
+    "lcpMs": 156,
     "cls": 0,
-    "tbtMs": 808,
-    "longTasks": 25,
+    "tbtMs": 245,
+    "longTasks": 2,
     "heapMB": 10.1,
     "domNodes": 20,
     "renderBlocking": 1,
@@ -344,12 +313,12 @@
    "thirdParty": 3,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 754,
-    "loadMs": 755,
-    "lcpMs": 104,
+    "domContentLoadedMs": 637,
+    "loadMs": 637,
+    "lcpMs": 124,
     "cls": 0,
-    "tbtMs": 1400,
-    "longTasks": 15,
+    "tbtMs": 1053,
+    "longTasks": 19,
     "heapMB": 9.5,
     "domNodes": 20,
     "renderBlocking": 1,
@@ -385,10 +354,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 138,
-    "loadMs": 180,
-    "lcpMs": 152,
-    "cls": 0.013,
+    "domContentLoadedMs": 159,
+    "loadMs": 215,
+    "lcpMs": 160,
+    "cls": 0.007,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -426,10 +395,10 @@
    "thirdParty": 6,
    "status": 200,
    "perf": {
-    "domContentLoadedMs": 161,
-    "loadMs": 197,
-    "lcpMs": 176,
-    "cls": 0.146,
+    "domContentLoadedMs": 122,
+    "loadMs": 185,
+    "lcpMs": 132,
+    "cls": 0.147,
     "tbtMs": 0,
     "longTasks": 0,
     "heapMB": 9.5,
@@ -508,85 +477,84 @@
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 390,
-   "ms": 2053,
+   "ms": 2509,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 390,
-   "ms": 2142,
+   "ms": 1875,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 390,
-   "ms": 1636,
-   "status": "fail",
-   "why": "no validation shown"
+   "ms": 2045,
+   "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 390,
-   "ms": 1390,
+   "ms": 1788,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 390,
-   "ms": 2734,
+   "ms": 2345,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 390,
-   "ms": 950,
+   "ms": 967,
    "status": "pass"
   },
   {
    "id": "nav-to-rates",
    "name": "Header link jumps to Rates",
    "width": 1280,
-   "ms": 2976,
+   "ms": 2640,
    "status": "pass"
   },
   {
    "id": "quote-builder",
    "name": "Quote builder updates the total",
    "width": 1280,
-   "ms": 2219,
+   "ms": 1979,
    "status": "pass"
   },
   {
    "id": "contact-validation",
    "name": "Enquiry form refuses an empty send",
    "width": 1280,
-   "ms": 2541,
+   "ms": 2188,
    "status": "pass"
   },
   {
    "id": "faq-opens",
    "name": "An FAQ answer opens",
    "width": 1280,
-   "ms": 1429,
+   "ms": 1962,
    "status": "pass"
   },
   {
    "id": "work-viewer",
    "name": "A work tile opens and closes",
    "width": 1280,
-   "ms": 2827,
+   "ms": 2441,
    "status": "pass"
   },
   {
    "id": "lost-visitor",
    "name": "404 page leads back home",
    "width": 1280,
-   "ms": 963,
+   "ms": 965,
    "status": "pass"
   }
  ]
