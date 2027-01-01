@@ -759,6 +759,13 @@
           <p id="magOver" class="hint hidden" role="status">Some words do not fit on this page. Make the box bigger or the text shorter.</p>
         </div>
         <section id="magSelSec" class="hidden stack mag-sel" aria-labelledby="magSelName"><h3 id="magSelName">Text</h3><div id="magSel" class="stack"></div></section>
+        <details class="sec" open><summary><h3>Page effect</h3></summary><div class="sec-body">
+          <p class="hint" id="magFxName">No effect</p>
+          <button type="button" id="magAllEffects" class="btn block">Browse effects</button>
+          <div class="ctl"><div class="ctl-top"><label for="magFxAmt">Strength</label><span class="val" id="magFxAmtVal">100</span></div><input type="range" class="slider" id="magFxAmt" min="0" max="100" step="1" value="100" data-home="100" /></div>
+          <label class="fld">Put it on <select id="magFxOn" class="field"><option value="pictures">Pictures only</option><option value="page">The whole page</option></select></label>
+          <button type="button" id="magFxOff" class="btn small">Remove effect</button>
+        </div></details>
         <details class="sec" id="magThemeSec" open><summary><h3>Themes</h3></summary><div class="sec-body" id="magThemes"></div></details>
         <details class="sec"><summary><h3>Theme sliders</h3></summary><div class="sec-body" id="magFine"></div></details>
         <details class="sec" open><summary><h3>Make it playful</h3></summary><div class="sec-body">
@@ -777,12 +784,9 @@
           <p class="hint">A web zine is one file that opens in any browser, even offline. To give it a link, upload the file to a website.</p>
         </div></details>
         <details class="sec" open><summary><h3>Layout</h3></summary><div class="sec-body">
-          <h4>Covers</h4><div id="magCovers" class="thumbs mag-thumbs"></div>
-          <details class="mag-group"><summary>High fashion covers</summary><div class="stack"><div id="magFashion" class="thumbs mag-thumbs"></div></div></details>
-          <details class="mag-group"><summary>Covers through the years</summary><div class="stack"><div id="magEras" class="thumbs mag-thumbs"></div></div></details>
-          <details class="mag-group"><summary>Indian design covers</summary><div class="stack"><div id="magIndia" class="thumbs mag-thumbs"></div></div></details>
-          <details class="mag-group"><summary>Covers from around the world</summary><div class="stack"><div id="magWorld" class="thumbs mag-thumbs"></div></div></details>
-          <h4>Inside pages</h4><div id="magInside" class="thumbs mag-thumbs"></div>
+          <button type="button" id="magAllLayouts" class="btn block">Browse all layouts</button>
+          <p id="magKinName" class="hint"></p>
+          <div id="magKin" class="thumbs mag-thumbs"></div>
           <button type="button" id="magReset" class="btn small">Put this layout back</button>
         </div></details>
         <details class="sec" open><summary><h3>Colours and fonts</h3></summary><div class="sec-body">
@@ -998,12 +1002,20 @@
   <script src="magformats.js"></script>
   <script src="magart.js"></script>
   <script src="magworlds.js"></script>
+  <script src="maglayouts.js"></script>
+  <script src="maglayouts-asia.js"></script>
+  <script src="maglayouts-europe.js"></script>
+  <script src="maglayouts-europe2.js"></script>
+  <script src="maglayouts-americas.js"></script>
+  <script src="maglayouts-latin.js"></script>
   <script src="magauto.js"></script>
   <script src="magshelves.js"></script>
   <script src="zine.js"></script>
   <script src="magthemes.js"></script>
   <script src="maglooks.js"></script>
   <script src="magguide.js"></script>
+  <script src="mageffects.js"></script>
+  <script src="magbrowse.js"></script>
   <script src="magazine.js"></script>
   <script>
     (() => {

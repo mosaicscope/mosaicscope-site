@@ -441,3 +441,21 @@ dialog#editorDialog[open] { display: flex; flex-direction: column; }
   .vs-centre { flex: none; }
   .vs-stage { height: 44vh; flex: none; }
 }
+
+/* The layout and effect browser */
+.bigbox.mb { width: min(1080px, 96vw); height: 90vh; padding-top: 0; }
+.mb > .row { position: sticky; top: 0; z-index: 3; justify-content: space-between; background: #17181c; padding: 12px 0 8px; }
+.mb-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.mb-tools .field { flex: 1 1 180px; min-width: 0; }
+.mb-note { margin: 0; max-width: 70ch; line-height: 1.5; }
+.mb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px 12px; align-items: start; }
+.mb-head { grid-column: 1 / -1; margin: 10px 0 0; padding-bottom: 6px; border-bottom: 1px solid #33353c; font-size: 13px; letter-spacing: .04em; }
+.mb-card { position: relative; content-visibility: auto; contain-intrinsic-size: 150px 240px; }
+.mb-pick { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; font-size: 12.5px; cursor: pointer; }
+.mb-pick canvas { display: block; width: 100%; height: auto; margin-bottom: 6px; border-radius: 4px; background: #23252b; transition: transform .16s ease, box-shadow .16s ease; }
+.mb-pick:hover canvas, .mb-pick:focus-visible canvas { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.5); }
+.mb-pick[aria-pressed="true"] canvas { box-shadow: 0 0 0 2px #17181c, 0 0 0 4px #fff; }
+.mb-star { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.mb-card:hover .mb-star, .mb-star:focus-visible, .mb-star[aria-pressed="true"] { opacity: 1; }
+@media (hover: none) { .mb-star { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mb-pick canvas { transition: none; } }

@@ -9,6 +9,7 @@ window.StudioMagazine = function (api) {
   const { state, host } = api, $ = (id) => document.getElementById(id), D = window.StudioMagazineData();
   window.StudioMagazineFormats(D);
   window.StudioMagazineWorlds(D);
+  window.StudioMagazineLayouts.register(D);
   const ART = window.StudioMagazineArt;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), copy = (o) => JSON.parse(JSON.stringify(o));
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
@@ -53,7 +54,7 @@ window.StudioMagazine = function (api) {
   // Breaks words into lines, then into columns. Sizes are page units; the pen works at 10 px per unit.
   function layoutText(it, pg) {
     // Far more than a page can hold is left out of the layout, so a huge paste cannot freeze it
-    const K = 10, text = wordsOf(it, pg).slice(0, 14000), cols = it.cols || 1, gap = it.gap || 4, cw = (it.w - gap * (cols - 1)) / cols, lead = looks.lead(it);
+    const K = 10; let text = wordsOf(it, pg).slice(0, 14000); const cols = it.cols || 1, gap = it.gap || 4, cw = (it.w - gap * (cols - 1)) / cols, lead = looks.lead(it);
     let size = looks.size(it);
     if (it.fit) {
       setFont(pen, it, 100);
@@ -110,7 +111,15 @@ window.StudioMagazine = function (api) {
     };
     let r = run(size);
     // Words that do not fit get a little smaller, but never too small to read
-    for (let k = 0; r.full && it.h && k < 9; k++) r = run(size *= 0.95);
+    for (let k = 0; r.full && it.h && k < (it.squeeze ? 24 : 9); k++) r = run(size *= 0.95);
+    // A stacked headline in a shallow box runs on along the line instead of shrinking to nothing
+    if (it.squeeze && it.key === 'headline' && text.includes('\n') && r.size < looks.size(it) * 0.7) {
+      const stacked = r; let z = Math.min(looks.size(it), cw * 0.98 / Math.max(1, ...text.split(/\s+/).map(q => { setFont(pen, it, 100); return pen.measureText(q).width; })) * 100);
+      text = text.replace(/\s*\n\s*/g, ' ');
+      r = run(z);
+      for (let k = 0; r.full && k < 24; k++) r = run(z *= 0.95);
+      if (r.size <= stacked.size) r = stacked;
+    }
     return r;
   }
   const heightOf = (it, pg) => it.type === 'text' ? layoutText(it, pg).h : it.h;
@@ -167,7 +176,28 @@ window.StudioMagazine = function (api) {
   }
   const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 
+  // A picture with the page effect on it is drawn apart, treated, and kept until something about it changes
+  const FX = window.StudioMagazineEffects, fxKept = new Map();
+  let noFx = false;
+  const fxNow = (where) => { const l = looks.L(); return !noFx && FX && l.fx && l.fxAmt > 0 && l.fxOn === where ? l : null; };
   function drawPhoto(c, it, pg, k) {
+    drawPlainPhoto(c, it, pg, k);
+    const l = fxNow('pictures'), w = Math.round(it.w * k), h = Math.round(it.h * k);
+    if (!l || w < 2 || h < 2) return;
+    const p = picFor(it, pg), key = JSON.stringify([l, mag().colors, it.shape, it.fx, it.radius, it.w, it.h, p.id, p.img && p.img.stamp, p.zoom, p.px, p.py, p.fx, w, h]);
+    let off = fxKept.get(key);
+    if (!off) {
+      off = el('canvas'); off.width = w; off.height = h;
+      const o = off.getContext('2d', { willReadFrequently: true });
+      o.scale(w / (it.w * k), h / (it.h * k)); o.translate(-it.x * k, -it.y * k);
+      drawPlainPhoto(o, it, pg, k);
+      FX.apply(off, l.fx, l.fxAmt / 100, 100 * k);
+      fxKept.set(key, off);
+      if (fxKept.size > 60) fxKept.delete(fxKept.keys().next().value);
+    }
+    c.drawImage(off, it.x * k, it.y * k, it.w * k, it.h * k);
+  }
+  function drawPlainPhoto(c, it, pg, k) {
     const p = picFor(it, pg), x = it.x * k, y = it.y * k, w = it.w * k, h = it.h * k;
     const round = it.radius ?? (it.w < 95 ? looks.L().round : 0), edge = (it.border || 0) * k;
     if (edge) { c.fillStyle = '#ffffff'; fillShape(c, shapePath(c, it.shape || 'rect', x - edge, y - edge, w + 2 * edge, h + 2 * edge, round)); }
@@ -292,6 +322,9 @@ window.StudioMagazine = function (api) {
       c.restore();
     }
     if (!upTo && !pg.plain) looks.finish(c, lumHex(color(pg.bg || 'paper')) > 0.3);
+    // The whole-page effect waits while something is being dragged, so dragging stays smooth
+    const l = !upTo && !pg.plain && fxNow('page');
+    if (l && !(c === cx && drag && drag.moved)) FX.apply(c.canvas, l.fx, l.fxAmt / 100, W);
   }
 
   /* ---------------------------------------------------------------- PAGES */
@@ -308,7 +341,7 @@ window.StudioMagazine = function (api) {
     // A long headline must not push the summary off the page: the headline gets smaller until both fit
     const top = pg.items.find(i => i.key === 'headline' && i.type === 'text'), under = pg.items.find(i => i.key === 'deck' && i.type === 'text');
     const space = top && under ? under.y - top.y - heightOf(top, pg) : 99;
-    if (space < 6 && under.y > top.y && under.x < top.x + top.w && under.x + under.w > top.x) {
+    if (!D.LIBRARY[layout] && space < 6 && under.y > top.y && under.x < top.x + top.w && under.x + under.w > top.x) {
       const gap = Math.max(1, space);
       for (let n = 0; n < 20 && top.size > 5 && under.y + heightOf(under, pg) > H() - 6; n++) { top.size *= 0.94; under.y = top.y + heightOf(top, pg) + gap; }
     }
@@ -657,8 +690,9 @@ window.StudioMagazine = function (api) {
     $('magPos').textContent = 'Page ' + (m.cur + 1) + ' of ' + m.pages.length;
     $('magDelPage').disabled = m.pages.length < 2; $('magUp').disabled = m.cur === 0; $('magDown').disabled = m.cur === m.pages.length - 1;
     looks.panel([m.cur, m.words.masthead, m.size, m.topic, pg.layout, live && live.stamp].join());
-    const key = [m.colors, m.head, m.body, m.size, m.topic, m.words.masthead, m.cur, live && live.stamp, JSON.stringify(m.look || {})].join();
-    if (key !== shown) { shown = key; layoutThumbs(); }
+    const fresh = browse.panel();
+    const key = [m.colors, m.head, m.body, m.size, m.topic, m.words.masthead, m.cur, live && live.stamp, JSON.stringify({ ...m.look, fx: 0, fxAmt: 0, fxOn: 0 })].join();
+    if (fresh || key !== shown) { shown = key; layoutThumbs(); }
     document.querySelectorAll('[data-mag-layout]').forEach(b => b.setAttribute('aria-pressed', b.dataset.magLayout === pg.layout));
   }
   // Small previews of every layout, drawn with your own words, colours and photo
@@ -673,7 +707,7 @@ window.StudioMagazine = function (api) {
         const c = b.querySelector('canvas'), base = page(), keep = new Set(over);
         c.width = 150; c.height = Math.round(150 * ratio());
         const p = build({ ...base, words: { ...base.words }, items: [] }, b.dataset.magLayout);
-        draw(c.getContext('2d', { willReadFrequently: true }), p, 150);
+        noFx = true; draw(c.getContext('2d', { willReadFrequently: true }), p, 150); noFx = false;
         over = keep;
         setTimeout(next, 0);
       };
@@ -694,12 +728,15 @@ window.StudioMagazine = function (api) {
   });
   $('magArrange').addEventListener('click', () => { arrange(page()); page().edited = true; done(); api.showToast('Arranged. Undo if you liked it better before.'); });
   $('magReset').addEventListener('click', () => { page().items = page().items.filter(i => i.own); build(page(), page().layout); done(); });
-  const thumbSet = (box, set) => Object.keys(set).forEach(k => { const b = btn('', () => { build(page(), k); sel = null; done(); }, 'mag-layout'); b.dataset.magLayout = k; b.append(el('canvas'), el('span', '', set[k][0])); $(box).append(b); });
-  const only = (keys) => Object.fromEntries(keys.map(k => [k, D.COVERS[k]])), newer = [...D.FORMATS.fashion, ...D.FORMATS.eras, ...D.FORMATS.india, ...D.FORMATS.world];
-  thumbSet('magCovers', only(Object.keys(D.COVERS).filter(k => !newer.includes(k)))); thumbSet('magInside', D.INSIDE);
-  thumbSet('magFashion', only(D.FORMATS.fashion)); thumbSet('magEras', only(D.FORMATS.eras));
-  thumbSet('magIndia', only(D.FORMATS.india)); thumbSet('magWorld', only(D.FORMATS.world));
-  ['magFashion', 'magEras', 'magIndia', 'magWorld'].forEach(id => $(id).closest('details').addEventListener('toggle', () => { if (on) layoutThumbs(); }));
+  const browse = window.StudioMagazineBrowse({ D, FX, el, btn, $, mag, page, ratio, shot, loadFonts, picture: () => { const id = (mag().pool || []).find(q => pics.has(q)); return id ? pics.get(id).img : live; },
+    use: async (key, own) => {
+      if (own) { await loadFonts([own.head, own.body]); mag().colors = own.pal.slice(); mag().head = own.head; mag().body = own.body; }
+      build(page(), key); sel = null;
+      if (own) mag().pages.forEach(p => { if (p !== page() && !p.edited) build(p, p.layout); });
+      done();
+    },
+    // Moving the strength slider only repaints; letting go records it
+    setFx: (change, moving) => { mag().look = Object.assign({}, mag().look, change); if (moving) paint(); else done(); } });
   D.PALETTES.forEach((p, i) => { const b = chip('magPals', '', () => { mag().colors = p.slice(1); done(); }, ['magPal', i]); b.classList.add('mag-pal'); b.setAttribute('aria-label', p[0] + ' colours'); b.title = p[0]; p.slice(1).forEach(c => { const s = el('i'); s.style.background = c; b.append(s); }); });
   D.PAIRS.forEach((p, i) => { const b = chip('magPairs', p[0], () => { mag().head = p[1]; mag().body = p[2]; rebuildAll(); done(); }, ['magPair', i]); b.style.fontFamily = `"${p[1]}", ${D.FONTS[p[1]].css}`; });
   ['Paper', 'Ink', 'Accent', 'Accent2'].forEach((k, i) => { $('mag' + k).addEventListener('input', (e) => { mag().colors[i] = e.target.value; paint(); }); $('mag' + k).addEventListener('change', done); });
@@ -820,6 +857,21 @@ window.StudioMagazine = function (api) {
     try { draw(canvas.getContext('2d', { willReadFrequently: true }), build({ ...pg, words: { ...pg.words }, items: [] }, format || pg.layout), canvas.width); }
     finally { Object.assign(m, keep); over = was; }
   }
+  // One layout drawn with this magazine's words and pictures. `style` may carry other colours and type.
+  function shot(canvas, key, style, words) {
+    const m = mag(), keep = { colors: m.colors, head: m.head, body: m.body, topic: m.topic, look: m.look }, was = over, cover = !!D.COVERS[key];
+    const from = m.pages.find(p => !!D.COVERS[p.layout] === cover) || page();
+    over = new Set();
+    Object.assign(m, style);
+    try {
+      const pg = build({ ...from, layout: key, words: words ? {} : { ...from.words }, items: [], art: null }, key);
+      noFx = !(style && style.look && style.look.fx);
+      draw(canvas.getContext('2d', { willReadFrequently: true }), pg, canvas.width);
+      noFx = false;
+      pg.items.forEach(i => { if (i.type === 'text' && !i.h) i.tall = heightOf(i, pg); });
+      return { items: pg.items, empty: pg.items.filter(i => i.type === 'text' && !String(wordsOf(i, pg) || '').trim()).map(i => i.key), lost: pg.items.filter(i => over.has(i.id)), sizes: pg.items.filter(i => i.type === 'text').map(i => [i.key, layoutText(i, pg).size]) };
+    } finally { Object.assign(m, keep); over = was; }
+  }
   // Gives the cover a theme's layout, unless you have moved things on it yourself
   function cover(format) {
     const i = coverAt();
@@ -871,6 +923,8 @@ window.StudioMagazine = function (api) {
     paint(); panel(); strip(); guide.show();
     if (!was) { await loadFonts(); if (on) { shown = ''; done(); } }
   }
+  // For the layout browser and the design checks (tools/check-magazine.mjs)
+  window.StudioMagazineLab = { D, shot, loadFonts };
   new ResizeObserver(() => paint()).observe(area);
   document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => paint());
   return {

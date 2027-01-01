@@ -4,7 +4,7 @@ window.StudioMagazineLooks = function (api) {
   'use strict';
   const { D, el, btn, mag, $ } = api, T = window.StudioMagazineThemes || { CATS: [], list: [] };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const DEF = { mix: 100, hue: 0, sat: 0, light: 0, scale: 1, body: 1, track: 0, lead: 0, caps: 0, align: 'as', effect: 'none', texture: 'none', texAmt: 50, frame: 'none', frameAmt: 50, vignette: 0, bright: 0, contrast: 0, colour: 0, warm: 0, fade: 0, mono: 0, tint: 0, blur: 0, round: 0 };
+  const DEF = { mix: 100, hue: 0, sat: 0, light: 0, scale: 1, body: 1, track: 0, lead: 0, caps: 0, align: 'as', effect: 'none', texture: 'none', fx: '', fxAmt: 100, fxOn: 'pictures', texAmt: 50, frame: 'none', frameAmt: 50, vignette: 0, bright: 0, contrast: 0, colour: 0, warm: 0, fade: 0, mono: 0, tint: 0, blur: 0, round: 0 };
   const PHOTO = { clean: {}, mono: { mono: 100, contrast: 18 }, soft: { contrast: -22, bright: 8 }, crisp: { contrast: 32, colour: 10 }, warm: { warm: 48, bright: 4 }, cool: { warm: -48 }, faded: { fade: 55, colour: -28 }, sepia: { mono: 100, warm: 55, contrast: 6 }, duo: { mono: 100, tint: 62, contrast: 12 }, vivid: { colour: 55, contrast: 18 }, bright: { bright: 18, colour: 12 } };
   const L = () => Object.assign({}, DEF, mag() && mag().look);
 
@@ -137,10 +137,12 @@ window.StudioMagazineLooks = function (api) {
   /* ---------------------------------------------------------------- THEMES */
   const lookOf = (t) => Object.assign({}, DEF, PHOTO[t.photo], { scale: t.scale, track: t.track, caps: t.caps, align: t.align, effect: t.effect, texture: t.texture, frame: t.frame });
   const current = () => T.list.find(t => t.name === (mag() && mag().theme));
+  // A theme change keeps the page effect you chose
+  const keepFx = (look) => { const { fx, fxAmt, fxOn } = L(); return Object.assign(look, { fx, fxAmt, fxOn }); };
   async function apply(t) {
     await api.loadFonts([t.head, t.body]);
     const m = mag();
-    m.colors = t.colors.slice(); m.head = t.head; m.body = t.body; m.theme = t.name; m.look = lookOf(t);
+    m.colors = t.colors.slice(); m.head = t.head; m.body = t.body; m.theme = t.name; m.look = keepFx(lookOf(t));
     mag().format = t.format || undefined;
     api.reflow();
     const moved = t.format && !api.cover(t.format);
