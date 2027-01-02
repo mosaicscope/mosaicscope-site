@@ -424,6 +424,7 @@ window.StudioScene3D = function (api) {
   }, true);
   window.addEventListener('pointermove', (ev) => {
     if (active() && api.sculpt().on && api.sculpt().move(local(ev))) return;
+    if (!window.ThreeKit) return;
     if (api.physics().pokeMove(rayAt(local(ev)).ray)) return;
     if (partDrag) { api.faceParts().dragTo(rayAt(local(ev)).ray); return; }
     if (limb) { pullJoint(local(ev)); return; }
