@@ -336,7 +336,7 @@ fs.writeFileSync(OUT, `/* 1,000 more layouts: 400 in pulp magazine traditions (A
   const F = window.StudioMagazineLayouts.family;
 ${output.map(({ set, c, i }) => `
   F(${q(set.id)}, ${q(set.name)}, ${q(set.region)}, ${q(set.note)},
-    ${q({ pal: set.pal, head: set.head, body: set.body })},
+    ${q({ pal: set.pal, head: set.head, body: set.body, shelf: set.pulp ? 'pulp' : 'modern' })},
 \`
 ${c.join('\n')}
 \`, \`

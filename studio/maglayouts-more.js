@@ -7,7 +7,7 @@
   const F = window.StudioMagazineLayouts.family;
 
   F("aucrime", "Australian crime digests", "Australia", "After the 1939 import restrictions Sydney presses filled the news stands with local digests: a loud painted scene, heavy lettering and a flat colour block for the title.",
-    {"pal":["#f3e9cf","#15120f","#c8201c","#f2b705"],"head":"Anton","body":"Merriweather"},
+    {"pal":["#f3e9cf","#15120f","#c8201c","#f2b705"],"head":"Anton","body":"Merriweather","shelf":"pulp"},
 `
 Harbour getaway: bg i; s 74 57 24 17 b burst a92; s 0 0 2.4 100 a; s 3.6 0 1.2 100 a; M 4 4.9 92 13.6 b c; p 6 20.1 81.2 52.5; H 5.6 74.2 88.7 14.8 13.5 b U c
 Midnight ledger: bg i; s 74 44.3 24 17 a burst a92; M 4 4.2 92 11.6 p c; p 4.7 17.4 63.8 47.3; p 70.5 17.4 25.3 14.8 m; p 70.5 33.6 25.3 14.8 m; p 70.5 49.9 25.3 14.8 m; H 10.5 66.3 79.1 14.8 12.1 w c
@@ -38,7 +38,7 @@ Wharf stakeout: bg p; s 0 0 100 3 a; s 6 4 88 53 i; p 23.6 14.6 52.8 31.8 r; H 6
 `);
 
   F("auwestern", "Australian westerns", "Australia", "Sporting westerns and cattle stories from Australian houses of the 1940s and 50s: a big horizon, slab lettering and a sunburnt two-colour palette.",
-    {"pal":["#f5e4bd","#2a1a10","#b8461b","#2f6f6a"],"head":"Alfa Slab One","body":"Merriweather"},
+    {"pal":["#f5e4bd","#2a1a10","#b8461b","#2f6f6a"],"head":"Alfa Slab One","body":"Merriweather","shelf":"pulp"},
 `
 Iron muster: bg p; p 38.6 3.7 48.9 36.1; s 8.6 3.7 28 36.1 b; p 8.6 41.3 78.9 20.7; M 4 63.6 92 9.6 b c; H 11.5 74.8 77.1 15.1 12.3 a c
 Red-gum posse: p 0 0 100 100 d; s 14 60 72 30 b sunrise a80; M 6 6.6 74.8 9.6 i bx=p; H 4 69.1 75.2 19.2 10.6 p bx=i; L 0 5 24.8 32 12 3.3 w
@@ -69,7 +69,7 @@ Burnt crossing: bg p; p 38 0 62 25.4; s 0 0 36 25.4 b; p 0 26.9 100 14 d; H 6 42
 `);
 
   F("auromance", "Australian romance digests", "Australia", "Romance titles of the Australian pulp years: soft shapes round a face, a script-like serif and warm pinks against cream.",
-    {"pal":["#fdf0e6","#3a1224","#d6336c","#f4a261"],"head":"Playfair Display","body":"Lora"},
+    {"pal":["#fdf0e6","#3a1224","#d6336c","#f4a261"],"head":"Playfair Display","body":"Lora","shelf":"pulp"},
 `
 Summer garden: bg a; s 0 0 100 5 b scallop @180; s 0 95 100 5 b scallop; p 36.6 4.6 32.1 23.7 b @-7; p 62.7 15.1 32.1 23.7 b @6; p 42.5 30.9 32.1 23.7 b @-3; H 36.6 57.7 59.4 19.9 19.5 i U c; M 36.6 79.2 59.4 10 i c; L 0 3 14.1 30.6 14 3.3 w; L 1 3 50.1 30.6 14 3.6 w
 Borrowed letter: bg a; s 5 2.4 90 0.4 i; s 5 97 90 0.4 i; H 10 3 80.1 21.2 16.2 k U c; M 4 25.8 92 12.2 w c; p 20 39.6 60.7 46.3 a; L 0 5 87.5 42 9.5 3 w; L 1 53 87.5 42 9.5 3 w r
@@ -100,7 +100,7 @@ Sweet vow: bg p; s 10.3 23.3 40 28 i ring; p 66 5 29 59.8 d; H 5 5 56 22.6 7.2 k
 `);
 
   F("auscience", "Scientific thrillers", "Australia", "The paperback science thriller series of the late 1940s: a planet or disc, technical capitals and one hot colour on deep blue.",
-    {"pal":["#e9f1e6","#0d1b2a","#e4572e","#2ec4b6"],"head":"Orbitron","body":"Work Sans"},
+    {"pal":["#e9f1e6","#0d1b2a","#e4572e","#2ec4b6"],"head":"Orbitron","body":"Work Sans","shelf":"pulp"},
 `
 Cobalt formula: bg i; s -0.7 38.7 90 64 p ring; s 40.2 62 44 31 p ring; M 4 4.2 92 10.2 p; s 7 16 86 60.8 b circ; p 14.7 21.5 70.5 49.9 o; s 3 13 94 66.8 b ring; H 4 78.4 63.5 12.9 18.8 w
 Robot colony: bg b; s -4.1 5.5 90 64 i ring; s 32.9 48.1 44 31 i ring; M 31.9 3.2 64.1 13.2 i; p 31.9 18 37.5 45.7; p 71.4 18 24.6 22.1 m; p 71.4 41.6 24.6 22.1; H 31.9 65.3 64.1 19 9.4 i; L 0 3 28.3 25.9 14 3.3 i; L 1 3 47.5 25.9 14 4.1 i; L 2 3 66.8 25.9 14 3.5 i; K 5 95 60 3.6 2.4 i
@@ -131,7 +131,7 @@ Radio beam: bg p; p 66 0 34 100 o; H 5 5 56 18.2 8.9 i U; Q 5 25.2 56 10 3.9 k; 
 `);
 
   F("auwar", "War and air stories", "Australia", "War digests used hard diagonals, service stripes and condensed capitals.",
-    {"pal":["#efe6d0","#1c2321","#a23b2a","#556b2f"],"head":"Oswald","body":"Source Serif 4"},
+    {"pal":["#efe6d0","#1c2321","#a23b2a","#556b2f"],"head":"Oswald","body":"Source Serif 4","shelf":"pulp"},
 `
 Low watch: bg b; s 0 0 100 3 p; p 23.9 3.7 43.1 50.4; p 4 3.7 17.9 24.5 m; p 4 29.6 17.9 24.5; H 4 55.7 63 17.4 12.1 p U; M 4 74.7 63 10.9 w; L 0 70 27.7 27 14 4 p r; L 1 70 56.9 27 14 4.2 p r; I 30 95 40 3.4 p
 Final signal: bg b; s 0 0 2.4 100 i; s 3.6 0 1.2 100 i; p 13.8 4.6 81.8 46 d; M 4 52.2 92 10.9 p r; H 15 64.7 81 12.1 9.2 p U r; K 5 95 60 3.6 2.4 w
@@ -162,7 +162,7 @@ Broken beachhead: bg p; p 6 4 88 6.3 m; p 6 11.8 88 15.6; p 6 28.9 88 6.3 d; H 6
 `);
 
   F("ausport", "Ring and turf stories", "Australia", "Boxing, racing and cricket yarns: scoreboard capitals, checks and bold bands.",
-    {"pal":["#fff6df","#161616","#e63946","#1d6f42"],"head":"Bebas Neue","body":"Inter"},
+    {"pal":["#fff6df","#161616","#e63946","#1d6f42"],"head":"Bebas Neue","body":"Inter","shelf":"pulp"},
 `
 Fast oval: bg a; H 12.1 3.1 75.7 17.9 18.8 p U c; s 10.3 22.6 78.4 52.5 k; p 17.3 24.2 64.4 23.9; p 17.3 49.7 64.4 23.9 m; M 4 76.7 92 10.6 w c; D 5 88.9 70 8.1 2.8 i
 Heavy crowd: bg i; H 21.7 3.9 74.3 22.3 15.7 w r; s 4.4 27.8 88.6 49.3 a; p 22.1 32.7 53.2 39.4; M 4 78.7 92 11.2 p r; I 4 95 40 3.4 p r
@@ -193,7 +193,7 @@ Muddy purse: bg i; s 0 0 100 9 p checker a90; p 6 12.4 28 43.9 m; p 36 8.2 28 43
 `);
 
   F("nzpulp", "Across the Tasman", "New Zealand", "New Zealand read much Australian pulp after its 1938 import controls. Little was found on locally printed pulps, so this set is our own reading of that shelf: sea colours and clean frames.",
-    {"pal":["#f1ead8","#102a2a","#d1495b","#00798c"],"head":"Archivo Black","body":"Lora"},
+    {"pal":["#f1ead8","#102a2a","#d1495b","#00798c"],"head":"Archivo Black","body":"Lora","shelf":"pulp"},
 `
 Fernleaf reef: bg a; p 32.9 3.5 24.5 42.7; p 58.9 8.6 37.1 37.6 m; M 32.9 47.8 63.1 13.9 p c; H 32.9 63.3 63.1 22.8 19.9 i U c; L 0 3 26.7 26.9 14 4.3 k; L 1 3 46.5 26.9 14 3.3 k; L 2 3 66.2 26.9 14 3.5 k; K 5 95 60 3.6 2.4 k
 Windward voyage: p 0 0 100 100 d; s 1.5 1 97 98 a frame a90; M 6 79.9 64.4 9.8 b bx=p; H 10.3 9.9 79.4 18.4 14.5 a bx=k
@@ -224,7 +224,7 @@ Glacier landfall: bg p; s 68 0 40 22 i tri; s 0 0 100 37.5 a; p 20 3.8 60 30; H 
 `);
 
   F("nzweekly", "Coast and bush weeklies", "New Zealand", "A story-weekly manner for the same years, drawn from general period printing rather than a surviving archive.",
-    {"pal":["#fbf5e6","#23180f","#2b7a4b","#e09f3e"],"head":"DM Serif Display","body":"Merriweather"},
+    {"pal":["#fbf5e6","#23180f","#2b7a4b","#e09f3e"],"head":"DM Serif Display","body":"Merriweather","shelf":"pulp"},
 `
 Orchard almanac: bg i; s 1.5 1 97 98 b frame a90; p 4 3 41.5 43.9; p 47.5 3 15.8 13.7 m; p 47.5 18.1 15.8 13.7 m; p 47.5 33.2 15.8 13.7 m; M 4 48.5 59.3 11.4 w r; H 4 61.5 59.3 21.6 14.7 b U r; L 0 66.3 22.3 30.7 14 4.2 p r; L 1 66.3 43.5 30.7 14 3.6 p r; L 2 66.3 64.8 30.7 14 3.4 p r; D 25 84.7 70 12.3 2.8 p
 Morning chronicle: bg i; s 5 2.4 90 0.4 a; s 5 97 90 0.4 a; H 19.4 3.2 61.2 22.7 19.2 p U c; p 0 27.5 48.8 25.5; p 51.3 27.5 48.8 25.5; s 0 54.8 48.8 25.5 b; p 51.3 54.8 48.8 25.5; M 4 81.9 92 10 w c
@@ -255,7 +255,7 @@ Orchard journal: bg i; s 80 80 22 15 b leaf; s 6 88 14 10 b leaf @60; H 6 4 88 1
 `);
 
   F("jasoosi", "Hindi detective pocket books", "India", "Jasoosi series such as Jasoosi Duniya: a startled face, a ring of light, huge Devanagari-school lettering in red and yellow. Latin type stands in here.",
-    {"pal":["#fff1c9","#1a0f2e","#e5243b","#0f8b8d"],"head":"Rozha One","body":"Karla"},
+    {"pal":["#fff1c9","#1a0f2e","#e5243b","#0f8b8d"],"head":"Rozha One","body":"Karla","shelf":"pulp"},
 `
 Black dagger: p 0 0 100 100 d; s 2 40 22 9 b pill; s 9 41.5 8 6 k circ; M 6 8.9 63.2 11.1 a bx=p; H 11.6 52.9 76.7 19.1 12.5 b bx=i; L 0 5 25.2 32 12 3.4 w
 Seventh room: bg p; s 20 6.8 67.2 33.9 i @-6; p 20 6.8 67.2 33.9 b @6; M 4 45.5 92 10.4 a r; H 18.2 57.5 77.8 20.9 9 k r
@@ -286,7 +286,7 @@ Poison cipher: bg i; p 5 5 33.6 85.8 o; H 43.6 5 51.4 22.5 11.8 p; D 43.6 29.5 5
 `);
 
   F("kahaniyan", "Story magazines of the north", "India", "Manohar Kahaniyan and its neighbours sold on crude, striking covers with headlines that previewed the stories.",
-    {"pal":["#fdf3d8","#241409","#d00000","#ffba08"],"head":"Yeseva One","body":"Crimson Pro"},
+    {"pal":["#fdf3d8","#241409","#d00000","#ffba08"],"head":"Yeseva One","body":"Crimson Pro","shelf":"pulp"},
 `
 Bitter story: bg a; s 3 2 14 10 b star; s 1.5 1 97 98 i frame a90; M 36.6 3.8 59.4 10.4 w c; H 36.6 15.8 59.4 14.1 12.4 p U c; p 44.9 31.5 42.8 46.4 r; s 36.6 60.3 14.3 13.9 p circ; L 0 3 25.7 30.6 14 3.7 w
 Bitter debt: bg b; H 4 4.1 63.1 17.4 19.6 i r; s 4 23.1 63.1 45.6 k; p 11 24.7 49.1 20.4; p 11 46.7 49.1 20.4 m; M 4 70.3 63.1 10.3 k r; L 0 70.1 6 26.9 14 3.5 i r; L 1 70.1 32.7 26.9 14 4.4 i r; L 2 70.1 59.3 26.9 14 3.8 i r; D 5 82.2 70 14.8 2.8 i c
@@ -317,7 +317,7 @@ Fateful inheritance: bg p; p 5 5 16.7 46.3; p 23.9 19.9 17.4 43 m; p 10.1 56.3 1
 `);
 
   F("tamilpocket", "Tamil pocket novels", "Tamil Nadu", "The cheap Tamil crime and romance novels later collected by Blaft: loud collage covers, English boast words and hot colour.",
-    {"pal":["#fff4d6","#1b0b2e","#ff3d2e","#7b2cbf"],"head":"Bowlby One","body":"Manrope"},
+    {"pal":["#fff4d6","#1b0b2e","#ff3d2e","#7b2cbf"],"head":"Bowlby One","body":"Manrope","shelf":"pulp"},
 `
 Tiger target: p 0 0 100 100 m; s -10 57.3 120 9.2 p @-16; M 6 81.5 87.7 9.2 w bx=b; H 4 15.9 70.4 17.7 9.8 p bx=i
 Terror special: bg a; s 2 31.7 24 17 p burst a92; s -10 83.8 40 28 p circ; M 4 3.1 92 11.4 k r; H 11.2 16.1 84.8 18.8 10 k r; p 4.4 36.5 79.5 15.1; p 7.8 53 79.5 15.1 m; p 4.4 69.4 79.5 15.1
@@ -348,7 +348,7 @@ Danger secret: bg i; p 59.6 5 35.4 85.8 f; H 5 5 49.6 12.7 8.9 p U; D 5 19.7 49.
 `);
 
   F("shankar", "The travelling detective", "Tamil Nadu", "After the Tamil detective novels in which Tamilvanan's Shankarlal solves crimes around the world: travel motifs and poster type.",
-    {"pal":["#f4ecd6","#0e1f26","#c1121f","#e9a100"],"head":"Bungee","body":"Manrope"},
+    {"pal":["#f4ecd6","#0e1f26","#c1121f","#e9a100"],"head":"Bungee","body":"Manrope","shelf":"pulp"},
 `
 Singapore assignment: bg i; s 62 62 46 33 p ring; s 72 62 26 33 p ring; s 5 2.4 90 0.4 b; s 5 97 90 0.4 b; H 9.3 3.6 81.5 13.5 12.7 w c; s 11.7 18.7 75.8 60.6 a; p 26.9 24.8 45.5 48.5 m; M 4 80.9 92 11 b c
 Island signal: bg b; s 62 62 46 33 p ring; s 72 62 26 33 p ring; p 32.3 4 54 52.5; p 7.7 4 22.6 25.5 m; p 7.7 31 22.6 25.5; H 14.7 58.1 81.3 15.7 15.7 i r; M 4 75.4 92 10.5 i r; I 4 95 40 3.4 i c
@@ -379,7 +379,7 @@ Alpine suspect: bg p; s 68 0 40 22 i tri @180; s 6 4 88 50.1 k; p 13 5.6 74 22.7
 `);
 
   F("goyenda", "Bengali mystery annuals", "Bengal", "No sources on goyenda magazine covers turned up, so this is our own reading: annual-style frames, night greens and a lamp-lit window.",
-    {"pal":["#f7edd5","#13210f","#b23a48","#386641"],"head":"Lobster","body":"Libre Franklin"},
+    {"pal":["#f7edd5","#13210f","#b23a48","#386641"],"head":"Lobster","body":"Libre Franklin","shelf":"pulp"},
 `
 Amber ghat: bg p; s 2 1.4 96 97.2 b frame2; H 20.5 4 59 13.4 16.8 i c; M 4 19 92 11.1 a c; p 8.1 31.7 50.8 53.3; p 61.9 31.7 33.3 46.9; D 5 86.6 70 10.4 2.8 k c
 Whispering manuscript: bg i; s 5 2.4 90 0.4 a; s 5 97 90 0.4 a; M 4 4.6 92 13 p c; s 12.9 19.2 76.9 47 a; p 28.3 23.9 46.1 37.6 a; H 16.5 67.8 66.9 16.1 19.6 w U c; D 25 85.5 70 11.5 2.8 p c
@@ -410,7 +410,7 @@ Winding casket: bg i; s 2 1.4 96 97.2 b frame2; p 0 0 100 44.5 f; H 6 46.5 88 8.
 `);
 
   F("usweird", "Weird tales manner", "United States", "Pulp horror and fantasy: one lurid figure in a dark field, dripping or gothic lettering and a story list.",
-    {"pal":["#efe2c4","#140d1c","#8f2d56","#3ddc97"],"head":"UnifrakturMaguntia","body":"Lora"},
+    {"pal":["#efe2c4","#140d1c","#8f2d56","#3ddc97"],"head":"UnifrakturMaguntia","body":"Lora","shelf":"pulp"},
 `
 Hungry tenant: bg p; s 1.5 1 97 98 i frame a90; H 31.3 3.3 64.7 17.6 17.7 k r; s 33.5 22.5 60.2 42.6 a circ; p 38.9 26.3 49.4 34.9 o; s 29.5 19.5 68.2 48.6 a ring; M 31.3 66.7 64.7 11.1 i r; L 0 3 11.3 25.3 14 3.6 i; L 1 3 48.7 25.3 14 3.4 i; K 5 95 60 3.6 2.4 i
 Moonless door: bg a; s 1.5 1 97 98 p frame a90; M 4 4.5 92 13.4 b r; H 37.3 19.5 58.7 20.8 11.8 b U r; p 14 41.9 72 38.2 r; s 0 65.6 24 11.5 p circ; L 0 5 81.7 42 15.3 3 b; L 1 53 81.7 42 15.3 3 b r
@@ -441,7 +441,7 @@ Violet chant: bg p; p 27.1 4 61.7 43.6 o; H 6 49.6 88 13.9 8.1 a U; J 6 64.5 57 
 `);
 
   F("ushero", "Hero adventure manner", "United States", "Single-character hero pulps: flat saturated colour, slanted stripes and a name set enormous, as cheap wood-pulp paper favoured.",
-    {"pal":["#fff3c4","#111111","#e10600","#1456d9"],"head":"Staatliches","body":"Inter"},
+    {"pal":["#fff3c4","#111111","#e10600","#1456d9"],"head":"Staatliches","body":"Inter","shelf":"pulp"},
 `
 Masked sentinel: bg p; s 88 30 9 5 a tri @90; s 88 36 9 5 a tri @90; s 2 42 9 5 a tri @90; M 4 4.2 61.1 11.9 i; p 4 17.7 29.1 47.2; p 36.1 23.4 29.1 41.5; H 4 66.5 61.1 16 9.9 a; L 0 68.1 10.6 28.9 14 3.9 k r; L 1 68.1 48.3 28.9 14 4.1 k r; L 0 5 84.1 42 12.9 3 k; L 1 53 84.1 42 12.9 3 k r
 Rocket sentinel: p 0 0 100 100; s 2 30.3 24 17 a burst a92; M 6 76.1 87.1 10.3 w bx=i; H 19.3 28.8 61.4 20.2 12.8 p bx=k U
@@ -472,7 +472,7 @@ Lightning sentinel: bg p; s 82 86 14 10 i star; s 0 0 100 3 i; H 6 4 88 9 8.8 i 
 `);
 
   F("usdetective", "Hard-boiled detective manner", "United States", "Detective pulps put lettering on a solid block beside the picture so the title stayed readable against a violent scene.",
-    {"pal":["#f2e8cf","#0b0b0b","#d62828","#fcbf49"],"head":"Oswald","body":"Source Serif 4"},
+    {"pal":["#f2e8cf","#0b0b0b","#d62828","#fcbf49"],"head":"Oswald","body":"Source Serif 4","shelf":"pulp"},
 `
 Rough dice: bg p; s -10 31.7 120 6.9 i @-9; s 0 97 100 3 i; p 0 3.7 46 31.1; p 52 13.7 48 28.9 m; p 14 38.2 44 21.1; M 4 60.9 92 9.6 a; H 4 72.1 61.1 19.6 18.4 a U
 Hot tip: p 0 0 100 100 m; s 0 0 2.4 100 a; s 3.6 0 1.2 100 a; M 6 75 79.3 12.5 a bx=p; H 4 18.1 47.1 17.3 9.9 p bx=i U; L 0 5 53 32 12 3.3 w
@@ -503,7 +503,7 @@ Dead number: bg p; s 0 0 22 2 i; s 0 0 2.6 16 i; s 78 98 22 2 i; s 97.4 84 2.6 1
 `);
 
   F("lookbook", "Lookbook", "Modern", "Lookbook: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f6f1ea","#151515","#a8563c","#7d8c78"],"head":"Italiana","body":"Manrope"},
+    {"pal":["#f6f1ea","#151515","#a8563c","#7d8c78"],"head":"Italiana","body":"Manrope","shelf":"modern"},
 `
 Linen edit: bg p; H 4 4 62.3 14.2 14 a U r; s 17.5 23.4 43.6 41 i; p 11.5 19.8 43.6 40.1; M 4 66 62.3 13.7 i r; L 0 69.3 11 27.7 14 3.9 i r; K 5 95 60 3.6 2.4 i
 Fluid muse: bg p; s 70 70.2 40 28 a circ; M 4 3.7 92 12.5 i c; H 12.4 17.8 75.3 21.7 14.8 a U c; s 14.6 41.1 70.9 50.1 i circ; p 21 45.6 58.1 41.1 o; s 10.6 38.1 78.9 56.1 i ring
@@ -534,7 +534,7 @@ Soft muse: bg i; s 70 -4.2 40 28 p circ; p 52 5 19.8 39.9; p 74.4 17.8 20.6 37 m
 `);
 
   F("fooddesk", "Food pages", "Modern", "Food pages: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#fff6e9","#23160d","#e4572e","#8ab17d"],"head":"Fraunces","body":"Lora"},
+    {"pal":["#fff6e9","#23160d","#e4572e","#8ab17d"],"head":"Fraunces","body":"Lora","shelf":"modern"},
 `
 Sunday picnic: bg b; s 80 80 22 15 p leaf; s 6 2 14 10 p leaf @60; p 0 4.3 100 40.2; H 18.7 46.1 62.6 16.4 9.2 k U c; M 4 64.1 92 13.2 k c; I 30 95 40 3.4 i
 Green pantry: p 0 0 100 100 d; s 80 8 22 15 i leaf; s 72 88 14 10 i leaf @60; M 6 6.2 79.7 12.4 k bx=a; H 6.1 66.8 87.7 15.9 11.7 i bx=b U
@@ -565,7 +565,7 @@ Green recipe: bg p; p 5 5 17.7 40.7; s 25.2 5 17.7 40.7 i; p 5 47.5 17.7 40.7; p
 `);
 
   F("travelmag", "Field guides", "Modern", "Field guides: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f3efe3","#10232b","#1c7293","#f4a259"],"head":"Bricolage Grotesque","body":"Work Sans"},
+    {"pal":["#f3efe3","#10232b","#1c7293","#f4a259"],"head":"Bricolage Grotesque","body":"Work Sans","shelf":"modern"},
 `
 Overland crossing: p 0 0 100 100; s 0 86 100 14 b wave a85; M 6 9.9 51.1 10.4 w bx=a; H 4 54.8 47.8 18.3 10 w bx=a U
 Island route: bg i; s 58 4 36 7 a ticket; p 42.5 4.2 45.4 52.4; s 12.2 4.2 30.3 52.4 a; p 17.2 19.9 20.3 19.9 b; M 4 58.2 92 12.6 b r; H 17.2 72.4 78.8 19.7 10.8 p r
@@ -596,7 +596,7 @@ Coastal station: bg i; p 58.8 4 35.2 52.9; s 6 4 52.8 52.9 a; p 11 9.3 42.8 20.1
 `);
 
   F("music", "Sound and vinyl", "Modern", "Sound and vinyl: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f4f0e6","#0f0f14","#ff006e","#3a86ff"],"head":"Righteous","body":"Space Mono"},
+    {"pal":["#f4f0e6","#0f0f14","#ff006e","#3a86ff"],"head":"Righteous","body":"Space Mono","shelf":"modern"},
 `
 Velvet mix: bg a; H 36.5 3.6 59.5 22.6 12.8 k U r; M 4 27.8 92 12.4 i r; p 11.6 41.8 61.4 43.4 o; L 0 5 86.8 42 10.2 3 k; L 1 53 86.8 42 10.2 3 k r
 Low bassline: bg i; s 6.1 0.3 90 64 b ring; s 46.4 57.1 44 31 b ring; M 4 3.1 62 9.2 a r; p 4 13.9 36 23; p 41.5 13.9 24.5 23 m; p 4 38.4 19.7 25.4; p 25.2 38.4 19.7 25.4 d; p 46.3 38.4 19.7 25.4; H 4 65.4 62 16 17.6 a r; s 67.5 0 32.5 100 p; L 0 69 16.4 28 14 3.7 k; K 5 95 60 3.6 2.4 p
@@ -627,7 +627,7 @@ Static groove: bg p; s 18 38.9 90 64 a ring; s 48.2 55.4 44 31 a ring; H 6 4 88 
 `);
 
   F("athletic", "Sport desk", "Modern", "Sport desk: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f7f7f2","#0d1117","#ff4d00","#00a676"],"head":"Teko","body":"Inter"},
+    {"pal":["#f7f7f2","#0d1117","#ff4d00","#00a676"],"head":"Teko","body":"Inter","shelf":"modern"},
 `
 Open climb: bg p; s 2 30 9 5 a tri @90; s 2 36 9 5 a tri @90; s 2 42 9 5 a tri @90; M 4 4.2 65.1 13.8 i c; p 4 19.6 65.1 41.3 m; H 4 62.5 65.1 18.7 10.1 k U c; L 0 72.1 29.6 24.9 14 4.3 i r; L 1 72.1 48.4 24.9 14 4.4 i r; L 2 72.1 67.2 24.9 14 3.4 i r; D 25 82.8 70 14.2 2.8 i
 Heavy drill: bg p; s 0 0 100 3 b; s -8 78 40 22 i tri; H 11.4 4.7 84.6 13.9 11.3 k r; M 4 20.2 92 9.6 i r; p 38 31.4 62 35.7; s 0 31.4 36 35.7 i; p 0 68.6 100 20.4 d
@@ -658,7 +658,7 @@ Track lift: bg i; p 0 0 60 47.6; s 60 0 40 47.6 p; p 65 19 30 18.1 b; H 6 49.6 8
 `);
 
   F("architecture", "Built form", "Modern", "Built form: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#eeece6","#17181a","#b5651d","#4a6670"],"head":"Syne","body":"DM Sans"},
+    {"pal":["#eeece6","#17181a","#b5651d","#4a6670"],"head":"Syne","body":"DM Sans","shelf":"modern"},
 `
 North facade: bg p; s 0 0 22 2 a; s 0 0 2.6 16 a; s 78 98 22 2 a; s 97.4 84 2.6 16 a; H 8.6 4.2 82.8 16 13.9 k c; M 4 21.8 92 9.6 i c; p 7 33 77.1 13.7; p 15.8 48.1 77.1 13.7 m; p 7 63.1 77.1 13.7; D 25 78.4 70 18.6 2.8 k c
 Glass span: bg p; M 4 4.9 64.9 11.9 a r; p 4 18.4 52.3 13.5; p 16.6 33.3 52.3 13.5 m; p 4 48.1 52.3 13.5; H 4 63.2 64.9 13.3 11.5 i U r; L 0 71.9 17.8 25.1 14 3.7 k r; L 1 71.9 40.5 25.1 14 4.1 k r; L 2 71.9 63.3 25.1 14 4.2 k r; K 5 95 60 3.6 2.4 k
@@ -689,7 +689,7 @@ Quiet column: bg p; s 0 0 22 2 b; s 0 0 2.6 16 b; s 78 98 22 2 b; s 97.4 84 2.6 
 `);
 
   F("poetryq", "Poetry quarterly", "Modern", "Poetry quarterly: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#faf6ee","#24201c","#7a3b69","#5f7a61"],"head":"Cardo","body":"Lora"},
+    {"pal":["#faf6ee","#24201c","#7a3b69","#5f7a61"],"head":"Cardo","body":"Lora","shelf":"modern"},
 `
 Evening weather: p 0 0 100 100; s 4 6 18 13 p moon; M 6 81.9 58.8 9.8 p bx=a; H 4 16.5 82.9 17.5 10.4 p bx=a U; L 0 62 60 32 12 4.1 w
 Early vigil: p 0 0 100 100 m; s 5 2.4 90 0.4 b; s 5 97 90 0.4 b; M 6 77.2 59.6 10.9 k bx=p; H 26.7 37.6 69.3 15.1 11.5 w bx=i
@@ -720,7 +720,7 @@ Folded refrain: bg p; s 4 6 18 13 b moon; p 60 0 40 39.9; s 0 0 60 39.9 b; p 5 1
 `);
 
   F("sciencej", "Science notebook", "Modern", "Science notebook: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f1f5f2","#0b1f2a","#2a9d8f","#e76f51"],"head":"Big Shoulders Display","body":"Source Serif 4"},
+    {"pal":["#f1f5f2","#0b1f2a","#2a9d8f","#e76f51"],"head":"Big Shoulders Display","body":"Source Serif 4","shelf":"modern"},
 `
 First lattice: p 0 0 100 100; s 60 0 40 28 a jali a45; M 6 81.8 51.1 10.7 b bx=i; H 16.9 33.1 79.1 21.4 10.1 i bx=p; L 0 5 58.3 32 12 3.3 w
 Dense lattice: p 0 0 100 100; s -6 74 28 20 p hex a70; M 6 8.3 63.7 11.6 i bx=a; H 44.3 56.5 51.7 16.3 11.5 b bx=i U
@@ -751,7 +751,7 @@ Hidden orbit: bg p; s 4.7 14.2 90 64 i ring; s 50.1 55.3 44 31 i ring; p 18.3 4 
 `);
 
   F("minimal", "Bare pages", "Modern", "Bare pages: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#fbfaf7","#111111","#d1495b","#9a9a9a"],"head":"Josefin Sans","body":"Manrope"},
+    {"pal":["#fbfaf7","#111111","#d1495b","#9a9a9a"],"head":"Josefin Sans","body":"Manrope","shelf":"modern"},
 `
 Clear edge: bg p; s 5 2.4 90 0.4 a; s 5 97 90 0.4 a; s 8 84 9 7 b circ; M 4 3.4 62.2 11.9 k; H 4 16.9 62.2 11.1 18.3 i; p 4 29.6 36.1 28; p 41.6 29.6 24.6 28 m; p 4 59.1 19.7 31.3; p 25.2 59.1 19.7 31.3 d; p 46.5 59.1 19.7 31.3; s 67.7 0 32.3 100 i; L 0 69.2 21.6 27.8 14 3.6 b; L 1 69.2 53.8 27.8 14 3.6 b
 Clear point: p 0 0 100 100; s 8 8 9 7 i circ; M 6 76.4 50.5 9.9 a bx=p; H 4 17.1 70.4 16.5 13.1 k bx=b U
@@ -782,7 +782,7 @@ Soft point: bg p; p 0 0 48.8 23.3; p 51.3 0 48.8 23.3; p 0 25 48.8 23.3; s 51.3 
 `);
 
   F("brutal", "Brutalist", "Modern", "Brutalist: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#eaeaea","#0a0a0a","#ff2a00","#ccff00"],"head":"Archivo Black","body":"Space Mono"},
+    {"pal":["#eaeaea","#0a0a0a","#ff2a00","#ccff00"],"head":"Archivo Black","body":"Space Mono","shelf":"modern"},
 `
 Brute module: bg a; s 0 0 100 3 b; s 4.4 4.3 89.8 42 k; p 11.4 5.9 75.8 18.6; p 11.4 26.1 75.8 18.6 m; M 4 47.9 92 9.8 i c; H 13.2 59.3 73.6 18.5 14.4 i U c; I 4 95 40 3.4 k c
 Blunt module: bg a; s 0 0 100 3 i; M 4 4.8 92 10.9 w; s -2.1 37.3 97.9 17.1 b @-12; p 17.4 20.7 59 50.2 b; H 4 75.9 90.2 11.5 14.8 i; I 4 95 40 3.4 i c
@@ -813,7 +813,7 @@ Hard order: bg p; s 0 0 2.4 100 a; s 3.6 0 1.2 100 a; K 6 4 88 3.4 2.3 i; H 6 8 
 `);
 
   F("seventies", "Seventies warmth", "Modern", "Seventies warmth: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f6e7cb","#3b1f0f","#d9631e","#7a8b2a"],"head":"Shrikhand","body":"Lora"},
+    {"pal":["#f6e7cb","#3b1f0f","#d9631e","#7a8b2a"],"head":"Shrikhand","body":"Lora","shelf":"modern"},
 `
 Sunset glow: bg a; s 36.7 4.6 59.3 52 k; p 43.7 6.2 45.3 15.2; p 43.7 23 45.3 15.2 m; p 43.7 39.8 45.3 15.2; H 36.7 58.2 59.3 17.9 15.2 k r; M 36.7 77.7 59.3 12 w r; s 0 0 35.2 100 p; L 0 3 8.4 30.7 14 3.8 k
 Warm revue: p 0 0 100 100; s 0 86 100 14 p wave a85; M 6 78.3 77.5 12.9 i bx=a; H 4 33.2 49.4 19.6 14 p bx=i U; L 0 62 60.3 32 12 4.1 w
@@ -844,7 +844,7 @@ Rust ride: bg p; s -9.2 38.4 90 64 i ring; s 43.7 58.4 44 31 i ring; p 66 5 29 8
 `);
 
   F("memphis", "Memphis play", "Modern", "Memphis play: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#fff8f0","#1b1b3a","#ff6b9d","#00c2d1"],"head":"Quicksand","body":"Work Sans"},
+    {"pal":["#fff8f0","#1b1b3a","#ff6b9d","#00c2d1"],"head":"Quicksand","body":"Work Sans","shelf":"modern"},
 `
 Zany mixer: bg p; s 2 72 30 21 i dotgrid a80; H 34.2 4.5 61.8 11.8 18.3 k U c; M 34.2 17.9 61.8 10.5 k c; p 36.2 31.5 57.8 57 b; L 0 3 11.8 28.2 14 4 k
 Bouncy parade: bg p; s 0 86 100 14 a wave a85; M 4 4.8 92 13.1 i r; p 10.3 19.5 41.5 19.9; p 54.3 19.5 41.5 19.9; p 10.3 41.1 41.5 19.9; p 54.3 41.1 41.5 19.9; H 9.5 62.6 86.5 15.8 10.2 i U r
@@ -875,7 +875,7 @@ Pop squiggle: bg p; s -10 -2.1 40 28 a circ; s 2 4 30 21 i dotgrid a80; p 0 0.9 
 `);
 
   F("punk", "Photocopy zine", "Modern", "Photocopy zine: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f2f0e9","#0c0c0c","#ff3b30","#ffe600"],"head":"Permanent Marker","body":"Special Elite"},
+    {"pal":["#f2f0e9","#0c0c0c","#ff3b30","#ffe600"],"head":"Permanent Marker","body":"Special Elite","shelf":"modern"},
 `
 Riot swap: p 0 0 100 100 m; s 94 0 2.4 100 i; s 90.4 0 1.2 100 i; M 6 8 76.2 10.2 i bx=a; H 44.5 57.2 51.5 17.5 14.6 a bx=k U
 Spare gig: bg a; s 0 0 2.4 100 b; s 3.6 0 1.2 100 b; s -3 60.5 106 32.4 i torn; M 4 4.1 92 9.8 i r; H 15.4 15.5 80.6 15.2 11.3 i U r; s 6.6 32.3 86.5 46.4 p; p 15.3 36.9 69.2 37.1 r; K 5 95 60 3.6 2.4 k
@@ -906,7 +906,7 @@ Stapled flyer: bg i; K 6 4 88 3.4 2.3 w; H 6 8 88 10.3 13.3 a; s 6 20.3 68.3 35.
 `);
 
   F("photobook", "Photo book", "Modern", "Photo book: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f7f5f0","#121212","#8c6d46","#42576b"],"head":"Cormorant Garamond","body":"DM Sans"},
+    {"pal":["#f7f5f0","#121212","#8c6d46","#42576b"],"head":"Cormorant Garamond","body":"DM Sans","shelf":"modern"},
 `
 Ordinary return: p 0 0 100 100; s 5 2.4 90 0.4 i; s 5 97 90 0.4 i; M 6 8.3 62.3 9.6 w bx=b; H 4 73.4 86.4 15.2 12.7 p bx=i U; L 0 62 28.5 32 12 3.1 w
 Last portrait: p 0 0 100 100 m; s 0 0 22 2 a; s 0 0 2.6 16 a; s 78 98 22 2 a; s 97.4 84 2.6 16 a; M 6 9.8 55.9 11.1 a bx=p; H 4 73.9 50 14.6 14.2 w bx=k U; L 0 62 23.8 32 12 3.1 w
@@ -937,7 +937,7 @@ Inland road: bg p; s 0 0 22 2 i; s 0 0 2.6 16 i; s 78 98 22 2 i; s 97.4 84 2.6 1
 `);
 
   F("wedding", "Wedding album", "Modern", "Wedding album: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#fbf6f0","#3b2f2f","#b08968","#8a9a86"],"head":"Pacifico","body":"Cormorant Garamond"},
+    {"pal":["#fbf6f0","#3b2f2f","#b08968","#8a9a86"],"head":"Pacifico","body":"Cormorant Garamond","shelf":"modern"},
 `
 Candlelit aisle: bg p; s 2 1.4 96 97.2 i frame2; s 5.8 3.5 86 50.3 a; p 14.4 13.6 68.8 30.2; M 4 55.4 92 10.2 i r; H 32.1 67.2 63.9 16.2 11.5 k U r; I 56 95 40 3.4 k
 Barefoot supper: p 0 0 100 100; s -2 8 22 15 p leaf; s 6 2 14 10 p leaf @60; M 6 6.2 66.8 9.4 k bx=a; H 4 62.1 83.3 19.9 12.8 k bx=b U; L 0 62 24.9 32 12 3.7 w
@@ -968,7 +968,7 @@ Garden vows: bg p; s 80 8 22 15 i leaf; s 72 2 14 10 i leaf @60; s 2 1.4 96 97.2
 `);
 
   F("kids", "Young readers", "Modern", "Young readers: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#fff9e6","#22223b","#ef476f","#06d6a0"],"head":"Fascinate Inline","body":"Quicksand"},
+    {"pal":["#fff9e6","#22223b","#ef476f","#06d6a0"],"head":"Fascinate Inline","body":"Quicksand","shelf":"modern"},
 `
 Curious monster: p 0 0 100 100; s 82 2 14 10 p star; M 6 8.2 58.4 9.4 i bx=a; H 12.3 69.2 83.7 14.8 10.5 i bx=b U; L 0 62 26.6 32 12 3.5 w
 Rocket picnic: p 0 0 100 100; s -10 79.5 40 28 a circ; M 6 3.4 55.6 12.7 i bx=b; H 4 61.3 76.6 17 11.1 k bx=a U
@@ -999,7 +999,7 @@ Silly treasure: bg p; K 6 4 88 3.4 2.3 i c; H 6 8 88 17.3 13.5 k c; p 6 27.3 35.
 `);
 
   F("garden", "Garden notes", "Modern", "Garden notes: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f4f1e4","#1f2d1b","#6a994e","#bc6c25"],"head":"Amatic SC","body":"Lora"},
+    {"pal":["#f4f1e4","#1f2d1b","#6a994e","#bc6c25"],"head":"Amatic SC","body":"Lora","shelf":"modern"},
 `
 Wild shed: p 0 0 100 100 d; s 5 2.4 90 0.4 i; s 5 97 90 0.4 i; M 6 81.3 87.9 12 k bx=p; H 4 30.4 68.4 15.1 14.9 i bx=p; L 0 5 52.7 32 12 3.6 w
 Hedge bed: bg a; s 53.2 58.2 40 28 p ring; M 4 3.3 59.6 12.6 k c; p 4 17.5 37 26.7; s 43 17.5 20.6 26.7 i; p 4 45.7 59.6 14.9 d; H 4 62.2 59.6 19 19.4 i U c; s 65.1 0 34.9 100 i; L 0 66.6 24.7 30.4 14 4.4 w; L 1 66.6 45.1 30.4 14 3.3 w; L 2 66.6 65.6 30.4 14 4.3 w; K 5 95 60 3.6 2.4 i
@@ -1030,7 +1030,7 @@ Potting border: bg p; p 6 4 54.6 28.2; s 62.6 4 31.4 28.2 i; p 6 33.7 88 15.8 d;
 `);
 
   F("tech", "Screen age", "Modern", "Screen age: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#eef2ff","#0b0f1a","#6c5ce7","#00d1b2"],"head":"Syne","body":"DM Sans"},
+    {"pal":["#eef2ff","#0b0f1a","#6c5ce7","#00d1b2"],"head":"Syne","body":"DM Sans","shelf":"modern"},
 `
 Dense kernel: bg p; s 5 2.4 90 0.4 i; s 5 97 90 0.4 i; M 4 3.3 92 9.9 i r; H 37.6 14.8 58.4 13.4 14.7 k r; p 0 29.8 87.6 19; p 12.4 50.2 87.6 19 m; p 0 70.7 87.6 19
 Quiet release: bg i; s 78 4 28 20 p hex a70; p 13.1 4 36.4 28.5; s 52 4 36.4 28.5 a; p 13.1 34.2 36.4 28.5; p 52 34.2 36.4 28.5; M 4 64.3 92 9.9 a; H 4 75.8 64.5 14.9 9.6 p U
@@ -1061,7 +1061,7 @@ Dense release: bg i; s 5 5 35.7 48.7 p circ; p 8.2 9.4 29.3 39.9 o; s 1 2 43.7 5
 `);
 
   F("gallery", "Gallery catalogue", "Modern", "Gallery catalogue: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f4f2ee","#141414","#c0392b","#2d5d7b"],"head":"Tenor Sans","body":"Manrope"},
+    {"pal":["#f4f2ee","#141414","#c0392b","#2d5d7b"],"head":"Tenor Sans","body":"Manrope","shelf":"modern"},
 `
 Loaned loan: bg i; s 0 0 22 2 p; s 0 0 2.6 16 p; s 78 98 22 2 p; s 97.4 84 2.6 16 p; M 4 4.2 92 10.8 w; p 0 16.6 32 40.9 m; p 34 20.5 32 40.9; p 68 24.4 32 40.9 m; H 4 66.9 79 21.6 16.2 w U
 Loaned room: bg i; s 0 0 22 2 p; s 0 0 2.6 16 p; s 78 98 22 2 p; s 97.4 84 2.6 16 p; s 6 90 7 5 a; p 5.7 4.5 86.3 57 f; M 4 63.1 92 10.8 p; H 4 75.5 60 14.4 17.9 p U
@@ -1092,7 +1092,7 @@ Large work: bg p; p 26.1 5 21.1 61.7; s 5 5 21.1 61.7 i; p 10 35.9 11.1 23.4 b; 
 `);
 
   F("wellness", "Slow living", "Modern", "Slow living: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f5f1ea","#26352f","#7f9c8b","#d4a373"],"head":"Italiana","body":"Manrope"},
+    {"pal":["#f5f1ea","#26352f","#7f9c8b","#d4a373"],"head":"Italiana","body":"Manrope","shelf":"modern"},
 `
 Warm stretch: p 0 0 100 100 d; s -2 80 22 15 p leaf; s 72 88 14 10 p leaf @60; M 6 5.7 84.7 9.3 i bx=b; H 5.5 72 88.9 15.6 12.4 k bx=b; L 0 62 21.2 32 12 3.6 w
 Easy balance: bg b; M 32 3.4 64 13.4 k c; p 41 18.4 46.1 42.9 r; s 32 45 15.4 12.9 p circ; H 32 62.9 64 22.2 16.5 i U c; L 0 3 28.6 26 14 3.9 k; L 1 3 57.3 26 14 3.4 k; K 5 95 60 3.6 2.4 k
@@ -1123,7 +1123,7 @@ Soft practice: bg p; s -14.8 0.7 90 64 a ring; s 47.4 54.1 44 31 a ring; H 6 4 8
 `);
 
   F("street", "Street paper", "Modern", "Street paper: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f0ede5","#101010","#f72585","#4cc9f0"],"head":"Rubik Mono One","body":"Inter"},
+    {"pal":["#f0ede5","#101010","#f72585","#4cc9f0"],"head":"Rubik Mono One","body":"Inter","shelf":"modern"},
 `
 Bridge scene: p 0 0 100 100; s 0 0 100 9 p checker a90; M 6 75.6 87.6 11.5 i bx=b; H 21.2 38.9 57.7 16.8 13.6 i bx=b; L 0 5 61.5 32 12 3.3 w
 Lower run: bg i; s 0 97 100 3 a; H 20.2 3.1 75.8 16.7 10.4 p r; M 4 21.4 92 11.5 p r; s 10 38.5 80 41.8 p @6; p 10 38.5 80 41.8 b @-6; D 25 85.9 70 11.1 2.8 b c
@@ -1154,7 +1154,7 @@ Night crew: bg i; s 0 0 100 3 b; s 2 67.3 24 17 a burst a92; s 5 5 39.4 63.5 k; 
 `);
 
   F("motor", "Motor journal", "Modern", "Motor journal: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f3efe6","#111418","#c1121f","#ffb703"],"head":"Bebas Neue","body":"Work Sans"},
+    {"pal":["#f3efe6","#111418","#c1121f","#ffb703"],"head":"Bebas Neue","body":"Work Sans","shelf":"modern"},
 `
 Mountain lap: p 0 0 100 100; s 0 97 100 3 a; M 6 74.9 72.7 11.8 a bx=p; H 41.3 12.8 54.7 15.6 11.2 b bx=k U; L 0 5 60.8 32 12 3.6 w
 Night garage: p 0 0 100 100; s 0 91 100 9 b checker a90; M 6 79.2 70.8 10.9 w bx=i; H 33.3 32.3 62.7 17.9 10.8 b bx=k; L 0 5 54.8 32 12 3.3 w
@@ -1185,7 +1185,7 @@ Twin rally: bg p; K 6 4 88 3.4 2.3 i; H 6 8 88 11 8.4 a U; p 60 21 40 42.1; s 0 
 `);
 
   F("cinema", "Screen weekly", "Modern", "Screen weekly: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f5ecd9","#13100e","#9b111e","#d4af37"],"head":"Limelight","body":"Merriweather"},
+    {"pal":["#f5ecd9","#13100e","#9b111e","#d4af37"],"head":"Limelight","body":"Merriweather","shelf":"modern"},
 `
 Technicolour scene: p 0 0 100 100; s 82 86 14 10 b star; M 6 7.7 56.2 10.6 p bx=i; H 4 55.6 46 18 14.5 b bx=k; L 0 5 22.4 32 12 3.3 w
 Silent screening: bg i; s 82 86 14 10 a star; M 4 4.4 92 12.3 p r; H 37.9 18.3 58.1 13.7 9.8 w r; p 0 33.6 32 46.4 m; p 34 38 32 46.4; p 68 42.4 32 46.4; I 4 95 40 3.4 p c
@@ -1216,7 +1216,7 @@ Double screening: bg i; s 2 1.4 96 97.2 b frame2; s 82 86 14 10 p star; p 57.3 5
 `);
 
   F("cafe", "Café culture", "Modern", "Café culture: composed for MosaicScope from general design practice for this kind of magazine.",
-    {"pal":["#f6eee3","#2b1a12","#a65a36","#3d6b66"],"head":"Caveat","body":"Lora"},
+    {"pal":["#f6eee3","#2b1a12","#a65a36","#3d6b66"],"head":"Caveat","body":"Lora","shelf":"modern"},
 `
 Roasted counter: bg p; s 5 2.4 90 0.4 a; s 5 97 90 0.4 a; s 20.7 40 40 28 i ring; M 4 4.5 92 9.1 a; p 0 16.3 54 24.2 b @-7; p 44 27 54 24.2 b @6; p 10 43.2 54 24.2 b @-3; H 4 70.6 78.7 13.3 17.5 b U
 Sunday counter: bg a; s 0 0 2.4 100 p; s 3.6 0 1.2 100 p; s 70 76.1 40 28 p circ; M 4 3.8 92 13.9 k; H 4 19.3 77.8 19.7 15.3 p U; p 19.5 40.6 65.4 44.3 a; I 4 95 40 3.4 w

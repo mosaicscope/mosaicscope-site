@@ -465,3 +465,4 @@ dialog#editorDialog[open] { display: flex; flex-direction: column; }
 .soc-card { margin: 0; max-width: 260px; font-size: 12.5px; }
 .soc-card canvas { display: block; max-width: 100%; height: auto; margin-bottom: 6px; border-radius: 4px; background: #23252b; }
 .soc-how { display: block; opacity: .7; }
+.mb-more { grid-column: 1 / -1; justify-self: center; }
