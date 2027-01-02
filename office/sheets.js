@@ -4,6 +4,7 @@ import { evaluator, format, addr, parseAddr, colName, shiftFormula, moveFormula,
 import { toXlsx } from "./ooxml.js";
 import { pivot, ruleStyle, inRange, runMacro } from "./sheetx.js";
 import { show } from "./tools.js";
+import { sheetExtras } from "./sheet-extras.js";
 
 const MAX_R = 2000, MAX_C = 52;
 
@@ -309,10 +310,17 @@ export function mountSheets({ doc, view, ribbon, changed }) {
     labels.forEach((l, i) => { if (labels.length <= 14 || i % Math.ceil(labels.length / 14) === 0) text(x0 + step * (i + 0.5), H - 24, l); });
     return out;
   }
+  const drawn = async (ch) => (await import("./premium-table.js")).drawPremium(ch, { cells: sheet().cells, value: (a) => value(book.active, a) });
+  async function savePicture(ch) {
+    const { url } = await (await import("./premium-charts.js")).svgToPng(await drawn(ch));
+    download(`${ch.name}.png`, await (await fetch(url)).blob());
+  }
   function drawCharts() {
     charts.replaceChildren(...(sheet().charts || []).map((ch) => {
       const body = el("div", { style: "height:100%" });
-      const head = el("header", {}, el("span", {}, `${ch.type[0].toUpperCase() + ch.type.slice(1)} chart · ${ch.from}:${ch.to}`),
+      const mine = ch.type === "premium";
+      const head = el("header", {}, el("span", {}, mine ? ch.name : `${ch.type[0].toUpperCase() + ch.type.slice(1)} chart · ${ch.from}:${ch.to}`),
+        mine ? el("button", { title: "Save as a picture", "aria-label": "Save as a picture", onclick: () => savePicture(ch).catch(() => show("Chart", "The picture could not be made.")) }, "⤓") : null,
         el("button", { title: "Remove chart", onclick: () => { sheet().charts.splice(sheet().charts.indexOf(ch), 1); hist.push(); drawCharts(); changed(); } }, "✕"));
       const box = el("div", { className: "chart" }, head, body);
       box.style.left = ch.x + "px"; box.style.top = ch.y + "px";
@@ -323,7 +331,7 @@ export function mountSheets({ doc, view, ribbon, changed }) {
         head.onpointermove = (m) => { ch.x = Math.max(0, m.clientX - dx); ch.y = Math.max(0, m.clientY - dy); box.style.left = ch.x + "px"; box.style.top = ch.y + "px"; };
         head.onpointerup = () => { head.onpointermove = null; hist.push(); changed(); };
       });
-      box.draw = () => body.replaceChildren(chartSvg(ch));
+      box.draw = () => (mine ? drawn(ch).then((s) => { body.innerHTML = s || "<p>This chart has lost its data.</p>"; }) : body.replaceChildren(chartSvg(ch)));
       box.draw();
       return box;
     }));
@@ -416,8 +424,31 @@ export function mountSheets({ doc, view, ribbon, changed }) {
     commit();
     if (errors.length) show("Macro finished with problems", errors.join("\n"));
   }
+  const extras = sheetExtras({ getBook: () => book, range, current: () => addr(cur.c, cur.r), set, commit, getCells: () => tds, scroll: (td) => td.scrollIntoView({ block: "nearest", inline: "nearest" }) });
   const api = {
     type: "sheet",
+    premium: () => {
+      finish();
+      const s = book.active;
+      return {
+        book, s, cells: sheet().cells, value: (a) => value(s, a), valueAt: (i, a) => value(i, a), range, at: { ...cur }, set, commit, build, validName, title: () => doc.title,
+        before: () => hist.undo,
+        // rows of plain values, or { v, s } cells; the first row is the heading
+        newSheet(name, rows, { charts, widths, plain } = {}) {
+          if (rows.length > MAX_R || (rows[0]?.length || 0) > MAX_C) throw new Error(`That needs ${rows.length.toLocaleString()} rows and ${rows[0].length} columns. A sheet holds ${MAX_R.toLocaleString()} by ${MAX_C}.`);
+          const base = (name.replace(/[\\/?*[\]:!']/g, " ").replace(/\s+/g, " ").trim() || "Result").slice(0, 27).trim();
+          let n = base;
+          for (let i = 2; !validName(n); i++) n = `${base} ${i}`;
+          const cells = {};
+          rows.forEach((r, y) => r.forEach((v, x) => { if (v == null || v === "") return; const c = typeof v === "object" ? { ...v } : { v: typeof v === "string" ? (v.startsWith("=") || v.startsWith("'") || typeof literal(v) !== "string" ? "'" + v : v) : typeof v === "boolean" ? String(v).toUpperCase() : Number.isFinite(v) ? String(+v.toPrecision(12)) : "" }; if (!y && !plain) c.s = { ...c.s, b: true }; if (!c.s || !Object.keys(c.s).length) delete c.s; cells[addr(x, y)] = c; }));
+          const wide = widths || Object.fromEntries((rows[0] || []).map((_, x) => [x, Math.min(260, Math.max(90, 20 + 7.5 * Math.max(...rows.slice(0, 200).map((r) => { const v = r[x]; return String(v && typeof v === "object" ? v.v : typeof v === "number" ? +v.toPrecision(12) : v ?? "").length; }))))]));
+          book.sheets.push({ name: n, cells, widths: wide, ...(charts ? { charts } : {}) });
+          return n;
+        },
+        show: (i = book.sheets.length - 1) => { value = evaluator(book); go(i); hist.push(); changed(); },
+        addChart: (ch) => { const g = range(); (sheet().charts ||= []).push({ type: "premium", x: Math.max(wrap.scrollLeft + 40, tds[0][Math.min(g.c2, tds[0].length - 1)].offsetLeft + 120), y: wrap.scrollTop + 40, ...ch }); hist.push(); drawCharts(); changed(); },
+      };
+    },
     text: () => Object.values(sheet().cells).map((c) => c.v).join("\n"),
     selection: () => { const out = []; each((a) => cellAt(a) && out.push(cellAt(a).v)); return out.length > 1 || anchor.c !== cur.c || anchor.r !== cur.r ? out.join("\n") : ""; },
     insert: (t) => { if (t.includes("\n") && t.includes(",")) t.split("\n").forEach((line, r) => line.split(",").forEach((v, c) => set(addr(cur.c + c, cur.r + r), v.replace(/^"|"$/g, "")))); else set(addr(cur.c, cur.r), t); value = evaluator(book); hist.push(); build(); changed(); },
@@ -433,6 +464,7 @@ export function mountSheets({ doc, view, ribbon, changed }) {
       commit();
     },
     tools: [
+      ...extras.tools,
       ["Cells", "Merge cells", merge], ["Cells", "Unmerge cells", () => unmerge()],
       ["Conditional formatting", "Highlight: greater than", () => rule(">", "Greater than")], ["Conditional formatting", "Highlight: less than", () => rule("<", "Less than")], ["Conditional formatting", "Highlight: equal to", () => rule("=", "Equal to")], ["Conditional formatting", "Highlight: between", () => rule("between", "Between")], ["Conditional formatting", "Highlight: text contains", () => rule("contains", "Contains")], ["Conditional formatting", "Highlight: duplicates", () => rule("duplicate", "Duplicates")], ["Conditional formatting", "Highlight: above average", () => rule("above", "Above average")], ["Conditional formatting", "Colour scale", () => rule("scale", "Colour scale")], ["Conditional formatting", "Data bars", () => rule("bars", "Data bars")], ["Conditional formatting", "Clear all rules", () => { sheet().rules = []; commit(); }],
       ["Data", "Pivot table", makePivot], ["Data", "Macros", macro],
@@ -454,10 +486,11 @@ export function mountSheets({ doc, view, ribbon, changed }) {
     group(pick("Rows and columns", [["", "Rows/Cols…"], ["ir", "Insert rows above"], ["ic", "Insert columns left"], ["dr", "Delete rows"], ["dc", "Delete columns"]], (v) => v && reshape(v[1], v[0] === "i" ? 1 : -1)),
       btn("A→Z", "Sort ascending", () => sort(1)), btn("Z→A", "Sort descending", () => sort(-1))),
     group(pick("Insert chart", [["", "Chart…"], ["bar", "Column chart"], ["line", "Line chart"], ["pie", "Pie chart"]], (v) => v && addChart(v)),
+      pick("Extras", [["", "Extras…"], ...extras.menu.map(([k, name]) => [k, name])], (v) => extras.menu.find(([k]) => k === v)?.[2]()),
       pick("Download", [["", "Download…"], ["xlsx", "Excel (.xlsx)"], ["csv", "CSV (this sheet)"]], (v) => v && exportAs(v))),
   );
   view.append(el("div", { className: "fx" }, ref, bar), wrap, tabs, el("datalist", { id: "functions" }, FUNCTION_NAMES.map((n) => el("option", { value: `=${n}(` }))));
   build();
   wrap.focus();
-  return { api, destroy: finish, refresh: () => { if (editing) return; book = doc.data; book.active = Math.min(book.active || 0, book.sheets.length - 1); value = evaluator(book); const keep = [{ ...cur }, { ...anchor }]; build(); [cur, anchor] = keep; paint(); } };
+  return { api, destroy: () => { extras.destroy(); finish(); }, refresh: () => { if (editing) return; book = doc.data; book.active = Math.min(book.active || 0, book.sheets.length - 1); value = evaluator(book); const keep = [{ ...cur }, { ...anchor }]; build(); [cur, anchor] = keep; paint(); } };
 }

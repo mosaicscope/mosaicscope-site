@@ -97,6 +97,8 @@ export function showcase(makeSlides, templates) {
     ["Works without a connection", "Once you have visited, it opens from this device."],
     [`${templates} templates`, "Decks, documents and sheets to start from."],
     ["Bring your own AI", "Run an open model in this browser, connect your own, or use the built-in rules."],
+    ["Numbers that think", "Drag a figure in a sentence and the rest follow. Give a guess as a range and see the odds."],
+    ["Room to change your mind", "Keep two wordings of a sentence in place, and get back the parts you cut."],
     ["Humanise and AI check", "See what makes writing sound like a machine, then fix it in your own voice. A guide, not proof."],
     ["PDF tools", "Merge, split, sign, redact and convert, all on this device."],
     ["On your phone too", "Scan a code to carry a file across."],

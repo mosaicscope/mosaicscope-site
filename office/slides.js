@@ -1,6 +1,7 @@
 // Mosaic Slides: the presentation editor and slideshow.
 import { el, btn, pick, color, group, chooseFile, dataURL, download, history } from "./ui.js";
 import { toPptx } from "./ooxml.js";
+import { slideExtras, pacer } from "./slide-extras.js";
 
 export const THEMES = {
   plain: { bg: "#ffffff", color: "#111111", accent: "#3b7ddd" },
@@ -159,16 +160,18 @@ export function mountSlides({ doc, view, ribbon, changed }) {
   /* slideshow */
   function present(from) {
     let i = from;
+    const pace = deck.pace ? pacer(deck, from) : null;
     const host = el("div", { className: "show", tabIndex: 0, "aria-label": "Slideshow. Arrow keys to move, Escape to leave." });
-    const render = () => { const n = slideNode(deck.slides[i]); if (deck.slides[i].transition) n.classList.add(deck.slides[i].transition); host.replaceChildren(n); fit(n, host); };
+    const render = () => { const n = slideNode(deck.slides[i]); if (deck.slides[i].transition) n.classList.add(deck.slides[i].transition); host.replaceChildren(n, ...(pace ? [pace.node] : [])); pace?.go(i); fit(n, host); };
     const step = (d) => { if (i + d >= deck.slides.length) return end(); i = Math.max(0, i + d); render(); };
-    const end = () => { removeEventListener("resize", render); document.removeEventListener("fullscreenchange", left); host.remove(); show = null; if (document.fullscreenElement) document.exitFullscreen(); at = Math.min(i, deck.slides.length - 1); sel = null; draw(); };
+    const end = () => { removeEventListener("resize", render); document.removeEventListener("fullscreenchange", left); host.remove(); show = null; if (document.fullscreenElement) document.exitFullscreen(); at = Math.min(i, deck.slides.length - 1); sel = null; draw(); pace?.stop(); };
     const left = () => { if (!document.fullscreenElement) end(); };
     host.addEventListener("click", (e) => step(e.clientX < innerWidth / 4 ? -1 : 1));
     host.addEventListener("keydown", (e) => {
       if (["ArrowRight", "ArrowDown", " ", "PageDown", "Enter"].includes(e.key)) step(1);
       else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) step(-1);
       else if (e.key === "Escape") end();
+      else if (e.key.toLowerCase() === "t") pace?.toggle();
       e.preventDefault();
     });
     document.body.append(host);
@@ -182,6 +185,7 @@ export function mountSlides({ doc, view, ribbon, changed }) {
     if (kind === "pptx") download((doc.title || "Presentation") + ".pptx", await toPptx(deck));
   }
 
+  const extras = slideExtras({ deck, index: () => at, commit, slideNode, fit });
   ribbon.append(
     group(btn("↶", "Undo", hist.undo), btn("↷", "Redo", hist.redo)),
     group(pick("New slide", [["", "＋ Slide…"], ["title", "Title slide"], ["content", "Title and content"], ["two", "Two columns"], ["blank", "Blank"]], (v) => v && addSlide(v)),
@@ -200,6 +204,7 @@ export function mountSlides({ doc, view, ribbon, changed }) {
     group(color("Slide background", "#ffffff", (c) => { slide().bg = c; commit(); }),
       pick("Theme", [["", "Theme…"], ...Object.keys(THEMES).map((k) => [k, k[0].toUpperCase() + k.slice(1)])], (v) => v && applyTheme(v)),
       pick("Transition", [["", "Transition…"], ["none", "None"], ["fade", "Fade"], ["push", "Push"], ["zoom", "Zoom"]], (v) => { if (v) { slide().transition = v === "none" ? "" : v; commit(); } }),
+      pick("Extras", [["", "Extras…"], ...extras.menu.map(([k, name]) => [k, name])], (v) => extras.menu.find(([k]) => k === v)?.[2]()),
       btn("▶ Present", "Start slideshow from this slide", () => present(at)),
       pick("Download", [["", "Download…"], ["pptx", "PowerPoint (.pptx)"]], (v) => v && exportAs(v))),
   );
@@ -210,6 +215,14 @@ export function mountSlides({ doc, view, ribbon, changed }) {
   const texts = () => deck.slides.flatMap((s) => s.els.filter((e) => e.type !== "image" && e.text).map((e) => e.text));
   const api = {
     type: "slides",
+    premium: () => {
+      const was = structuredClone(deck.slides), on = at;
+      return {
+        deck, at, sel: slide().els.includes(sel) ? sel : null, title: () => doc.title, theme: THEMES[theme], slideNode, commit,
+        goto: (i, e) => { at = Math.max(0, Math.min(i, deck.slides.length - 1)); sel = e || null; draw(); },
+        before: () => () => { deck.slides = was; at = on; sel = null; commit(); },
+      };
+    },
     text: () => texts().join("\n"),
     selection: () => sel?.text || "",
     replace: (t) => (sel ? style({ text: t }) : api.insert(t)),
@@ -217,6 +230,7 @@ export function mountSlides({ doc, view, ribbon, changed }) {
     insertHTML: (h) => { const d = new DOMParser().parseFromString(h, "text/html"); api.insert(d.body.innerText); },
     transform: (fn) => { for (const e of sel ? [sel] : slide().els) if (e.type !== "image" && e.text) e.text = fn(e.text); commit(); },
     tools: [
+      ...extras.tools,
       ["Slides", "Fit text to its box", () => { for (const n of node.children) { const e = slide().els[[...node.children].indexOf(n)], t = n.querySelector(".txt"); if (!t || !e.text) continue; let size = 120; t.style.fontSize = size + "px"; t.style.justifyContent = "flex-start"; while (size > 10 && (t.scrollHeight > t.clientHeight || t.scrollWidth > t.clientWidth)) t.style.fontSize = (size -= 2) + "px"; if (e === sel || !sel) e.size = size; } commit(); }],
       ["Slides", "Add slide numbers", () => { deck.slides.forEach((s, i) => { s.els = s.els.filter((e) => !e.number); s.els.push(box(String(i + 1), 880, 495, 60, 32, 14, { align: "right", number: true, color: s.els.find((e) => e.color)?.color })); }); commit(); }],
       ["Slides", "Same transition on every slide", () => { for (const s of deck.slides) s.transition = slide().transition; commit(); }],

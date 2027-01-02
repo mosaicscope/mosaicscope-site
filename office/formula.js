@@ -34,6 +34,8 @@ const rewrite = (raw, fn) => {
   try { return "=" + tokenize(raw.slice(1)).map((t) => (t.type === "ref" ? fn(splitRef(t.text)) : t.text)).join(""); }
   catch { return raw; }
 };
+// Excel has no ABOUT; the average of the two ends is the same number.
+export const forExcel = (raw) => { try { return raw.startsWith("=") ? "=" + tokenize(raw.slice(1)).map((t) => (t.type === "name" && /^about$/i.test(t.text) ? "AVERAGE" : t.text)).join("") : raw; } catch { return raw; } };
 // Copying a formula moves its relative references.
 export const shiftFormula = (raw, dc, dr) => rewrite(raw, (p) => joinRef({ ...p, c: p.absC ? p.c : p.c + dc, r: p.absR ? p.r : p.r + dr }));
 // axis "r" or "c"; count > 0 inserts before `at`, count < 0 deletes from `at`.
@@ -188,10 +190,14 @@ const FUNCS = {
   MATCH: (v, r, type = 1) => find(flat([r]), one(v), num(one(type))) + 1,
   XLOOKUP: (v, keys, vals, missing) => { const i = flat([keys]).findIndex((k) => same(k, one(v))); return i >= 0 ? flat([vals])[i] : missing !== undefined ? one(missing) : fail("#N/A"); },
 };
-export const FUNCTION_NAMES = [...Object.keys(FUNCS), "IF", "IFERROR", "ISBLANK", "ISNUMBER", "ISTEXT"].sort();
+export const FUNCTION_NAMES = [...Object.keys(FUNCS), "ABOUT", "IF", "IFERROR", "ISBLANK", "ISNUMBER", "ISTEXT"].sort();
 
 // book = { sheets: [{ name, cells: { A1: { v: "raw" } } }] }. Returns value(sheetIndex, "A1").
-export function evaluator(book) {
+// ABOUT(low, high) is a guess: the midpoint here, or whatever draw(low, high, cell) says when working out odds.
+// Pass the same trees map to skip re-reading formulas when evaluating a book many times.
+export function evaluator(book, { draw, trees = new Map() } = {}) {
+  let working = "";
+  const read = (raw) => { let t = trees.get(raw); if (!t) trees.set(raw, (t = parse(tokenize(raw.slice(1))))); return t; };
   const cache = new Map(), busy = new Set();
   const sheetOf = (name, here) => (name == null ? here : book.sheets.findIndex((s) => s.name.toLowerCase() === name.toLowerCase()));
   function value(s, a) {
@@ -202,12 +208,15 @@ export function evaluator(book) {
     if (typeof raw === "string" && raw.startsWith("=") && raw.length > 1) {
       if (busy.has(key)) return new FErr("#CIRC!");
       busy.add(key);
+      const outer = working;
+      working = key;
       try {
-        out = run(parse(tokenize(raw.slice(1))), s);
+        out = run(read(raw), s);
         if (Array.isArray(out)) out = one(out);
         if (typeof out === "number" && !Number.isFinite(out)) out = new FErr("#NUM!");
         out ??= 0;
       } catch (e) { out = e instanceof FErr ? e : new FErr("#ERROR!"); }
+      working = outer;
       busy.delete(key);
     } else out = literal(raw);
     cache.set(key, out);
@@ -248,6 +257,11 @@ export function evaluator(book) {
         if (name === "ISBLANK" || name === "ISNUMBER" || name === "ISTEXT") {
           const v = one(run(args[0], s));
           return name === "ISBLANK" ? v == null : name === "ISNUMBER" ? typeof v === "number" : typeof v === "string";
+        }
+        if (name === "ABOUT") {
+          if (args.length !== 2) fail("#VALUE!");
+          const lo = num(one(run(args[0], s))), hi = num(one(run(args[1], s)));
+          return draw ? draw(lo, hi, working) : (lo + hi) / 2;
         }
         const f = FUNCS[name] || fail("#NAME?");
         if (args.length < f.length && !["PI", "RAND", "TODAY", "NOW"].includes(name)) fail("#VALUE!");

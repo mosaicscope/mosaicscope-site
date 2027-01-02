@@ -3,6 +3,7 @@ import { el, btn, pick, color, group, ask, chooseFile, dataURL, download } from 
 import { sanitize } from "./sanitize.js";
 import { toDocx } from "./ooxml.js";
 import { review } from "./review.js";
+import { writeExtras, finished } from "./write-extras.js";
 
 export function mountWrite({ doc, view, ribbon, changed }) {
   const page = el("div", { className: "page", contentEditable: "true", spellcheck: true, role: "textbox", "aria-multiline": "true", "aria-label": "Document" });
@@ -20,7 +21,10 @@ export function mountWrite({ doc, view, ribbon, changed }) {
   // reading the whole page costs time in long documents, so it waits for a pause in typing;
   // sync() does it at once before anything saves, sends or shares the file
   let waiting = 0;
-  const sync = () => { if (!waiting) return; clearTimeout(waiting); waiting = 0; doc.data.html = page.innerHTML; stats(); };
+  const sync = () => { if (!waiting) return; clearTimeout(waiting); waiting = 0; extras.settle(); doc.data.html = page.innerHTML; stats(); day(); };
+  // words written each day, for the writing history; it stays on this device
+  const day = () => { const d = new Date(), key = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10), now = (page.innerText.match(/\S+/g) || []).length, days = (doc.days ||= {}); days[key] ||= { from: counted }; days[key].to = counted = now; };
+  let counted = (page.innerText.match(/\S+/g) || []).length;
   const save = () => { clearTimeout(waiting); waiting = setTimeout(sync, 300); changed(); };
   // menus and panels take focus; remember where the cursor was in the document
   let last = null;
@@ -132,9 +136,10 @@ export function mountWrite({ doc, view, ribbon, changed }) {
     if (kind === "docx") return download(name + ".docx", await toDocx(page, doc.data));
     if (kind === "txt") return download(name + ".txt", new Blob([page.innerText], { type: "text/plain" }));
     const head = el("title", {}, name).outerHTML;
-    download(name + ".html", new Blob([`<!doctype html><meta charset="utf-8">${head}<body>${page.innerHTML}`], { type: "text/html" }));
+    download(name + ".html", new Blob([`<!doctype html><meta charset="utf-8">${head}<body>${finished(page)}`], { type: "text/html" }));
   }
   const rv = review({ doc, page, save });
+  const extras = writeExtras({ doc, page, save, restore, cmd, selection: () => selection() });
   const textNodes = () => { const w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT), out = []; for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n); return out; };
   const selection = () => (last && page.contains(last.startContainer) ? last.toString() : "");
   // headers, footers and page numbers are drawn by the print stylesheet
@@ -145,6 +150,14 @@ export function mountWrite({ doc, view, ribbon, changed }) {
   addEventListener("beforeprint", beforePrint);
   const api = {
     type: "write", page, restore,
+    premium: () => {
+      sync();
+      const html = page.innerHTML;
+      return {
+        page, doc, save, sync, selection, at: last && page.contains(last.startContainer) ? last.cloneRange() : null, title: () => doc.title,
+        before: () => () => { page.innerHTML = html; extras.settle(); save(); },
+      };
+    },
     text: () => page.innerText,
     selection,
     replace: (t) => cmd("insertText", t),
@@ -162,6 +175,7 @@ export function mountWrite({ doc, view, ribbon, changed }) {
       save();
     },
     tools: [
+      ...extras.tools,
       ["Review", "Add a comment", rv.comment], ["Review", "Show comments", rv.comments], ["Review", "Track changes", rv.track], ["Review", "Review changes", rv.reviewChanges],
       ["Page", "Header, footer and page numbers", rv.headerFooter], ["Page", "Table of contents", contents], ["Page", "Page break", () => insert('<hr class="break"><p><br></p>')], ["Page", "Narrow margins", () => (page.style.padding = "40px")], ["Page", "Wide margins", () => (page.style.padding = "")],
       ["Page", "Title page", () => { const p = el("div", {}, el("h1", { style: "text-align:center" }, doc.title), el("p", { style: "text-align:center" }, new Date().toLocaleDateString()), el("hr", { className: "break" })); page.prepend(...p.children); save(); }],
@@ -192,13 +206,14 @@ export function mountWrite({ doc, view, ribbon, changed }) {
     group(btn("Link", "Insert link", link), btn("Picture", "Insert picture", image), btn("Table", "Insert table", table),
       pick("Edit table", [["", "Table…"], ["row", "Add row"], ["col", "Add column"], ["delrow", "Delete row"], ["delcol", "Delete column"], ["del", "Delete table"]], (v) => v && tableEdit(v)),
       btn("Break", "Page break", () => insert('<hr class="break"><p><br></p>')), btn("Line", "Horizontal line", () => insert("<hr><p><br></p>")), btn("Date", "Insert date", () => cmd("insertText", new Date().toLocaleDateString())),
-      btn("Contents", "Table of contents", contents)),
+      btn("Contents", "Table of contents", contents),
+      pick("Extras", [["", "Extras…"], ...extras.menu.map(([k, name]) => [k, name])], (v) => extras.menu.find(([k]) => k === v)?.[2]())),
     group(btn("Find", "Find and replace", findReplace), btn("−", "Zoom out", () => setZoom(zoom - 0.1)), zoomOut, btn("+", "Zoom in", () => setZoom(zoom + 0.1)),
       pick("Download", [["", "Download…"], ["docx", "Word (.docx)"], ["pdf", "PDF / Print"], ["html", "Web page"], ["txt", "Plain text"]], (v) => v && exportAs(v))),
   );
   view.append(el("div", { className: "scroll" }, page), el("div", { className: "foot" }, count));
   stats();
   setZoom(1);
-  return { api, sync, destroy: () => { sync(); removeEventListener("beforeprint", beforePrint); document.removeEventListener("selectionchange", track); printStyle.remove(); },
-    refresh: () => { page.innerHTML = sanitize(doc.data.html); stats(); } };
+  return { api, sync, destroy: () => { sync(); extras.destroy(); removeEventListener("beforeprint", beforePrint); document.removeEventListener("selectionchange", track); printStyle.remove(); },
+    refresh: () => { page.innerHTML = sanitize(doc.data.html); extras.settle(); stats(); } };
 }

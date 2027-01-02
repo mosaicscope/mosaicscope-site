@@ -1,6 +1,6 @@
 // Import and export of .docx, .xlsx and .pptx.
 import { zip, unzip } from "./zip.js";
-import { parseAddr, literal, FErr, shiftFormula } from "./formula.js";
+import { parseAddr, literal, FErr, shiftFormula, forExcel } from "./formula.js";
 import { dataURL } from "./ui.js";
 import { ruleStyle } from "./sheetx.js";
 
@@ -277,7 +277,7 @@ export function toXlsx(book, value) {
     const data = Object.keys(rows).map(Number).sort((a, b) => a - b).map((r) => `<row r="${r + 1}">${rows[r].sort((a, b) => a[0] - b[0]).map(([, a, cell]) => {
       const s = styleOf(cell.s), v = value(si, a), raw = cell.v || "";
       const attr = `r="${a}"${s ? ` s="${s}"` : ""}`;
-      const formula = raw.startsWith("=") && raw.length > 1 ? `<f>${esc(raw.slice(1))}</f>` : "";
+      const formula = raw.startsWith("=") && raw.length > 1 ? `<f>${esc(forExcel(raw).slice(1))}</f>` : "";
       if (v == null) return `<c ${attr}/>`;
       if (typeof v === "number") return `<c ${attr}>${formula}<v>${v}</v></c>`;
       if (typeof v === "boolean") return `<c ${attr} t="b">${formula}<v>${+v}</v></c>`;

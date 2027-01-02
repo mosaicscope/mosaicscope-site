@@ -83,17 +83,47 @@ export function salvage(bytes) {
 }
 
 export function parseIcs(text) {
-  const events = [];
-  let e = null;
+  const events = [], DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"], day = (d) => d.toISOString().slice(0, 10), later = (date, n) => { const d = new Date(date + "T12:00Z"); d.setUTCDate(d.getUTCDate() + n); return day(d); };
+  // a time ending in Z is world time; show it in the time zone of this device
+  const when = (v) => {
+    const t = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(?:\d\d)?(Z)?)?/.exec(v);
+    if (!t) return null;
+    if (!t[6]) return { date: `${t[1]}-${t[2]}-${t[3]}`, time: t[4] ? `${t[4]}:${t[5]}` : "" };
+    const d = new Date(Date.UTC(+t[1], t[2] - 1, +t[3], +t[4], +t[5])), two = (n) => String(n).padStart(2, "0");
+    return { date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` };
+  };
+  let e = null, rule = null, inside = 0;
+  const done = () => {
+    const end = e.end; delete e.end;
+    if (e.time && end?.time) { const m = Math.round((Date.parse(`${end.date}T${end.time}Z`) - Date.parse(`${e.date}T${e.time}Z`)) / 6e4); if (m > 0) e.mins = m; }
+    const made = { title: "Event", ...e };
+    if (!rule?.FREQ || !/^(DAILY|WEEKLY|MONTHLY|YEARLY)$/.test(rule.FREQ)) return events.push(made);
+    const every = +rule.INTERVAL || 1, until = when(rule.UNTIL || "")?.date, by = rule.FREQ === "WEEKLY" && rule.BYDAY ? rule.BYDAY.split(",").map((d) => DAYS.indexOf(d.slice(-2))).filter((d) => d >= 0) : [], first = new Date(e.date + "T12:00Z").getUTCDay(), starts = by.length ? by.map((d) => (d - first + 7) % 7) : [0];
+    for (const n of starts) {
+      const q = { ...made, date: later(e.date, n), repeat: rule.FREQ.toLowerCase() };
+      if (every > 1) q.every = every;
+      if (until) q.until = until;
+      else if (+rule.COUNT && /DAILY|WEEKLY/.test(rule.FREQ)) q.until = later(q.date, (Math.ceil((+rule.COUNT - [...starts].sort((a, b) => a - b).indexOf(n)) / starts.length) - 1) * every * (rule.FREQ === "WEEKLY" ? 7 : 1));
+      if (!q.until || q.until >= q.date) events.push(q);
+    }
+  };
   for (const line of text.replace(/\r?\n[ \t]/g, "").split(/\r?\n/)) {
-    if (line === "BEGIN:VEVENT") e = {};
-    else if (line === "END:VEVENT") { if (e?.date) events.push({ title: "Event", ...e }); e = null; }
+    if (line === "BEGIN:VEVENT") { e = {}; rule = null; inside = 0; }
+    else if (line === "END:VEVENT") { if (e?.date) done(); e = null; }
     else if (e) {
+      // alarms inside an event have their own notes and lengths
+      if (line.startsWith("BEGIN:")) { inside++; continue; }
+      if (line.startsWith("END:")) { inside--; continue; }
+      if (inside) continue;
       const i = line.indexOf(":"), key = line.slice(0, i).split(";")[0], value = line.slice(i + 1).replace(/\\n/gi, "\n").replace(/\\([,;\\])/g, "$1");
-      const t = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d))?/.exec(value);
-      if (key === "DTSTART" && t) { e.date = `${t[1]}-${t[2]}-${t[3]}`; e.time = t[4] ? `${t[4]}:${t[5]}` : ""; }
+      if (key === "DTSTART" && when(value)) Object.assign(e, when(value));
+      if (key === "DTEND") e.end = when(value);
+      if (key === "DURATION") { const d = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/.exec(value); if (d) { const m = (+d[1] || 0) * 10080 + (+d[2] || 0) * 1440 + (+d[3] || 0) * 60 + (+d[4] || 0); if (m) e.mins = m; } }
+      if (key === "RRULE") rule = Object.fromEntries(value.split(";").map((p) => p.split("=")));
+      if (key === "EXDATE") (e.skip ||= []).push(...value.split(",").map((v) => when(v)?.date).filter(Boolean));
       if (key === "SUMMARY") e.title = value;
       if (key === "DESCRIPTION") e.notes = value;
+      if (key === "TRANSP" && value === "TRANSPARENT") e.free = true;
     }
   }
   return events;
