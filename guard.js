@@ -137,6 +137,8 @@
 
   addEventListener('error', (ev) => {
     const t = ev.target;
+    // Cloudflare adds its visitor counter to every page; ad blockers and our own rules stop it, and nothing on the page needs it
+    if (t && t !== window && /^https:\/\/static\.cloudflareinsights\.com\//.test(t.src || '')) return;
     if (t && t !== window && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) return note('A file did not load', t.src || t.href);
     if (ev.message && (!ev.filename || ev.filename.startsWith(location.origin))) note(ev.message, ev.filename + ':' + ev.lineno);
   }, true);

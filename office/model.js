@@ -3,7 +3,10 @@
 export const MODELS = [
   { id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC", name: "Small · Qwen 2.5 0.5B", size: "about 0.3 GB", note: "For older computers. Simple rewrites." },
   { id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", name: "Recommended · Qwen 2.5 1.5B", size: "about 0.9 GB", note: "Good at proofreading and rewriting." },
-  { id: "Llama-3.2-3B-Instruct-q4f16_1-MLC", name: "Best · Llama 3.2 3B", size: "about 1.8 GB", note: "Needs a recent computer with 8 GB of memory or more." },
+  { id: "Qwen3-1.7B-q4f16_1-MLC", name: "Newer · Qwen 3 1.7B", size: "about 1 GB", note: "A newer model of a similar size." },
+  { id: "Ministral-3-3B-Instruct-2512-BF16-q4f16_1-MLC", name: "Newer · Ministral 3 3B", size: "about 2 GB", note: "Needs a recent computer with 8 GB of memory or more." },
+  { id: "Phi-4-mini-instruct-q4f16_1-MLC", name: "Careful · Phi 4 mini", size: "about 2.2 GB", note: "Needs a recent computer with 8 GB of memory or more." },
+  { id: "Llama-3.2-3B-Instruct-q4f16_1-MLC", name: "Larger · Llama 3.2 3B", size: "about 1.8 GB", note: "Needs a recent computer with 8 GB of memory or more." },
 ];
 
 // what stands in the way on this device, or "" when it can run
@@ -39,7 +42,7 @@ export async function chat(id, body, signal, run = engine) {
   try {
     // these small models read a limited amount at once
     const messages = body.messages.map((m) => ({ role: m.role, content: String(typeof m.content === "string" ? m.content : m.content[0].text).slice(0, 7000) }));
-    const r = await run.chat.completions.create({ messages, temperature: body.temperature, max_tokens: Math.min(body.max_tokens, 1200) });
+    const r = await run.chat.completions.create({ messages, temperature: body.temperature, max_tokens: Math.min(body.max_tokens, 1200), ...(/^Qwen3/.test(id) ? { extra_body: { enable_thinking: false } } : {}) });
     signal?.throwIfAborted();
     return r.choices?.[0]?.message?.content || "";
   } finally { signal?.removeEventListener("abort", stop); }

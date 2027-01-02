@@ -93,6 +93,7 @@ function watch(page) {
     if (nudgesOn() && dirty.removed) offer({ id: "paste:" + Date.now(), title: "That paste brought extras", detail: `${dirty.counts.hidden} hidden marks, ${dirty.counts.chatter} chat-window lines, ${dirty.counts.markdown} stray symbols.`, label: "Clean it", fix: () => { scrubNode(page, { punctuation: false }); changed(); } });
   }, 0));
 }
+const humanise = () => editor && import("./humanview.js").then((m) => m.openHuman(editor.api, { say, before: () => snapshot(current, true) })).catch(fail);
 function scrubDoc() {
   if (!current) return;
   editor.sync?.();
@@ -255,7 +256,7 @@ async function autoReference() {
     refs.length ? [el("h3", {}, `${refs.length} links and DOIs found`), refs.map((r) => el("p", {}, r.entry)), el("button", { className: "primary", onclick: () => { atEnd(`<h2>References</h2>${refs.map((r, i) => `<p>[${i + 1}] ${esc(r.entry)}</p>`).join("")}`); $("dialog").close(); } }, "Add reference list to the end")] : el("p", {}, "No links or DOIs in this document."),
     claims.length ? [el("h3", {}, "Claims with no source. Read a source before citing it."), claims.map((c) => el("article", {}, el("p", {}, `“${c.claim.slice(0, 180)}”`), c.options.length ? c.options.map((o) => el("p", {}, el("a", { href: o.url, target: "_blank", rel: "noopener noreferrer" }, o.title), " ", el("button", { onclick: (e) => { atEnd(`<p>${esc(o.entry)}</p>`); e.target.textContent = "Added"; e.target.disabled = true; } }, "Add to end"))) : el("p", { className: "dim" }, "Nothing suitable found.")))] : null]);
 }
-const companion = assistant({ nextWord: (w) => corrector.next(w), panel, getApi: () => editor?.api, getDoc: () => current, memory, tools: () => tools,
+const companion = assistant({ humanise: () => humanise(), nextWord: (w) => corrector.next(w), panel, getApi: () => editor?.api, getDoc: () => current, memory, tools: () => tools,
   files: async () => (await flush(), await store.all()).filter((d) => !d.deleted && d.data), create: createQuietly, openLink, downloadFile,
   openFile: (id) => (location.hash = id) });
 companion.badge($("assist"));
@@ -727,6 +728,7 @@ const tools = allTools({
 });
 for (const [group, name, fn] of [
   ["Devices", "Continue on phone or iPad (QR code)", () => handoff().catch(fail)],
+  ["Clean", "Humanise and AI check", () => humanise()],
   ["Clean", "Scrub: destroy hidden marks and AI leftovers", scrubDoc],
   ["Clean", "Turn rescue pop-ups on or off", () => { const on = !nudgesOn(); localStorage.setItem("mosaic-office-nudges", on ? "1" : "0"); card.hidden = true; say(on ? "Rescues on" : "Rescues off"); }],
   ["Write", "Auto-correct: turn on or off", () => { setTyping({ level: typing.level === "off" ? "normal" : "off" }); corrector.attach(editor.api.page); say(typing.level === "off" ? "Auto-correct off" : "Auto-correct on"); }],

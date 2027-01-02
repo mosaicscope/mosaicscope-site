@@ -8,6 +8,7 @@ Choose under Acacia -> Controls. You can rename it there.
 | Brain | What it needs | What it does |
 |---|---|---|
 | Built in (default) | nothing | Spelling, grammar, style, summaries, tidying, formulas, research look-ups. Rules and statistics, not a language model, so it cannot write new prose. |
+| Free online models | your own free key from OpenRouter, Groq or Google AI Studio | Full writing help from open models. Your text goes to that service, and to the next one you have a key for when it is busy. |
 | My local model | a GGUF model served on your computer | Full writing help, on your own hardware. |
 | My own AI server | an https address | Receives `{task,text,instruction,context,search,image,name,style}` by POST and returns `{"text":"…","sources":[{"title":"…","url":"https://…"}]}`. |
 | Gemini | `GEMINI_API_KEY` and `AI_ACCESS_CODE` secrets on the Pages project | Uses `/api/office-ai`. `GEMINI_MODEL` changes the model. |
@@ -29,6 +30,8 @@ Press "Phone" (or "Send" on a small screen) and scan the code.
 
 ## Catches and rescues
 `rules.js` is the list of slips (misspellings, doubled meanings, stock phrases, misheard sayings). `nudge.js` holds the pop-ups for things like a wrong weekday, a total that does not add up, hidden characters, a large accidental delete, or slide text too faint to see. Nothing shows until something is wrong; turn them off from Tools.
+
+"Humanise and AI check" (Tools, or the Acacia panel) scores writing with a small trained model (`lang/aisigns.txt`, licence in `lang/LICENSE-aisigns.txt`) and lists the habits that give AI writing away. It runs on the device. On held-out text, 1% of human passages reach "strong signs" (about 5% in news) and half of AI passages do. On a 2026 public benchmark its AUC was 0.75, and it caught none of the passages from the newest models, so "few signs" proves nothing. Humanise edits the habits out by rule; with a model connected it writes several versions, refuses any that lose a name or figure, add a figure or drift from the meaning, and keeps the best.
 
 "Scrub" deletes hidden characters, chat-window leftovers, markdown symbols and typographic tells. It does not promise any result from an AI detector.
 

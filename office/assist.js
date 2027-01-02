@@ -5,7 +5,7 @@ import { claimOf, factCheck } from "./factcheck.js";
 import { el } from "./ui.js";
 import * as W from "./writing.js";
 import { SOURCES, STYLES, cite, inText } from "./research.js";
-import { askAI, controls, setControls, listModels, detectContext } from "./ai.js";
+import { askAI, controls, setControls, listModels, detectContext, FREE, listFree } from "./ai.js";
 import { feedback } from "./mind.js";
 import { command, loadChat, saveChat } from "./acacia.js";
 import { settings as typing, setTyping } from "./typing.js";
@@ -39,7 +39,7 @@ function rangeOf(block, at, length) {
   return r;
 }
 
-export function assistant({ panel, getApi, getDoc, memory = null, tools = () => [], files, create, openLink, openFile, downloadFile, nextWord = async () => "" }) {
+export function assistant({ panel, getApi, getDoc, memory = null, tools = () => [], files, create, openLink, openFile, downloadFile, nextWord = async () => "", humanise = null }) {
   let page = null, problems = [], checkTimer = 0, idle = 0, chip = null, offer = "", tab = "ai", lastKey = "", results = [], answer = null, settings = false, history = loadChat(), busy = "", chat = { source: null }, styleName = "APA", badge = null, ghostTimer = 0, draft = "", runId = 0;
   // only paragraphs that changed are checked again, so long documents do not slow typing
   let checked = new Map();
@@ -298,7 +298,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     if (busy) return;
     busy = "Thinking…"; draw();
     const started = Date.now();
-    try { say({ role: "acacia", ...(await askAI(task, text, { instruction, context: api.text(), search: ["answer", "factcheck"].includes(task), signal: AbortSignal.timeout(controls.brain === "browser" ? 180000 : Math.max(10, +controls.budget || 10) * 1000) })), understood: task, looked: [picked ? "your selection" : "your document"], picked, ms: Date.now() - started }); }
+    try { say({ role: "acacia", ...(await askAI(task, text, { instruction, context: api.text(), search: ["answer", "factcheck"].includes(task), signal: AbortSignal.timeout(controls.brain === "browser" ? 180000 : controls.brain === "free" ? 60000 : Math.max(10, +controls.budget || 10) * 1000) })), understood: task, looked: [picked ? "your selection" : "your document"], picked, ms: Date.now() - started }); }
     catch (e) { say({ role: "acacia", text: e.name === "TimeoutError" ? "That took too long. Try a smaller piece." : e.message, failed: true }); }
     busy = ""; draw();
   }
@@ -310,12 +310,13 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     const box = (checked, label, onchange) => el("label", { className: "check" }, el("input", { type: "checkbox", checked, onchange: (e) => onchange(e.target.checked) }), label);
     return [el("h3", {}, "Controls"),
       field("Name", text("name", "text", "Acacia")),
-      field("Brain", choose("brain", [["builtin", "Built in (private, no key)"], ["browser", "Open model, runs in this browser"], ["local", "My local model (GGUF)"], ["own", "My own AI server"], ["gemini", "Gemini (this site's key)"]])),
+      field("Brain", choose("brain", [["builtin", "Built in (private, no key)"], ["browser", "Open model, runs in this browser"], ["free", "Free online models (your own free key)"], ["local", "My local model (GGUF)"], ["own", "My own AI server"], ["gemini", "Gemini (this site's key)"]])),
       ...(controls.brain === "browser" ? browserControls(field) : []),
+      ...(controls.brain === "free" ? freeControls(field) : []),
       ...(controls.brain === "local" ? localControls(field, text, box) : []),
       controls.brain === "own" && field("Server address", text("url", "url", "https://…")),
       (controls.brain === "own" || controls.brain === "gemini") && field(controls.brain === "own" ? "Server key (optional)" : "Access code", text("key", "password", "")),
-      el("p", { className: "dim" }, controls.brain === "browser" ? "The model runs on this device and your text is not sent to it over the internet. Research searches still send a few key words to Wikipedia and Crossref." : controls.brain === "local" ? "Your text goes only to the model on your computer. Research searches send a few key words to Wikipedia and Crossref." : controls.brain === "builtin" ? "I run on this device. I can check, tidy, summarise, search and build from what you give me, but I cannot write brand new prose." : "Your text is sent there only when you ask me for something."),
+      el("p", { className: "dim" }, controls.brain === "free" ? "What you ask about is sent to the service you choose, and to the next one you have a key for if it is busy. Free plans may keep or learn from it, so do not use them for anything private." : controls.brain === "browser" ? "The model runs on this device and your text is not sent to it over the internet. Research searches still send a few key words to Wikipedia and Crossref." : controls.brain === "local" ? "Your text goes only to the model on your computer. Research searches send a few key words to Wikipedia and Crossref." : controls.brain === "builtin" ? "I run on this device. I can check, tidy, summarise, search and build from what you give me, but I cannot write brand new prose." : "Your text is sent there only when you ask me for something."),
       field("Tone", choose("tone", ["natural", "formal", "friendly", "academic", "persuasive"].map((t) => [t, t]))),
       box(controls.learn, "Learn how I write (stays on this device)", (v) => setControls({ learn: v })),
       ...typingControls(field, box),
@@ -328,6 +329,23 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
       box(prefs.suggest, "Look up sources while I write", (v) => setPref("suggest", v)),
       el("button", { onclick: () => { W.forgetAll(); checked = new Map(); run(); draw(); } }, "Forget what you have learned"), " ",
       el("button", { className: "primary", onclick: () => { settings = false; draw(); } }, "Done")];
+  }
+  function freeControls(field) {
+    const id = FREE[controls.free] ? controls.free : "openrouter", s = FREE[id];
+    const which = el("select", { onchange: () => { setControls({ free: which.value }); draw(); } }, Object.entries(FREE).map(([k, v]) => el("option", { value: k, selected: k === id }, `${v.name}: ${v.about}${controls.freeKeys[k] ? " ✓" : ""}`)));
+    const model = controls.freeModels[id] || s.model;
+    const picker = el("select", { onchange: () => setControls({ freeModels: { ...controls.freeModels, [id]: picker.value } }) }, el("option", { value: model }, model));
+    const note = el("p", { className: "dim", role: "status" }, controls.freeKeys[id] ? "Key saved in this browser." : "Free to get, no card needed.");
+    const key = el("input", { type: "password", autocomplete: "off", value: controls.freeKeys[id] || "", placeholder: "Paste your free key", onchange: () => setControls({ freeKeys: { ...controls.freeKeys, [id]: key.value.trim() } }) });
+    const go = el("button", { className: "primary", onclick: async () => {
+      setControls({ freeKeys: { ...controls.freeKeys, [id]: key.value.trim() } });
+      if (!key.value.trim()) return (note.textContent = "Paste a key first.");
+      go.disabled = true; note.textContent = "Connecting…";
+      try { const ids = await listFree(id); picker.replaceChildren(...[...new Set([model, ...ids])].map((m) => el("option", { value: m, selected: m === model }, m))); note.textContent = `Connected. ${ids.length} models to choose from.`; }
+      catch (e) { note.textContent = e.message; }
+      go.disabled = false;
+    } }, "Connect");
+    return [field("Service", which), field("Key", key), el("p", {}, el("a", { href: s.keys, target: "_blank", rel: "noopener noreferrer" }, `Get a free ${s.name} key ↗`)), go, note, field("Model", picker)];
   }
   function localControls(field, text, box) {
     const picker = el("select", { "aria-label": "Model", onchange: () => setControls({ model: picker.value }) }, el("option", { value: controls.model }, controls.model || "Whatever is loaded"));
@@ -348,7 +366,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     const socket = el("input", { type: "url", placeholder: "wss://… (optional)", value: typing.socket, onchange: () => setTyping({ socket: /^wss:\/\/|^ws:\/\/(localhost|127\.)/.test(socket.value.trim()) ? socket.value.trim() : "" }) });
     const reader = controls.brain === "builtin"
       ? el("p", { className: "dim" }, "For very messy typing, choose an AI under Brain above: it can then read each line in context.")
-      : box(smartOn(controls.brain, typing.smart), controls.brain === "gemini" || controls.brain === "own" ? "Let my AI read messy lines (sends each line to it as you type)" : "Let my model read messy lines in context", (v) => setTyping({ smart: v }));
+      : box(smartOn(controls.brain, typing.smart), ["gemini", "own", "free"].includes(controls.brain) ? "Let my AI read messy lines (sends each line to it as you type)" : "Let my model read messy lines in context", (v) => setTyping({ smart: v }));
     const bold = el("select", { "aria-label": "How boldly to re-read", onchange: () => setTyping({ bold: bold.value }) }, [["careful", "Careful"], ["balanced", "Balanced"], ["bold", "Bold"]].map(([v, t]) => el("option", { value: v, selected: typing.bold === v }, t)));
     const pause = el("input", { type: "number", min: 400, max: 5000, step: 100, value: typing.pause, onchange: () => setTyping({ pause: Math.min(5000, Math.max(400, +pause.value || 1400)) }) });
     return [el("h3", {}, "Auto-correct"), field("Strength", level), reader,
@@ -370,7 +388,7 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
       field("My SearXNG search server", searx),
       field("Longest wait for an answer (seconds)", number("budget", 2, 120)),
       box(controls.verify, "Double-check model answers (slower)", (v) => setControls({ verify: v })),
-      controls.brain === "own" || controls.brain === "gemini" ? box(controls.shareMemory, "Let this remote AI see text from my other files and notes", (v) => setControls({ shareMemory: v })) : null];
+      ["gemini", "own", "free"].includes(controls.brain) ? box(controls.shareMemory, "Let this remote AI see text from my other files and notes", (v) => setControls({ shareMemory: v })) : null];
   }
   function message(m) {
     if (m.role === "you") return el("div", { className: "mine" }, m.text);
@@ -396,9 +414,9 @@ export function assistant({ panel, getApi, getDoc, memory = null, tools = () => 
     const go = (task) => () => (getApi() ? ai(getApi(), task, q.value) : converse(q.value || task));
     const log = el("div", { className: "log", "aria-live": "polite" }, history.length ? history.map(message) : el("p", { className: "dim" }, `Hello. I can answer questions about your files and the web, and build slides, reports, sheets and charts from your figures.`), busy ? el("p", { className: "dim busy" }, busy) : null);
     queueMicrotask(() => (log.scrollTop = log.scrollHeight));
-    return [el("div", { className: "who" }, el("b", {}, controls.name), el("span", { className: "dim" }, { builtin: "built-in brain", browser: "open model in this browser", local: controls.model || "your model", own: "your AI", gemini: "Gemini" }[controls.brain]), history.length ? el("button", { onclick: () => { history = []; chat.source = null; saveChat(history); draw(); } }, "New chat") : null, el("button", { onclick: () => { settings = true; draw(); } }, "Controls")),
+    return [el("div", { className: "who" }, el("b", {}, controls.name), el("span", { className: "dim" }, { builtin: "built-in brain", browser: "open model in this browser", free: FREE[controls.free]?.name || "free model", local: controls.model || "your model", own: "your AI", gemini: "Gemini" }[controls.brain]), history.length ? el("button", { onclick: () => { history = []; chat.source = null; saveChat(history); draw(); } }, "New chat") : null, el("button", { onclick: () => { settings = true; draw(); } }, "Controls")),
       log,
-      el("div", { className: "composer" }, el("div", { className: "chips" }, ...[["improve", "Improve"], ["humanize", "Humanise"], ["shorten", "Shorten"], ["summarize", "Summarise"], ["explain", "Explain this"], ["expand", "Expand"], ["continue", "Continue"], ["critique", "Critique"], ["factcheck", "Find sources"]].map(([t, n]) => el("button", { onclick: go(t) }, n))),
+      el("div", { className: "composer" }, el("div", { className: "chips" }, ...[["improve", "Improve"], ["humanize", "Humanise and AI check"], ["shorten", "Shorten"], ["summarize", "Summarise"], ["explain", "Explain this"], ["expand", "Expand"], ["continue", "Continue"], ["critique", "Critique"], ["factcheck", "Find sources"]].map(([t, n]) => el("button", { onclick: t === "humanize" && humanise && getApi() ? humanise : go(t) }, n))),
         q, el("button", { className: "primary", onclick: () => converse(q.value) }, "Ask"))];
   }
 

@@ -1,0 +1,5 @@
+aisigns.txt holds the weights of a small statistical model: words and word pairs, and how strongly each
+one points towards AI writing. It contains no text from the sources below. It was trained by this project on
+"multi_domain_ai_human_text" (https://huggingface.co/datasets/acmc/multi_domain_ai_human_text), used under
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), a collection built from RAID and other corpora.
+Changes: the texts were sampled, shortened and reduced to weights.

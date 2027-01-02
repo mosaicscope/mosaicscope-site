@@ -4,6 +4,7 @@ import { onTopic } from "./research.js";
 import * as W from "./writing.js";
 import { SOURCES } from "./research.js";
 import { answerFrom, digest } from "./read.js";
+import { polish } from "./human.js";
 
 const STOP = new Set("the a an and or but of to in on for with is are was were be been it this that these those as at by from what who when where why how does do did can could would should".split(" "));
 export const terms = (t) => W.wordsOf(t.toLowerCase()).filter((w) => w.length > 2 && !STOP.has(w));
@@ -59,7 +60,7 @@ export async function think(task, text, { instruction = "", search = SOURCES, co
   }
   if (task === "grammar") return out(W.fixAll(text));
   if (task === "improve") return out(W.concise(W.fixAll(text)));
-  if (task === "humanize") return out(W.humanize(text));
+  if (task === "humanize") return out(polish(text));
   if (task === "formal") return out(W.formalize(text));
   if (task === "casual") return out(W.humanize(text));
   if (task === "shorten") return out(shorten(text));
