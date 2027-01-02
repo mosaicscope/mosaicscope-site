@@ -8,6 +8,7 @@ import { newCode, cleanCode, keys, api, sync, seal, unseal } from "./cloud.js";
 import { sanitize } from "./sanitize.js";
 import { esc } from "./ooxml.js";
 import { mountWrite } from "./write.js";
+import { withoutWordings } from "./write-extras.js";
 import { mountSheets } from "./sheets.js";
 import { mountSlides, newSlide, slideNode, THEMES } from "./slides.js";
 import { mountCalendar } from "./calendar.js";
@@ -110,7 +111,7 @@ function scrubDoc() {
   changed();
   show("Scrubbed", [el("p", {}, removed ? `Removed or replaced ${removed} things: hidden characters, chat leftovers, stray symbols and typographic tells.` : "Nothing to remove."),
     el("p", { className: "dim" }, "The old text is still in Version history until you destroy it. No tool can promise what an AI detector will say."),
-    removed ? el("button", { onclick: () => { current.versions = []; changed(); $("dialog").close(); say("Old versions destroyed"); } }, "Destroy old versions too") : null]);
+    removed ? el("button", { onclick: () => { current.versions = []; current.cuttings = []; changed(); $("dialog").close(); say("Old versions destroyed"); } }, "Destroy old versions too") : null]);
 }
 
 /* ---------- move to another device ---------- */
@@ -390,11 +391,13 @@ function cloudDialog() {
 }
 
 /* ---------- sharing and live editing ---------- */
+// a shared copy holds the words you chose, not the spare wordings behind them
+const sharedCopy = () => { const d = plain(); if (d.type !== "write") return d; const box = el("div"); box.innerHTML = sanitize(d.data.html); return { ...d, data: { ...d.data, html: withoutWordings(box).innerHTML } }; };
 const plain = () => (editor?.sync?.(), { type: current.type, title: current.title, data: current.data });
 async function share() {
   if (!savedCode()) return show("Sharing needs the cloud", "Sign in with the ☁ Cloud button first.");
   const link = roomLink(), k = await cloudKeys();
-  const res = await fetch("/api/office-share", { method: "POST", headers: { Authorization: "Bearer " + k.token, "Content-Type": "application/json" }, body: JSON.stringify({ blob: await seal(await importKey(link.key), plain()) }) });
+  const res = await fetch("/api/office-share", { method: "POST", headers: { Authorization: "Bearer " + k.token, "Content-Type": "application/json" }, body: JSON.stringify({ blob: await seal(await importKey(link.key), sharedCopy()) }) });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(out.error || "Sharing is not available here.");
   linkDialog("Share a copy", `${location.origin}${location.pathname}#s=${out.id}.${link.key}`, "Anyone with this link can read a copy of the file as it is now, for 90 days.");
@@ -518,7 +521,7 @@ async function home() {
       el("button", { onclick: () => create(d.type, d.title + " copy", structuredClone(d.data)).catch(fail) }, "Copy"), " ",
       el("button", { onclick: async () => {
         if (!(await ask(`Delete “${d.title}”?`, [], "Delete"))) return;
-        if (d.rev) await store.put({ ...d, deleted: true, dirty: true, data: null, versions: [] });
+        if (d.rev) await store.put({ ...d, deleted: true, dirty: true, data: null, versions: [], cuttings: [] });
         else await store.remove(d.id);
         clearTimeout(pending.get(d.id));
         await memory.forget("doc:" + d.id).catch(() => {});

@@ -4,6 +4,7 @@ import { evaluator, format, addr, parseAddr, colName, shiftFormula, moveFormula,
 import { toXlsx } from "./ooxml.js";
 import { pivot, ruleStyle, inRange, runMacro } from "./sheetx.js";
 import { show } from "./tools.js";
+import { sheetExtras } from "./sheet-extras.js";
 
 const MAX_R = 2000, MAX_C = 52;
 
@@ -416,6 +417,7 @@ export function mountSheets({ doc, view, ribbon, changed }) {
     commit();
     if (errors.length) show("Macro finished with problems", errors.join("\n"));
   }
+  const extras = sheetExtras({ getBook: () => book, range, current: () => addr(cur.c, cur.r), set, commit, getCells: () => tds, scroll: (td) => td.scrollIntoView({ block: "nearest", inline: "nearest" }) });
   const api = {
     type: "sheet",
     text: () => Object.values(sheet().cells).map((c) => c.v).join("\n"),
@@ -433,6 +435,7 @@ export function mountSheets({ doc, view, ribbon, changed }) {
       commit();
     },
     tools: [
+      ...extras.tools,
       ["Cells", "Merge cells", merge], ["Cells", "Unmerge cells", () => unmerge()],
       ["Conditional formatting", "Highlight: greater than", () => rule(">", "Greater than")], ["Conditional formatting", "Highlight: less than", () => rule("<", "Less than")], ["Conditional formatting", "Highlight: equal to", () => rule("=", "Equal to")], ["Conditional formatting", "Highlight: between", () => rule("between", "Between")], ["Conditional formatting", "Highlight: text contains", () => rule("contains", "Contains")], ["Conditional formatting", "Highlight: duplicates", () => rule("duplicate", "Duplicates")], ["Conditional formatting", "Highlight: above average", () => rule("above", "Above average")], ["Conditional formatting", "Colour scale", () => rule("scale", "Colour scale")], ["Conditional formatting", "Data bars", () => rule("bars", "Data bars")], ["Conditional formatting", "Clear all rules", () => { sheet().rules = []; commit(); }],
       ["Data", "Pivot table", makePivot], ["Data", "Macros", macro],
@@ -454,10 +457,11 @@ export function mountSheets({ doc, view, ribbon, changed }) {
     group(pick("Rows and columns", [["", "Rows/Cols…"], ["ir", "Insert rows above"], ["ic", "Insert columns left"], ["dr", "Delete rows"], ["dc", "Delete columns"]], (v) => v && reshape(v[1], v[0] === "i" ? 1 : -1)),
       btn("A→Z", "Sort ascending", () => sort(1)), btn("Z→A", "Sort descending", () => sort(-1))),
     group(pick("Insert chart", [["", "Chart…"], ["bar", "Column chart"], ["line", "Line chart"], ["pie", "Pie chart"]], (v) => v && addChart(v)),
+      pick("Extras", [["", "Extras…"], ...extras.menu.map(([k, name]) => [k, name])], (v) => extras.menu.find(([k]) => k === v)?.[2]()),
       pick("Download", [["", "Download…"], ["xlsx", "Excel (.xlsx)"], ["csv", "CSV (this sheet)"]], (v) => v && exportAs(v))),
   );
   view.append(el("div", { className: "fx" }, ref, bar), wrap, tabs, el("datalist", { id: "functions" }, FUNCTION_NAMES.map((n) => el("option", { value: `=${n}(` }))));
   build();
   wrap.focus();
-  return { api, destroy: finish, refresh: () => { if (editing) return; book = doc.data; book.active = Math.min(book.active || 0, book.sheets.length - 1); value = evaluator(book); const keep = [{ ...cur }, { ...anchor }]; build(); [cur, anchor] = keep; paint(); } };
+  return { api, destroy: () => { extras.destroy(); finish(); }, refresh: () => { if (editing) return; book = doc.data; book.active = Math.min(book.active || 0, book.sheets.length - 1); value = evaluator(book); const keep = [{ ...cur }, { ...anchor }]; build(); [cur, anchor] = keep; paint(); } };
 }

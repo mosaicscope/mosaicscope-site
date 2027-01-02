@@ -41,6 +41,19 @@ It looks in the open file, then its memory of your files (chunked, in this brows
 
 Orders run as background jobs, one after another, while you keep typing. `grocery list from all my recipes` reads every file with an ingredients list, adds up the amounts and groups them by aisle.
 
+## Extras
+In the "Extras…" menu of each ribbon, and under Extras in Tools.
+
+- **Live numbers** (Write): figures in a sentence that work each other out, using the Sheets formula engine. Drag one sideways, or click to edit. Downloads get the plain figure.
+- **Another wording** (Write): up to eight versions of the same words in one place. Downloads, copied text and "Share a copy" carry only the one showing; sync, live editing and "Send just this file" carry them all.
+- **Cuttings** (Write): selections of 20 characters or more that you delete or type over, newest 40. Kept on this device beside the version history, never synced or shared. "Destroy old versions too" in Scrub clears them.
+- **Rhythm** (Write): a bar for each sentence, and a warning about runs of the same length.
+- **Odds** (Sheets): `=ABOUT(low, high)` is a guess that lands between the two eight times in ten. It counts as the midpoint until you ask for the odds, which run the sheet up to 4,000 times. Excel files get `AVERAGE(low, high)`, the same midpoint.
+- **Try a number** (Sheets): see what a change would do before keeping it.
+- **Listen to the numbers** (Sheets): high notes for big numbers, low for small.
+- **Pace line** (Slides): shares your minutes across the slides by the length of the notes, shows a thin line while presenting (T for the clock), then planned against actual.
+- **From the back row** (Slides): blur, glare and colour-blind views, and text under size 18. An approximation, not an eye test.
+
 ## Mail
 Opens `.eml` and `.mbox`, shows messages as plain text, and writes replies with spell check and auto-correct. "Send with my mail app" hands the draft to your own mail program; long ones download as `.eml`. It does not connect to a mail server, so new mail does not arrive by itself.
 

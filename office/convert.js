@@ -2,6 +2,7 @@
 import { toDocx, toXlsx, toPptx, esc } from "./ooxml.js";
 import { zip } from "./zip.js";
 import { sanitize } from "./sanitize.js";
+import { finished } from "./write-extras.js";
 import { evaluator } from "./formula.js";
 
 export const TARGETS = {
@@ -24,7 +25,7 @@ function grid(book, sheet, i) {
 }
 // everything becomes simple HTML first
 export function asHtml(type, data) {
-  if (type === "write") return sanitize(data.html);
+  if (type === "write") { const box = document.createElement("div"); box.innerHTML = sanitize(data.html); return finished(box); }
   if (type === "sheet") return data.sheets.map((s, i) => { const rows = grid(data, s, i), wide = Math.max(0, ...rows.map((r) => r.length)); return `<h2>${esc(s.name)}</h2><table><tbody>${rows.map((r) => `<tr>${Array.from({ length: wide }, (_, c) => `<td>${esc(r[c] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`; }).join("");
   return data.slides.map((s, i) => { const texts = s.els.filter((e) => e.text).map((e) => e.text); return `<h2>${esc(texts[0]?.split("\n")[0] || "Slide " + (i + 1))}</h2>` + texts.join("\n").split("\n").slice(1).map((l) => `<p>${esc(l)}</p>`).join("") + (s.notes ? `<p><i>${esc(s.notes)}</i></p>` : ""); }).join("");
 }
