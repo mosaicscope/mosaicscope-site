@@ -84,7 +84,8 @@
 
       <!-- FILTERS -->
       <div id="panelFiltersTool" class="tool-body hidden">
-        <div class="tabs" role="tablist" aria-label="Filters or colour looks">
+        <div class="tabs" role="tablist" aria-label="Presets, filters or colour looks">
+          <button type="button" id="tabPresets" role="tab" aria-selected="false" aria-controls="panelPresets" tabindex="-1">Presets</button>
           <button type="button" id="tabFilters" role="tab" aria-selected="true" aria-controls="panelFilters">Filters</button>
           <button type="button" id="tabLuts" role="tab" aria-selected="false" aria-controls="panelLuts" tabindex="-1">Colour looks</button>
         </div>
@@ -106,6 +107,23 @@
           </div>
           <div class="line"><span id="filterCount" class="hint" role="status"></span><button type="button" id="btnInspire" class="btn small">Surprise me</button></div>
           <div id="filterGridContainer" class="thumbs"></div>
+        </div>
+        <div id="panelPresets" role="tabpanel" aria-labelledby="tabPresets" class="hidden">
+          <p class="hint">Start from a finished edit, then read what it changed and make it yours.</p>
+          <div id="presetActive" class="active-box hidden">
+            <div class="line"><strong id="presetName"></strong><button type="button" id="presetRemove" class="btn small">Remove</button></div>
+            <div class="ctl">
+              <div class="ctl-top"><label for="slider-presetAmount">Amount</label><span class="val"><span id="val-presetAmount">100%</span></span></div>
+              <input type="range" id="slider-presetAmount" class="slider" min="0" max="130" step="1" value="100" />
+            </div>
+            <details class="preset-learn" open><summary>What this does</summary><p id="presetLesson" class="hint"></p><ul id="presetChanges" class="preset-changes"></ul><button type="button" id="presetTune" class="btn small">Show me these sliders</button></details>
+          </div>
+          <div class="pair">
+            <label class="fld">Technique <select id="presetGroup" class="field"></select></label>
+            <label class="fld">Search <input type="search" id="presetSearch" class="field" autocomplete="off" /></label>
+          </div>
+          <p id="presetCount" class="hint" role="status"></p>
+          <div id="presetGrid" class="thumbs"></div>
         </div>
         <div id="panelLuts" role="tabpanel" aria-labelledby="tabLuts" class="hidden">
           <p class="hint">A colour look changes the mood of the whole photo. It works together with a filter.</p>
@@ -934,6 +952,7 @@
   <!-- ===================================================================== -->
   <script src="prosliders.js"></script>
   <script src="curves.js"></script>
+  <script src="presets500.js"></script>
   <script src="character.js"></script>
   <script src="scene3d.js"></script>
   <script src="muscles.js"></script>
@@ -6137,7 +6156,9 @@
         const keep = ['activeFilterCategory', 'activeFilterVariant', 'filterIntensity', 'filterParam2', 'activeLutId', 'splitCompare', 'holdOriginal', 'showMaskOverlay', 'global'].map(k => [k, state[k]]);
         const lut = b.dataset.lut && state.luts.find(l => l.id === b.dataset.lut);
         Object.assign(state, { splitCompare: false, holdOriginal: false, showMaskOverlay: false, filterIntensity: 100, filterParam2: 50 });
-        if (lut) { state.activeFilterCategory = -1; state.activeLutId = lut.id; state.global = { ...state.global, lutIntensity: 100 }; uploadLUTToGPU(lut); }
+        const pre = b.dataset.preset;
+        if (pre) { state.global = window.StudioPhotoPresets.make(pre, 100, defaultGlobalParams(), state.global); syncToneCurveToGPU(); }
+        else if (lut) { state.activeFilterCategory = -1; state.activeLutId = lut.id; state.global = { ...state.global, lutIntensity: 100 }; uploadLUTToGPU(lut); }
         else { state.activeFilterCategory = +b.dataset.cat; state.activeFilterVariant = +b.dataset.variant; }
         const px = new Uint8ClampedArray(THUMB_W * THUMB_H * 4);
         gl.bindFramebuffer(gl.FRAMEBUFFER, thumbTarget);
@@ -6146,6 +6167,7 @@
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         keep.forEach(([k, v]) => { state[k] = v; });
         if (lut) uploadLUTToGPU(state.luts.find(l => l.id === state.activeLutId) || state.luts[0]);
+        if (pre) syncToneCurveToGPU();
         const img = new ImageData(THUMB_W, THUMB_H), rowBytes = THUMB_W * 4;
         for (let y = 0; y < THUMB_H; y++) img.data.set(px.subarray((THUMB_H - 1 - y) * rowBytes, (THUMB_H - y) * rowBytes), y * rowBytes);
         for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
@@ -6248,7 +6270,7 @@
       });
 
       function switchLeftTab(tab) {
-        [['luts', 'panelLuts', 'tabLuts'], ['filters', 'panelFilters', 'tabFilters']].forEach(([t, panel, btn]) => {
+        [['presets', 'panelPresets', 'tabPresets'], ['luts', 'panelLuts', 'tabLuts'], ['filters', 'panelFilters', 'tabFilters']].forEach(([t, panel, btn]) => {
           const on = t === tab, b = document.getElementById(btn);
           document.getElementById(panel).classList.toggle('hidden', !on);
           b.setAttribute('aria-selected', on);
@@ -6258,6 +6280,65 @@
       }
       document.getElementById('tabFilters').addEventListener('click', () => switchLeftTab('filters'));
       document.getElementById('tabLuts').addEventListener('click', () => switchLeftTab('luts'));
+
+      /* 500 presets that teach as they go (presets500.js) */
+      const PP = window.StudioPhotoPresets;
+      let preset = null;   // { id, before: the settings as they were }
+      const presetGroup = document.getElementById('presetGroup'), presetSearch = document.getElementById('presetSearch'), presetAmount = document.getElementById('slider-presetAmount');
+      const showGlobal = () => {
+        syncToneCurveToGPU(); document.getElementById('toneCurveCanvas')._redraw(); syncSlidersToActiveTarget(); render(); redrawPreviews(); commitSoon();
+      };
+      function presetBox() {
+        const p = preset && PP.byId.get(preset.id);
+        document.getElementById('presetActive').classList.toggle('hidden', !p);
+        document.querySelectorAll('#presetGrid .thumb').forEach(b => b.setAttribute('aria-pressed', !!p && b.dataset.preset === p.id));
+        if (!p) return;
+        document.getElementById('presetName').textContent = p.name;
+        document.getElementById('val-presetAmount').textContent = presetAmount.value + '%';
+        document.getElementById('presetLesson').textContent = p.lesson + ' ' + p.why + ' ' + p.how;
+        document.getElementById('presetChanges').replaceChildren(...PP.changes(p, +presetAmount.value).map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+      }
+      function usePreset(id) {
+        // Trying one preset after another still goes back to your own settings
+        const before = preset ? preset.before : JSON.parse(JSON.stringify(state.global));
+        preset = { id, before };
+        state.selectedMaskId = null;
+        state.global = PP.make(id, +presetAmount.value, defaultGlobalParams(), before);
+        presetBox(); showGlobal();
+      }
+      function renderPresets() {
+        const grid = document.getElementById('presetGrid'), q = presetSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean), g = presetGroup.value;
+        grid.textContent = '';
+        const list = PP.ALL.filter(p => (g === '' || String(p.g) === g) && q.every(w => (p.name + ' ' + p.group + ' ' + p.why).toLowerCase().includes(w)));
+        list.forEach(p => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'thumb'; b.dataset.preset = p.id; b.title = p.group + ': ' + p.why;
+          const pic = document.createElement('canvas'), name = document.createElement('span');
+          pic.width = THUMB_W; pic.height = THUMB_H; name.textContent = p.name;
+          b.append(pic, name);
+          b.addEventListener('click', () => usePreset(p.id));
+          grid.append(b);
+          watchPreview(b);
+        });
+        document.getElementById('presetCount').textContent = list.length ? list.length + ' presets' : 'No preset matches. Try another word.';
+        presetBox();
+      }
+      [['', 'Every technique (' + PP.ALL.length + ')'], ...PP.GROUPS.map((g, i) => [i, g.name])].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; presetGroup.append(o); });
+      presetGroup.value = '0';
+      presetGroup.addEventListener('change', renderPresets);
+      presetSearch.addEventListener('input', () => { if (presetSearch.value && presetGroup.value !== '') presetGroup.value = ''; renderPresets(); });
+      presetAmount.addEventListener('input', () => { if (preset) usePreset(preset.id); });
+      document.getElementById('presetRemove').addEventListener('click', () => { if (!preset) return; state.global = preset.before; preset = null; presetBox(); showGlobal(); presetGroup.focus(); });
+      document.getElementById('presetTune').addEventListener('click', () => { setTool('adjust'); });
+      // Lets tools/check-presets.mjs draw each preset on a photo of its choosing
+      window.studioPresetShot = (id) => {
+        const c = document.createElement('canvas'); c.width = THUMB_W; c.height = THUMB_H;
+        drawPreview({ dataset: { preset: id }, firstElementChild: c });
+        return c.getContext('2d').getImageData(0, 0, THUMB_W, THUMB_H);
+      };
+      window.studioPresetShot.load = (source) => uploadSourceImage(source, 'test');
+      renderPresets();
+      document.getElementById('tabPresets').addEventListener('click', () => switchLeftTab('presets'));
 
       // Mask Creation & Controls
       document.getElementById('btnAddBrushMask').addEventListener('click', () => addMask('brush'));
@@ -6340,6 +6421,7 @@
       });
 
       document.getElementById('btnResetAll').addEventListener('click', () => {
+        if (preset) { preset = null; presetBox(); }
         state.global = defaultGlobalParams();
         state.masks = [];
         state.selectedMaskId = null;
@@ -6589,9 +6671,10 @@
       // Left and right arrows move between tabs
       document.querySelector('#panelFiltersTool .tabs').addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        const to = document.activeElement.id === 'tabFilters' ? 'luts' : 'filters';
-        switchLeftTab(to);
-        document.getElementById(to === 'luts' ? 'tabLuts' : 'tabFilters').focus();
+        const order = ['presets', 'filters', 'luts'], ids = ['tabPresets', 'tabFilters', 'tabLuts'];
+        const i = (Math.max(0, ids.indexOf(document.activeElement.id)) + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
+        switchLeftTab(order[i]);
+        document.getElementById(ids[i]).focus();
       });
 
       /* -------------------------------------------------------------------
@@ -6647,6 +6730,7 @@
         const d = JSON.parse(snap.text), glowChanged = snap.glow !== current.glow;
         closeTextEditor();
         state.global = d.global;
+        if (preset) { preset = null; presetBox(); }
         state.activeFilterCategory = d.cat; state.activeFilterVariant = d.variant;
         state.filterIntensity = d.amount; state.filterParam2 = d.p2;
         state.activeLutId = d.lut;
