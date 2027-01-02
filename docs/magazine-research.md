@@ -1,7 +1,7 @@
 # Magazine design research behind the Studio layouts and effects
 
 What was read before drawing the layouts, what was taken from it, and where the record is thin.
-All 500 layouts and 200 effects are original work. No real cover, page, masthead, name or picture is copied.
+All layouts and the 200 effects are original work. No real cover, page, masthead, name or picture is copied.
 
 ## What makes the celebrated ones work
 
@@ -36,9 +36,10 @@ The judging bodies (ASME, SPD) name image and copy quality, significance and new
 
 ## How "no two alike" is checked
 
-`node tools/check-magazine.mjs` (with the site served locally) turns each page into layers (picture, large type, small type, shapes, ground) and fails if any new layout overlaps another, new or old, by more than 0.70.
-It also fails on lost or unreadably small headline words, text on text, text off the page, a repeated name, or two effects that render nearly the same.
-This catches structural near-copies. It cannot judge taste, so look at the contact sheets too: `--sheets=DIR`.
+`node tools/check-magazine.mjs` (with the site served locally, about a minute and a half) draws every layout for real and turns it into four soft layers: picture, large type, small type and drawing. Two pages are compared after being slid a little and mirrored, so "the same but flipped" counts as the same. Covers are compared with covers, inside pages with inside pages.
+A pair above 0.80 fails unless it is listed in `tools/magazine-seen.json`, which holds the pairs someone looked at side by side and judged to be two ideas.
+It also fails on lost or unreadably small headline words in any topic, text on text, text off the page, a repeated name, or two effects that render nearly the same.
+The measure sees where things sit, not what they mean. It cannot judge taste, so look at the contact sheets too: `--sheets=DIR`.
 
 ## Second round: pulp magazines of Australia, New Zealand and India (January 2027)
 
@@ -61,3 +62,11 @@ This catches structural near-copies. It cannot judge taste, so look at the conta
 
 ### What was made from it
 The 1,000 layouts in `studio/maglayouts-more.js` are original. `tools/compose-layouts.mjs` composes them from page-building rules (picture arrangements, ornaments, palettes and type drawn from the notes above) and keeps only those that pass its fit and look-alike tests. They were not drawn one by one by hand. No cover, masthead or picture was copied.
+
+Most of them turned out to repeat one another once compared properly, and were taken out in the third round.
+
+## Third round: repeats out, 500 couture covers in (January 2027)
+
+- **Taken out.** Layouts with the same picture arrangement and the same reading order, only moved, mirrored, recoloured or reworded, were retired. `studio/magretired.js` lists each one against the layout that stayed, so saved magazines and themes that name a retired layout still open.
+- **Put in.** `studio/magcouture-1.js` to `-5.js` hold 500 covers in 25 chapters of 20, drawn with the small kit in `studio/magcouture.js`. Each was written by hand from its own idea (a zip that opens on the picture, a hopscotch grid, a tap that pours the sea), not composed from rules, and each carries its own colours and type.
+- **No source was copied.** The ideas come from the subjects themselves: tailoring, fastenings, folds, lenses, runways, beauty, jewels, shoes, hats, still life, stage, rooms, post, textiles, gardens, animals, sky, optics, movement, sculpture, time, surrealism, silence and printing. This round did no new source research.

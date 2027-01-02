@@ -1409,7 +1409,7 @@ Firecracker Scarlet|67|053663ebe8e8e85c44e43596|Rozha One|Crimson Pro|none|doubl
 `;
   const list = ROWS.trim().split('\n').map(r => {
     const [name, cat, c, head, body, texture, frame, photo, effect, caps, align, scale, track, format] = r.split('|');
-    return { name, cat: CATS[+cat], colors: [0, 6, 12, 18].map(i => '#' + c.slice(i, i + 6)), head, body, texture, frame, photo, effect, caps: +caps, align, scale: +scale, track: +track, format };
+    return { name, cat: CATS[+cat], colors: [0, 6, 12, 18].map(i => '#' + c.slice(i, i + 6)), head, body, texture, frame, photo, effect, caps: +caps, align, scale: +scale, track: +track, format: format && window.StudioMagazineRetired.live(format) };
   });
   return { CATS, GROUPS, NOTES, list };
 })();

@@ -21,7 +21,7 @@ Modernist curve: bg p; s 0 0 100 40 b half a90; p 12 20 76 48 a; M 6 72 88 16 k 
 Picture sequence: p 0 0 33 30 m; p 33.5 0 33 30 m; p 67 0 33 30 m; H 6 34 88 14 11 a; J 6 52 43 41 1; p 51 52 43 41 ; Z
 Curve feature: s 50 -14 66 46 a circ; H 6 40 34 30 11 i; p 46 36 48 58 a; J 6 74 34 20 1; O 58 8 36 8 2.4 p r; Z
 Colour of the year: s 0 0 100 46 b; H 8 8 84 20 14 p c; D 20 30 60 10 3.2 p c; p 20 38 60 30 r; J 8 72 40 21 1; J 52 72 40 21 1; Z
-Short fiction art: p 0 0 55 100 d; K 61 12 33 3 2.2 a; H 61 17 33 24 9 i; J 61 44 33 49 1; Z
+-
 Beach report: p 0 0 100 50 ; s -10 46 120 14 p hill; H 6 60 50 12 9 b; J 6 75 27 18 1; J 36.5 75 27 18 1; p 67 60 27 33 r; Z
 Music of the hills: p 6 6 40 28 o; H 50 8 44 22 10 a; J 6 40 27 53 1; J 36.5 40 27 53 1; p 67 40 27 26 ; Q 67 70 27 22 4 b; Z
 Tropical table: bg p; p 50 5 45 32 o; p 5 30 45 32 o; p 50 55 45 32 o; H 5 6 40 18 9 b; J 5 66 40 27 1; J 55 40 40 12 1; Z
@@ -48,12 +48,12 @@ Caricature head: bg p; s 24 16 52 36.7 a circ; p 27 18 46 32.4 o; p 36 50 28 30 
 Dense weekly: H 5 4 90 10 9 i; J 5 17 21 76 1; J 28 17 21 76 1; J 51 17 21 40 1; p 51 60 44 33 m; J 74 17 21 40 1; Z
 Satire column: p 6 6 36 50 a; Q 6 60 36 30 4.6 a; H 46 6 48 20 10 i; J 46 30 48 63 2; Z
 Ornament quote: s 20 8 60 0.6 a; s 20 66 60 0.6 a; Q 14 14 72 46 8 a c; Y 30 70 40 4 2.6 i c; p 38 78 24 16 o; Z
-Theatre review: p 0 0 100 44 d; s 42 40 16 8 b diamond; H 6 52 88 12 10 a c; J 10 68 38 25 1; J 52 68 38 25 1; Z
+-
 Race results: H 6 5 88 8 7 b; s 6 16 88 6 i; K 8 17.5 84 3.6 3 p; J 6 25 60 68 2; p 69 25 25 20 m; p 69 48 25 20 m; p 69 71 25 22 m; Z
 Café conversation: p 6 5 88 34 r; H 6 43 40 24 9 a; s 50 43 0.4 50 i; J 54 43 40 50 1; J 6 70 40 23 1; Z
 Portrait gallery: H 6 4 88 9 8 i c; p 10 17 22 30 o b; p 39 17 22 30 o b; p 68 17 22 30 o b; p 24 55 22 30 o b; p 54 55 22 30 o b; O 10 48 22 6 2.2 a c; O 39 48 22 6 2.2 a c; O 68 48 22 6 2.2 a c; O 24 86 22 6 2.2 a c; O 54 86 22 6 2.2 a c
 Blue page: bg b; H 8 6 60 26 13 p; J 8 36 40 56 1; p 54 44 40 48 a; Z
-Serial strip: p 5 5 43 27 b; p 52 5 43 27 b; p 5 34 43 27 b; p 52 34 43 27 b; H 5 66 40 24 9 a; J 50 66 45 27 1; Z
+-
 Curtain fall: bg k; s 0 0 100 20 a hill; H 10 30 80 20 14 b c; J 25 54 50 28 1; Y 20 88 60 4 2.4 p c
 `);
 
@@ -131,10 +131,10 @@ High valley: p 0 0 100 55 ; s 0 55 100 8 a; K 6 57 88 4 3.4 p; H 6 67 40 22 9 i;
 Fret margin: s 0 0 6 16 a; s 6 16 6 16 a; s 0 32 6 16 a; s 6 48 6 16 a; s 0 64 6 16 a; s 6 80 6 16 a; H 18 6 76 14 10 i; p 18 24 76 36 ; J 18 64 36 29 1; J 58 64 36 29 1
 Mural feature: p 40 0 60 70 d; s 0 70 100 4 b; H 6 6 30 40 12 i; J 6 78 43 15 1; J 51 78 43 15 1
 Seeds and grain: p 8 8 24 17 o; p 38 8 24 17 o; p 68 8 24 17 o; p 8 30 24 17 o; p 38 30 24 17 o; p 68 30 24 17 o; H 6 52 88 10 8 i c; J 6 66 88 27 3; Z
-Voice from the mine: bg k; p 0 0 60 100 m; Q 64 12 32 46 6 b; J 64 62 32 31 1
+-
 Path of stones: H 6 5 40 20 10 b; p 50 5 44 22 r; J 6 30 40 22 1; p 6 56 44 22 r; J 54 34 40 22 1; p 50 62 44 22 r; J 6 82 40 11 1; Z
 Festival of masks: bg a; p 10 6 38 40 o d; p 52 6 38 40 o d; H 8 50 84 16 13 p c; J 14 70 34 23 1; J 52 70 34 23 1
-Cartographer: s 8 8 84 62 b; p 12 11 76 56 f; H 8 74 40 18 9 a; J 52 74 40 19 1; N 78 2 16 8 i N; Z
+-
 Last band: bg p; s 0 40 100 20 a; H 8 44 84 12 10 p c; J 20 66 60 26 2; p 40 12 20 22 a
 `);
 })();

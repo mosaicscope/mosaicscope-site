@@ -6,6 +6,9 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
+// Many of the layouts this wrote were later retired as repeats and edited out of the file by hand (studio/magretired.js).
+// Running it again would bring every one of them back.
+if (!process.argv.includes('--force')) { console.log('Not run: this would overwrite studio/maglayouts-more.js and bring back the repeats taken out in January 2027. Pass --force if that is what you want.'); process.exit(1); }
 const here = (f) => new globalThis.URL(f, import.meta.url).pathname;
 const OUT = here('../studio/maglayouts-more.js');
 

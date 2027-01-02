@@ -10,6 +10,7 @@ window.StudioMagazine = function (api) {
   window.StudioMagazineFormats(D);
   window.StudioMagazineWorlds(D);
   window.StudioMagazineLayouts.register(D);
+  window.StudioCouture.register(D);
   const ART = window.StudioMagazineArt;
   window.StudioMagazineOverlays.register(ART);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), copy = (o) => JSON.parse(JSON.stringify(o));
@@ -49,6 +50,8 @@ window.StudioMagazine = function (api) {
     const m = mag(), g = m.words, p = pg || page();
     let s = it.text !== undefined ? it.text : it.key === 'folio' ? String(m.pages.indexOf(p) + 1) : it.key in g ? g[it.key] : (p && p.words[it.key]) || '';
     s = s.replace(/\{page\}/g, m.pages.indexOf(p) + 1).replace(/\{masthead\}/g, g.masthead);
+    // {m2} is the second letter of the magazine's name, {h2} the second word of the headline, {m} and {h} all of it
+    if (s.includes('{')) s = s.replace(/\{([mh])(\d*)\}/g, (_, k, n) => { const from = k === 'm' ? g.masthead || '' : (p && p.words.headline || '').replace(/\n/g, ' '); if (!n) return from; const bits = k === 'm' ? [...from.replace(/[^\p{L}\p{N}]/gu, '')] : from.split(/\s+/); return bits.length ? bits[(n - 1) % bits.length] : ''; });
     if (it.stack) s = s.replace(/ /g, '\n');
     return it.caps || looks.caps(it) ? s.toUpperCase() : s;
   }
@@ -92,7 +95,7 @@ window.StudioMagazine = function (api) {
         }
         // A heading stays with the words under it
         if (h2 && it.h && col < cols - 1 && y + z * 0.7 + (Math.ceil(pen.measureText(t).width / K / cw) * zz + 2 * z) * lead > it.h) { col++; y = 0; }
-        const space = pi === 0 || (y === 0) ? 0 : sub ? z * 0.12 : h2 ? z * 0.7 : it.h ? z * 0.45 : 0;
+        const space = pi === 0 || (y === 0) ? 0 : sub ? z * 0.12 : it.snug ? 0 : h2 ? z * 0.7 : it.h ? z * 0.45 : 0;
         let ln = '', lead0 = space;
         const room = () => (cw - (dropLeft > 0 ? dropW : 0)) * K + 0.5;
         const flush = () => { push(ln, font, zz, dropLeft > 0 ? dropW : 0, lead0); lead0 = 0; ln = ''; if (dropLeft > 0) dropLeft--; };
@@ -143,25 +146,32 @@ window.StudioMagazine = function (api) {
     for (let i = 0; i < 256; i += 4) s += lum(d[i], d[i + 1], d[i + 2]);
     return s / 64;
   }
+  // The same for an item's own words: words that are turned stand on a turned piece of the page
+  function under(c, it, k, h) {
+    const a = (it.rot || 0) * Math.PI / 180, co = Math.abs(Math.cos(a)), si = Math.abs(Math.sin(a)), w = it.w * co + h * si, hh = it.w * si + h * co;
+    return behind(c, (it.x + (it.w - w) / 2) * k, (it.y + (h - hh) / 2) * k, w * k, hh * k);
+  }
   function readable(c, it, k, h) {
-    const b = behind(c, it.x * k, it.y * k, it.w * k, h * k), cs = [color('white'), color('dark')], r = cs.map(q => contrast(lumHex(q), b)), i = r[0] >= r[1] ? 0 : 1;
+    const b = under(c, it, k, h), cs = [color('white'), color('dark')], r = cs.map(q => contrast(lumHex(q), b)), i = r[0] >= r[1] ? 0 : 1;
     return { fill: cs[i], halo: r[i] < 7 ? cs[1 - i] : null };
   }
   const picFor = (it, pg) => {
     const m = mag(), pool = ['edit', ...(m.pool || []).filter(id => pics.has(id))], own = pg.pics[it.key] || {};
     let id = own.pic, n = 0;
     if (!id || (id !== 'edit' && !pics.has(id))) {
-      outer: for (const q of m.pages) for (const i of q.items) { if (i.type !== 'photo') continue; if (i === it || i.id === it.id) break outer; n++; }
+      // Pieces of a page that share a key show the same picture, so a layout can cut one photo into parts
+      outer: for (const q of m.pages) { const met = new Set(); for (const i of q.items) { if (i.type !== 'photo' && !i.photo) continue; if (i === it || i.id === it.id || q === pg && i.key === it.key) break outer; if (!met.has(i.key)) n++; met.add(i.key); } }
       id = pool[n % pool.length];
     }
     // One picture used many times is cropped differently each time
-    const again = Math.floor(n / pool.length), near = [[1, 0, 0], [1.7, -0.3, -0.2], [1.35, 0.6, 0.1], [2.1, -0.45, 0], [1.5, 0.2, 0.5], [2.4, 0.5, -0.4]][own.pic ? 0 : again % 6];
-    return { id, img: id === 'edit' ? live : pics.get(id).img, zoom: own.zoom || near[0], px: own.px ?? near[1], py: own.py ?? near[2], fx: own.fx || it.fx || 'none' };
+    const again = Math.floor(n / pool.length), near = [[1, 0, 0], [1.7, -0.3, -0.2], [1.35, 0.6, 0.1], [2.1, -0.45, 0], [1.5, 0.2, 0.5], [2.4, 0.5, -0.4]][own.pic || it.zoom ? 0 : again % 6];
+    return { id, img: id === 'edit' ? live : pics.get(id).img, zoom: own.zoom || it.zoom || near[0], px: own.px ?? it.px ?? near[1], py: own.py ?? it.py ?? near[2], fx: own.fx || it.fx || 'none' };
   };
   // Plain shapes are traced on the pen; drawn ones come back as a path of their own
   const fillShape = (c, p) => { if (p) c.fill(p, 'evenodd'); else c.fill(); };
   function shapePath(c, kind, x, y, w, h, round) {
     if (ART.SHAPES[kind]) return ART.placed(ART.SHAPES[kind], x, y, w, h);
+    if (ART.isPath(kind)) return ART.placed(kind, x, y, w, h);
     c.beginPath();
     if (kind === 'circle') c.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
     else if (kind === 'round') c.roundRect(x, y, w, h, Math.min(w, h) * 0.12);
@@ -185,7 +195,7 @@ window.StudioMagazine = function (api) {
     drawPlainPhoto(c, it, pg, k);
     const l = fxNow('pictures'), w = Math.round(it.w * k), h = Math.round(it.h * k);
     if (!l || w < 2 || h < 2) return;
-    const p = picFor(it, pg), key = JSON.stringify([l, mag().colors, it.shape, it.fx, it.radius, it.w, it.h, p.id, p.img && p.img.stamp, p.zoom, p.px, p.py, p.fx, w, h]);
+    const p = picFor(it, pg), key = JSON.stringify([l, mag().colors, it.shape, it.fx, it.radius, it.w, it.h, it.flip, it.lay, p.id, p.img && p.img.stamp, p.zoom, p.px, p.py, p.fx, w, h]);
     let off = fxKept.get(key);
     if (!off) {
       off = el('canvas'); off.width = w; off.height = h;
@@ -204,12 +214,14 @@ window.StudioMagazine = function (api) {
     if (edge) { c.fillStyle = '#ffffff'; fillShape(c, shapePath(c, it.shape || 'rect', x - edge, y - edge, w + 2 * edge, h + 2 * edge, round)); }
     c.save();
     const cutTo = shapePath(c, it.shape || 'rect', x, y, w, h, round);
+    if (it.cast) { c.save(); castShadow(c, it, k); c.fillStyle = color('accent2'); fillShape(c, cutTo); c.restore(); }
     if (cutTo) c.clip(cutTo, 'evenodd'); else c.clip();
     c.fillStyle = color('accent2'); c.fillRect(x, y, w, h);
     if (p.img) {
       const iw = p.img.width, ih = p.img.height, s = Math.max(w / iw, h / ih) * p.zoom, dw = iw * s, dh = ih * s;
       const g = looks.looksFor(it), again = () => looks.picture(c, p.img, x + (w - dw) / 2 - p.px * (dw - w) / 2, y + (h - dh) / 2 - p.py * (dh - h) / 2, dw, dh, g.blur);
-      again();
+      // Turned over left to right, top to bottom, or both, for mirrored pages
+      if (it.flip) { c.save(); c.translate(x + w / 2, y + h / 2); c.scale(it.flip.includes('x') ? -1 : 1, it.flip.includes('y') ? -1 : 1); c.translate(-x - w / 2, -y - h / 2); again(); c.restore(); } else again();
       const wash = (op, fill) => { c.globalCompositeOperation = op; c.fillStyle = fill; c.fillRect(x, y, w, h); };
       if (p.fx === 'mono' || p.fx === 'duo') wash('saturation', '#808080');
       if (p.fx === 'duo') { wash('multiply', color('accent')); wash('lighten', rgba(color('dark'), 1)); }
@@ -221,6 +233,8 @@ window.StudioMagazine = function (api) {
     }
     c.restore();
   }
+  // Cut paper lifted off the page: how far it stands up, in page units
+  function castShadow(c, it, k) { c.shadowColor = 'rgba(0,0,0,.42)'; c.shadowBlur = it.cast * k * 1.3; c.shadowOffsetX = it.cast * k * 0.35; c.shadowOffsetY = it.cast * k * 0.6; }
   function drawShape(c, it, pg, k) {
     const x = it.x * k, y = it.y * k, w = it.w * k, h = it.h * k, col = color(it.color);
     const was = c.globalAlpha;
@@ -241,7 +255,21 @@ window.StudioMagazine = function (api) {
       ART.drawClip(c, it.art, x, y, w, h, col);
       c.globalCompositeOperation = mode;
     }
-    else { c.fillStyle = col; fillShape(c, shapePath(c, it.kind, x, y, w, h)); }
+    else if (it.line) {
+      // A drawn line keeps an even thickness however it is stretched; dash is [ink, gap] in page units
+      c.save();
+      c.strokeStyle = col; c.lineWidth = it.line * k; c.lineJoin = 'round'; c.lineCap = it.dash || it.butt ? 'butt' : 'round';
+      if (it.dash) c.setLineDash(it.dash.map(v => v * k));
+      const p = shapePath(c, it.kind, x, y, w, h);
+      if (p) c.stroke(p); else c.stroke();
+      c.restore();
+    } else {
+      c.save();
+      if (it.cast) castShadow(c, it, k);
+      if (it.to) { const a = (it.angle || 0) * Math.PI / 180, dx = Math.sin(a) * w / 2, dy = Math.cos(a) * h / 2, g = c.createLinearGradient(x + w / 2 - dx, y + h / 2 - dy, x + w / 2 + dx, y + h / 2 + dy); g.addColorStop(0, col); g.addColorStop(1, color(it.to)); c.fillStyle = g; } else c.fillStyle = col;
+      fillShape(c, shapePath(c, it.kind, x, y, w, h));
+      c.restore();
+    }
     c.globalAlpha = was;
     if (it.text) {
       const t = { ...it, type: 'text', font: 'head', size: it.w, fit: true, lead: 1, align: 'center', h: undefined, w: it.w * 0.62 }, r = layoutText({ ...t, size: it.h * 0.3 }, pg);
@@ -257,11 +285,43 @@ window.StudioMagazine = function (api) {
     if ('letterSpacing' in c) c.letterSpacing = '0px';
     c.textAlign = 'left';
   }
+  // Words set round the edge of their box: `ring` is how much of the circle they fill, in degrees (minus runs along the inside of the foot), `from` is where the middle of the line sits, clockwise from the top
+  function drawRing(c, it, pg, k) {
+    const s = wordsOf(it, pg).replace(/\n/g, ' '), rx = it.w / 2 * k, ry = it.h / 2 * k, span = Math.abs(it.ring) * Math.PI / 180, inner = it.ring < 0 ? -1 : 1;
+    let z = looks.size(it) * k;
+    setFont(c, it, z);
+    const wide = c.measureText(s).width, room = span * Math.min(rx, ry);
+    if (wide > room) { z *= room / wide; setFont(c, it, z); }
+    const sizes = [...s].map(q => c.measureText(q).width), all = sizes.reduce((a, b) => a + b, 0), spread = it.fit && sizes.length > 1 ? (room - all) / (span > 6 ? sizes.length : sizes.length - 1) : 0;
+    c.fillStyle = it.color === 'auto' ? readable(c, it, k, it.h).fill : color(it.color || 'ink');
+    c.textBaseline = 'alphabetic'; c.textAlign = 'center';
+    if ('letterSpacing' in c) c.letterSpacing = '0px';
+    let at = -(all + spread * (sizes.length - 1)) / 2;
+    [...s].forEach((q, i) => {
+      const a = (it.from || 0) * Math.PI / 180 + inner * (at + sizes[i] / 2) / Math.min(rx, ry);
+      c.save(); c.translate((it.x + it.w / 2) * k + Math.sin(a) * rx, (it.y + it.h / 2) * k - Math.cos(a) * ry); c.rotate(inner > 0 ? a : a + Math.PI); c.fillText(q, 0, inner > 0 ? 0 : z * 0.72); c.restore();
+      at += sizes[i] + spread;
+    });
+    c.textAlign = 'left';
+  }
+  // Letters cut out of a picture: the words are drawn apart, then the photo is laid only where there is ink
+  function drawPhotoWords(c, it, pg, k, r) {
+    const h = r.h, w = Math.max(2, Math.ceil(it.w * k)), hh = Math.max(2, Math.ceil(h * k)), off = el('canvas');
+    off.width = w; off.height = hh;
+    const o = off.getContext('2d');
+    drawWords(o, { ...it, photo: false, x: 0, y: 0, color: '#000000', shadow: false }, pg, k, r);
+    const p = picFor(it, pg);
+    o.globalCompositeOperation = 'source-in';
+    if (p.img) { const s = Math.max(w / p.img.width, hh / p.img.height) * p.zoom, dw = p.img.width * s, dh = p.img.height * s; if (p.fx === 'mono') o.filter = 'grayscale(1)'; o.drawImage(p.img, (w - dw) / 2 - p.px * (dw - w) / 2, (hh - dh) / 2 - p.py * (dh - hh) / 2, dw, dh); }
+    c.drawImage(off, it.x * k, it.y * k);
+  }
   function drawWords(c, it, pg, k, r = layoutText(it, pg)) {
     if (it.wa) { drawArtWords(c, it, k, r); if (r.full) over.add(it.id); return; }
+    if (it.ring) { drawRing(c, it, pg, k); return; }
+    if (it.photo) { drawPhotoWords(c, it, pg, k, r); if (r.full) over.add(it.id); return; }
     let auto = it.color === 'auto' ? readable(c, it, k, r.h) : null, fill = auto ? auto.fill : color(it.color || 'ink');
     // A chosen colour that would vanish into what is behind it gives way to one that can be read
-    if (!auto && (!it.box || it.box === 'none') && contrast(lumHex(fill), behind(c, it.x * k, it.y * k, it.w * k, r.h * k)) < 2.4) { auto = readable(c, it, k, r.h); fill = auto.fill; }
+    if (!auto && (!it.box || it.box === 'none') && contrast(lumHex(fill), under(c, it, k, r.h)) < 2.4) { auto = readable(c, it, k, r.h); fill = auto.fill; }
     c.textBaseline = 'alphabetic';
     const side = looks.align(it), fx = looks.effect(it);
     const place = (l) => {
@@ -288,6 +348,7 @@ window.StudioMagazine = function (api) {
       if (fx === 'offset') { c.fillStyle = color('accent2'); c.fillText(l.t, x + one * 0.055, y + one * 0.055); }
       const lines = it.stroke ? it.stroke / 100 : fx === 'outline' ? 0.05 : 0;
       if (lines) { c.lineJoin = 'round'; c.lineWidth = one * lines * 2; c.strokeStyle = it.stroke ? (lumHex(color(it.color && it.color !== 'auto' ? it.color : 'ink')) > 0.4 ? '#111111' : '#ffffff') : color('accent2'); c.strokeText(l.t, x, y); }
+      if (it.hollow) { c.lineJoin = 'round'; c.lineWidth = it.hollow * k; c.strokeStyle = paint; c.strokeText(l.t, x, y); return; }
       c.fillStyle = fx === 'strip' ? color('ink') : paint;
       c.fillText(l.t, x, y);
     });
@@ -310,6 +371,12 @@ window.StudioMagazine = function (api) {
       y += ha.h + hb + z * 1.05;
     });
   }
+  function drawItem(c, it, pg, k) {
+    if (it.type === 'photo') drawPhoto(c, it, pg, k);
+    else if (it.type === 'shape') drawShape(c, it, pg, k);
+    else if (it.type === 'toc') drawToc(c, it, pg, k);
+    else drawWords(c, it, pg, k);
+  }
   function draw(c, pg, W, upTo) {
     const k = W / 100;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -321,10 +388,7 @@ window.StudioMagazine = function (api) {
       // The thing being dragged turns see-through on the page you are editing, so you can see where it is going
       c.globalAlpha = (it.opacity ?? 100) / 100 * (c === cx && drag && drag.moved && it.id === drag.id ? 0.45 : 1);
       if (it.rot) { const h = heightOf(it, pg), cx = (it.x + it.w / 2) * k, cy = (it.y + h / 2) * k; c.translate(cx, cy); c.rotate(it.rot * Math.PI / 180); c.translate(-cx, -cy); }
-      if (it.type === 'photo') drawPhoto(c, it, pg, k);
-      else if (it.type === 'shape') drawShape(c, it, pg, k);
-      else if (it.type === 'toc') drawToc(c, it, pg, k);
-      else drawWords(c, it, pg, k);
+      drawItem(c, it, pg, k);
       c.restore();
     }
     if (!upTo && !pg.plain) looks.finish(c, lumHex(color(pg.bg || 'paper')) > 0.3);
@@ -336,7 +400,10 @@ window.StudioMagazine = function (api) {
   /* ---------------------------------------------------------------- PAGES */
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const nameOf = (k) => (D.COVERS[k] || D.INSIDE[k])[0];
+  // A layout that was taken out as a repeat is stood in for by the one that stayed
+  const stays = window.StudioMagazineRetired.live;
   function build(pg, layout) {
+    layout = stays(layout);
     pg.layout = layout;
     delete pg.edited;
     const own = pg.items.filter(i => i.own), L = D.make((it) => heightOf(it, pg), H(), (it) => wholeWords(it, pg));
@@ -478,7 +545,7 @@ window.StudioMagazine = function (api) {
   function hit(p) {
     const list = page().items.slice().reverse(), inside = (it) => { const b = boxOf(it, page()), q = unturn(it, b, p), pad = 1; return Math.abs(q.x) < b.w / 2 + pad && Math.abs(q.y) < b.h / 2 + pad; };
     // The see-through parts of a shape let the press through to what is behind
-    const solid = (it) => { if (!inside(it)) return false; if (it.type !== 'shape' || it.text !== undefined) return true; const b = boxOf(it, page()), q = unturn(it, b, p); return ART.hits(it.kind, it.art, q.x + b.w / 2, q.y + b.h / 2, b.w, b.h); };
+    const solid = (it) => { if (!inside(it)) return false; if (it.type !== 'shape' || it.text !== undefined) return true; const b = boxOf(it, page()), q = unturn(it, b, p); return ART.hits(it.kind, it.art, q.x + b.w / 2, q.y + b.h / 2, b.w, b.h, it.line); };
     return list.find(i => i.kind !== 'fade' && !(i.w > 95 && i.h > 60) && solid(i)) || list.find(i => i.kind !== 'fade' && solid(i)) || list.find(i => i.kind !== 'fade' && inside(i)) || null;
   }
   wrap.addEventListener('pointerdown', (ev) => ev.stopPropagation());
@@ -613,7 +680,7 @@ window.StudioMagazine = function (api) {
   ['time', 'vow', 'goal', 'voice', 'who', 'mark'].forEach((k, n) => { for (let i = 0; i < 5; i++) LABEL[k + i] = ['Date', 'Promise', 'Demand', 'Voice', 'Name', 'Number'][n] + ' ' + (i + 1); });
   const KIND = { rect: 'Box', round: 'Rounded box', circle: 'Circle', burst: 'Sticker', star: 'Star', fade: 'Dark fade', rays: 'Sun rays', ring: 'Ring', hill: 'Hill', arch: 'Arch', barcode: 'Barcode' };
   Object.keys(ART.SHAPES).forEach(k => { if (!KIND[k]) KIND[k] = k[0].toUpperCase() + k.slice(1); });
-  const label = (it) => it.type === 'photo' ? 'Picture' + (/^p[1-9]$/.test(it.key) ? ' ' + (+it.key[1] + 1) : '') : it.type === 'toc' ? 'Contents list' : it.type === 'shape' ? (it.kind === 'clip' ? it.art : KIND[it.kind] || 'Shape') : it.wa && !LABEL[it.key] ? 'Word art' : LABEL[it.key] || 'Text';
+  const label = (it) => it.type === 'photo' ? 'Picture' + (/^p[1-9]$/.test(it.key) ? ' ' + (+it.key[1] + 1) : '') : it.type === 'toc' ? 'Contents list' : it.type === 'shape' ? (it.kind === 'clip' ? it.art : it.name || KIND[it.kind] || (ART.isPath(it.kind) ? 'Drawing' : 'Shape')) : it.wa && !LABEL[it.key] ? 'Word art' : LABEL[it.key] || 'Text';
   function removeItem(it) { page().edited = true; page().items = page().items.filter(i => i !== it); sel = null; done(); }
   function addItem(o) { const it = Object.assign({ id: uid(), own: true, key: 'x' + uid(), x: 25, y: H() * 0.35, w: 50 }, o); page().items.push(it); page().edited = true; sel = it.id; done(); return it; }
   const slider = (text, a, b, step, get, set) => {
@@ -662,7 +729,7 @@ window.StudioMagazine = function (api) {
       box.append(select('Picture', [['', 'Choose for me'], ['edit', 'The photo you are editing'], ...[...pics].map(([id, p]) => [id, p.name])], () => own.pic || '', v => { page().pics[it.key] = v ? { fx: own.fx, pic: v } : { fx: own.fx }; }), btn('Add a picture from this device', () => { $('magFile').dataset.slot = it.key; $('magFile').click(); }),
         slider('Zoom', 1, 5, 0.01, () => cur.zoom, v => set('zoom', v)), slider('Slide across', -1, 1, 0.01, () => cur.px, v => set('px', v)), slider('Slide up or down', -1, 1, 0.01, () => cur.py, v => set('py', v)),
         select('Look', [['none', 'As it is'], ['mono', 'Black and white'], ['duo', 'Two colours'], ['warm', 'Warm'], ['faded', 'Faded print'], ['dark', 'Darker'], ['light', 'Lighter']], () => cur.fx, v => set('fx', v)),
-        select('Shape', [['rect', 'Rectangle'], ['round', 'Rounded'], ['circle', 'Circle'], ['arch', 'Arch'], ['burst', 'Sticker'], ['star', 'Star'], ...['cusp', 'half', 'diamond', 'hex', 'octagon', 'heart', 'blob', 'stamp', 'cloud', 'shield', 'paisley', 'torn', 'scallop', 'seal', 'pill', 'speech'].map(k => [k, KIND[k] || k[0].toUpperCase() + k.slice(1)])], () => it.shape || 'rect', v => { it.shape = v; }));
+        select('Shape', [...(ART.isPath(it.shape) ? [['cut', 'Cut-out (drawn for this cover)']] : []), ['rect', 'Rectangle'], ['round', 'Rounded'], ['circle', 'Circle'], ['arch', 'Arch'], ['burst', 'Sticker'], ['star', 'Star'], ...['cusp', 'half', 'diamond', 'hex', 'octagon', 'heart', 'blob', 'stamp', 'cloud', 'shield', 'paisley', 'torn', 'scallop', 'seal', 'pill', 'speech'].map(k => [k, KIND[k] || k[0].toUpperCase() + k.slice(1)])], () => ART.isPath(it.shape) ? 'cut' : it.shape || 'rect', v => { if (v !== 'cut') it.shape = v; }));
     }
     if (it.type === 'shape' && it.kind !== 'barcode') { if (it.kind !== 'fade') box.append(colorPick('Colour', it, 'color')); box.append(slider('Strength', 0, 100, 1, () => it.alpha ?? 100, v => { it.alpha = v; }));
       if (it.kind === 'clip') box.append(select('Mix with what is under it', [['', 'Cover it'], ['multiply', 'Multiply (darken)'], ['screen', 'Screen (lighten)'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['color', 'Tint its colour'], ['difference', 'Difference']], () => it.blend || '', v => { if (v) it.blend = v; else delete it.blend; })); }
@@ -946,7 +1013,7 @@ window.StudioMagazine = function (api) {
     finally { Object.assign(m, keep); over = was; }
   }
   // One layout drawn with this magazine's words and pictures. `style` may carry other colours and type.
-  function shot(canvas, key, style, words) {
+  function shot(canvas, key, style, words, then) {
     const m = mag(), keep = { colors: m.colors, head: m.head, body: m.body, topic: m.topic, look: m.look }, was = over, cover = !!D.COVERS[key];
     const from = m.pages.find(p => !!D.COVERS[p.layout] === cover) || page();
     over = new Set();
@@ -956,6 +1023,7 @@ window.StudioMagazine = function (api) {
       noFx = !(style && style.look && style.look.fx);
       draw(canvas.getContext('2d', { willReadFrequently: true }), pg, canvas.width);
       noFx = false;
+      if (then) then(pg);
       pg.items.forEach(i => { if (i.type === 'text' && !i.h) i.tall = heightOf(i, pg); });
       return { items: pg.items, empty: pg.items.filter(i => i.type === 'text' && !String(wordsOf(i, pg) || '').trim()).map(i => i.key), lost: pg.items.filter(i => over.has(i.id)), sizes: pg.items.filter(i => i.type === 'text').map(i => [i.key, layoutText(i, pg).size]) };
     } finally { Object.assign(m, keep); over = was; }
@@ -1012,12 +1080,12 @@ window.StudioMagazine = function (api) {
     if (!was) { await loadFonts(); if (on) { shown = ''; done(); } }
   }
   // For the layout browser and the design checks (tools/check-magazine.mjs)
-  window.StudioMagazineLab = { D, shot, loadFonts };
+  window.StudioMagazineLab = { D, shot, loadFonts, drawItem, heightOf };
   new ResizeObserver(() => paint()).observe(area);
   document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => paint());
   return {
     toolChanged, get on() { return on; }, get busy() { return !!drag || !!editing; }, showSave: () => { const s = $('magSaveSec'); s.open = true; s.scrollIntoView({ block: 'nearest' }); $('magPDF').focus(); },
     data: () => mag() ? { ...mag(), cur: 0 } : null,
-    restore: (d) => { const cur = mag() ? mag().cur : 0; state.mag = d ? copy(d) : null; if (!d) { if (on) { start('Fashion', ['classic']); } else return; } mag().cur = clamp(cur, 0, mag().pages.length - 1); if (!item()) sel = null; if (on) { refreshPhoto(); paint(); panel(); strip(); } }
+    restore: (d) => { const cur = mag() ? mag().cur : 0; state.mag = d ? copy(d) : null; if (d) { mag().pages.forEach(p => { p.layout = stays(p.layout); }); if (mag().format) mag().format = stays(mag().format); } if (!d) { if (on) { start('Fashion', ['classic']); } else return; } mag().cur = clamp(cur, 0, mag().pages.length - 1); if (!item()) sel = null; if (on) { refreshPhoto(); paint(); panel(); strip(); } }
   };
 };

@@ -65,7 +65,7 @@ Title band weekly: p 0 16 100 58 ; M 4 2.5 92 11 a; s 0 74 100 1 a; H 5 78 55 18
 Matchbox label: bg b; s 8 8 84 78 a; s 11 10 78 74 p; p 24 24 52 38 o; M 14 13 72 9 a c; H 14 65 72 15 9 i c U; I 8 90 84 4 i c
 Poster slant: bg k; p 14 10 78 62 @4 d; M 4 2 70 12 b @-5; H 5 70 78 16 14 b U @-6 bx=a; D 8 89 70 8 3.4 w
 Gold ground: bg b; s 0 0 100 8 a; s 0 92 100 8 a; p 6 12 42 56 a; p 52 24 42 56 a; H 52 11 42 12 7 k; M 6 73 42 7 k; D 52 83 42 8 3 k
-Monument horizon: p 0 0 100 100; s 0 0 100 22 p; M 6 5 88 13 a c; fd 0 70 100 30; H 6 82 60 12 8 w; I 70 92 24 3 w r
+-
 Textile stripes: bg p; s 0 0 12 100 a; s 14 0 3 100 b; s 19 0 1 100 i; M 24 5 70 11 i; p 24 20 70 52; H 24 76 70 11 8 a; D 24 89 70 7 3 i
 Miniature frame: bg a; s 5 4 90 92 b; s 7 5.4 86 89.2 k; s 9 6.8 82 86.4 p; p 13 20 74 56 ; M 13 9 74 8 a c; H 13 79 74 10 7 i c
 Folk border: bg p; s 2 2 10 7 a hill; s 14 2 10 7 b hill; s 26 2 10 7 a hill; s 38 2 10 7 b hill; s 50 2 10 7 a hill; s 62 2 10 7 b hill; s 74 2 10 7 a hill; s 86 2 10 7 b hill; M 6 11 88 14 i c; p 6 28 88 52 r; H 6 83 88 12 8 a c
@@ -81,7 +81,7 @@ Arch portrait: bg p; p 27 6 46 62 a; H 10 72 80 9 8 a c; Y 20 82 60 3 2.4 i c; D
 Margin captions: p 6 5 66 55; O 76 5 18 20 2.2 a; O 76 30 18 20 2.2 a; H 6 64 66 11 8 i; J 6 77 66 16 2; p 76 64 18 29; Z
 Diamond detail: H 6 6 44 24 10 a; J 6 34 40 58 1; p 50 20 44 44 o; O 58 68 30 6 2.2 i c; s 52 76 42 16 b; Q 55 78 36 12 3.4 k; Z
 Timeline of styles: H 6 5 88 10 9 a; s 6 44 88 0.5 i; p 6 20 20 20; p 29 48 20 20; p 52 20 20 20; p 75 48 19 20; O 6 47 20 12 2.2 i; O 29 30 20 12 2.2 i; O 52 47 20 12 2.2 i; O 75 30 19 12 2.2 i; J 6 74 88 19 3; Z
-Closing plate: bg k; p 12 8 76 70 b; H 12 82 76 7 5 w c; O 12 90 76 5 2.4 b c
+-
 `);
 
   F('japan', 'Japanese magazine rhythm', 'Japan', 'Columns that read down the page, deliberate emptiness (ma), dense information blocks set beside calm ones, and one small sharp accent.',
@@ -94,8 +94,8 @@ Rising sun block: bg p; s 22 14 56 40 a circ; p 22 38 56 46; M 6 3 88 9 i c; H 6
 Tategaki twins: bg b; p 22 8 56 84; H 5 8 13 84 9 p v; H 82 8 13 84 7 p V; M 24 1 52 5.5 p c
 Catalog tiles: bg p; M 5 3 60 9 i; I 68 6 27 4 a r; p 5 15 29 24; p 35.5 15 29 24; p 66 15 29 24; p 5 40 29 24; s 35.5 40 29 24 a; p 66 40 29 24; p 5 65 29 24; p 35.5 65 29 24; p 66 65 29 24; H 37 44 26 17 5 p c; K 5 92 90 4 3 i c
 Calm horizon: bg p; p 0 58 100 42; M 30 8 40 7 i c; H 20 30 60 9 7 i c; s 48.5 42 3 2.2 a circ; I 30 47 40 3 i c
-Neon district: bg k; p 8 12 84 66 d; s 0 10 100 1 a; s 0 79 100 1 b; M 6 1 88 8 w; H 6 81 66 16 13 w U; L 0 75 82 21 14 3.2 b r
-Split scroll: s 0 0 50 100 p; p 50 0 50 100; M 4 4 42 10 a; H 30 18 16 62 11 i V; D 4 18 22 40 3 i; I 4 92 42 3 i
+-
+-
 Stacked notes: bg p; M 4 4 92 16 i c; s 4 22 92 7 a; K 6 24 88 4 3 p c; p 4 31 45 63; L 0 53 32 43 12 4 i; L 1 53 47 43 12 4 i; L 2 53 62 43 12 4 i; L 3 53 77 43 12 4 i
 `,
 `

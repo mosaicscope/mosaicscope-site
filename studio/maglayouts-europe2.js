@@ -23,7 +23,7 @@ Four columns: s 6 30 88 0.5 i; H 6 6 88 10 8 i; D 6 18 60 9 3 a; J 6 33 88 28 4;
 Hanging pictures: p 6 0 27 38 m; p 36.5 0 27 52 ; p 67 0 27 28 m; H 6 58 60 12 10 i; J 6 73 27 20 1; J 36.5 73 27 20 1; O 67 31 27 8 2.2 a; J 67 58 27 35 1; Z
 Measured quote: s 6 10 20 1.6 a; Q 6 16 88 38 10 i; Y 6 58 43 4 2.6 i; J 51 58 43 35 1; p 6 66 43 27 m; Z
 Diagram key: H 6 5 88 9 8 i; s 6 18 20 30 a; s 28 28 20 20 b; s 50 22 20 26 i; s 72 34 22 14 a; O 6 50 20 8 2.2 i; O 28 50 20 8 2.2 i; O 50 50 20 8 2.2 i; O 72 50 22 8 2.2 i; J 6 63 88 30 3; Z
-Right half picture: p 50 0 50 100 m; K 6 8 38 3 2.2 a; H 6 13 40 26 9 i; J 6 42 40 51 1
+-
 Module nine: p 6 5 28 21; p 36 5 28 21; s 66 5 28 21 a; H 68 8 24 15 6 p; p 6 28 58 44 m; J 66 28 28 44 1; J 6 76 58 17 2; p 66 76 28 17; Z
 Footline feature: p 28 22 66 60 ; H 6 5 88 14 12 i; J 6 22 18 60 1; s 6 86 88 0.5 i; I 6 88 60 3 i; Z
 Split table: H 6 5 88 8 7 a; s 6 15 88 0.4 i; N 6 18 20 12 i 01; J 30 19 64 12 2; s 6 33 88 0.4 i; N 6 36 20 12 i 02; J 30 37 64 12 2; s 6 51 88 0.4 i; N 6 54 20 12 i 03; J 30 55 64 12 2; s 6 69 88 0.4 i; p 30 72 64 21 m; Z
@@ -38,10 +38,10 @@ Lithograph sky: bg b; s 0 55 100 45 a hill; s 66 6 24 17 p circ; p 20 30 60 55 a
 Montage spiral: bg p; p 8 24 46 40 m @-12; p 46 38 46 40 d @10; p 24 58 50 30 m @-4; M 5 3 90 16 a c; H 5 90 90 8 7 i c U
 Boulevard: p 0 0 100 100 d; M 8 30 84 22 w c; H 20 56 60 12 9 w c; s 46 53 8 0.4 w; I 20 92 60 4 w c
 Drawn curtain: bg a; s 0 0 20 100 i blob; s 80 0 20 100 i blob; p 24 18 52 66 a b; M 22 4 56 10 p c; H 22 87 56 10 7 p c
-Salon card: bg p; s 10 7 80 86 i; s 11.4 8 77.2 84 p; M 18 12 64 10 i c; p 22 26 56 40 o b; H 18 70 64 13 8 b c; I 18 86 64 4 i c
+-
 Tricolour bands: s 0 0 100 22 b; s 0 22 100 22 p; s 0 44 100 22 a; p 22 10 56 46 a; M 6 70 88 13 i c; H 10 85 80 11 9 i c
 Café table: bg p; s 20 42 60 42 b circ; p 30 49 40 28 o; M 6 6 88 20 a c; H 8 30 84 8 6 i c; L 0 4 88 28 9 3 i; L 1 68 88 28 9 3 i r
-Reportage cover: p 0 18 100 82 m; s 0 0 100 18 p; M 4 3 44 13 a; L 0 52 3 44 13 3.6 i r; H 4 84 70 13 10 w bx=a
+-
 Parasol: bg p; s 14 10 72 38 a half; p 26 30 48 50 a; M 5 83 90 12 i c; I 5 3 90 4 i c
 `,
 `
@@ -89,7 +89,7 @@ Torn pair: p 0 0 55 60 m; s 50 -3 14 70 p torn; p 56 30 44 63; H 60 6 36 20 9 k 
 `
 One chair: bg p; p 30 38 40 40 ; M 10 6 80 16 i c; H 20 82 60 8 5 i c; I 20 92 60 3 a c
 Terracotta room: bg a; s 0 74 100 26 p; p 40 30 52 56 a; M 6 4 88 14 p; H 6 80 32 16 6 a
-Wide margin: bg p; p 20 16 74 68 ; M 20 4 50 8 i; H 20 87 50 10 6 b; L 0 3 20 15 14 2.6 i; L 1 3 40 15 14 2.6 i; L 2 3 60 15 14 2.6 i
+-
 Marble columns: bg p; p 8 24 24 64 a; p 38 18 24 70 a; p 68 24 24 64 a; M 8 4 84 11 i c; H 8 90 84 7 5 i c
 Plan drawing: bg b; s 10 22 50 35 p; s 12 23.4 46 32.2 b; p 44 40 46 44 ; M 8 5 84 12 p; D 10 66 30 16 3 p; I 10 90 80 3 p
 Object and name: p 24 12 52 52 ; s 0 70 100 0.3 i; M 8 73 84 14 i c; H 20 89 60 8 4.4 a c
@@ -141,11 +141,11 @@ Curtain call: bg a; s 20 10 60 60 p star; p 36 28 28 24 o; H 10 74 80 12 10 k c;
   F('nordic', 'Nordic quiet', 'Scandinavia', 'Scandinavian design habits: pale grounds, honest daylight pictures, gentle rounded shapes and generous air, with type that never shouts.',
     { pal: ['#eef0ec', '#243033', '#c0603a', '#7d9aa3'], head: 'Julius Sans One', body: 'Nunito' },
 `
-Daylight window: bg p; p 12 6 76 76 r; M 12 85 76 8 i c; I 12 95 76 3 b c
+-
 Low horizon: p 0 46 100 54 f; s 0 0 100 46 p; M 8 10 84 12 i c; H 20 28 60 8 5 a c; D 25 38 50 5 2.6 i c
 Pebbles: bg p; s 8 20 46 30 b blob a60; s 50 60 42 28 a blob a50; p 24 26 52 52 o; M 6 4 88 10 i c; H 6 85 88 10 6 i c
 Cabin square: bg b; p 32 34 60 42 ; M 8 7 60 9 p; H 8 81 60 12 6.4 p; I 72 94 20 3 p r
-Soft column: bg p; p 40 0 60 100 r; M 4 6 32 7 i; H 4 60 32 22 5.4 i; L 0 4 20 32 10 3 b; L 1 4 34 32 10 3 b; I 4 90 32 3 a
+-
 Two calm prints: bg p; p 10 20 38 50 r; p 52 30 38 50 r; M 8 5 84 9 i; H 10 74 38 14 5.4 a; D 52 84 38 10 2.6 i
 Snow field: bg w; s 0 80 100 20 b hill a50; p 38 40 24 30 a; M 10 8 80 13 i c; H 20 24 60 8 4.6 i c
 Fjord bands: s 0 0 100 25 p; p 0 25 100 40; s 0 65 100 35 b; M 6 6 88 14 i; H 6 70 60 16 8 p; L 0 68 70 26 20 3 p r
@@ -153,7 +153,7 @@ Arch calm: bg p; s 18 15 64 70 b arch a40; p 24 22 52 60 a; M 10 2 80 9 i c; H 1
 Notebook lines: bg p; s 8 30 84 0.3 b; s 8 48 84 0.3 b; s 8 66 84 0.3 b; M 8 6 60 12 i; H 8 33 60 12 7 a; H 8 51 60 12 7 i; p 60 70 32 24 r; I 8 90 44 3 i
 `,
 `
-Slow feature: p 10 6 80 46 r; H 20 57 60 10 7 i c; J 20 71 60 22 2; Z
+-
 Recipe calm: H 8 6 42 12 7 a; J 8 22 36 30 1; p 50 6 42 46 r; S 8 58 42 35 i; p 54 58 38 35 r; Z
 Walk notes: p 0 0 100 40 f; H 8 46 36 20 7 i; J 52 46 40 47 1; p 8 70 36 23 r; Z
 Three breaths: p 8 8 26 38 a; p 37 8 26 38 a; p 66 8 26 38 a; H 8 52 84 10 7 i c; D 20 64 60 8 2.8 b c; J 20 76 60 17 2; Z
@@ -184,7 +184,7 @@ Tile recipe: s 0 0 100 12 b; H 6 2.5 88 7 6 p c; p 6 16 43 34 b; S 53 16 41 34 i
 Fiesta report: p 0 0 100 48; s 30 42 40 12 a round; K 30 46 40 5 3.4 p c; H 6 58 88 12 9 i c; J 6 74 27 19 1; J 36.5 74 27 19 1; J 67 74 27 19 1; Z
 Glaze details: p 6 6 42 42 o; p 52 52 42 42 o; H 54 8 40 20 9 b; J 54 30 40 20 1; J 6 54 40 39 1; Z
 Poet of the port: s 0 0 34 100 b; Q 5 10 24 60 5 p; Y 5 76 24 6 2.4 p; H 40 6 54 16 10 a; J 40 26 54 40 2; p 40 70 54 23; Z
-Poster feature: bg a; p 8 5 84 56 b; H 8 65 84 16 14 p c; J 14 84 72 10 2; Z
+-
 Arcade: p 6 5 28 50 a; p 36 5 28 50 a; p 66 5 28 50 a; H 6 60 50 18 9 a; J 60 60 34 33 1; D 6 80 50 12 3 b; Z
 Dance steps: H 6 5 60 8 7 i; s 70 6 24 17 a circ; S 6 18 40 74 i; p 50 28 44 30 ; p 50 61 44 31 ; Z
 Vineyard: p 0 55 100 45; H 6 6 40 20 10 b; J 50 6 44 44 2; D 6 30 40 16 3 i; Z

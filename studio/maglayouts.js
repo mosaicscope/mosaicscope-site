@@ -115,6 +115,8 @@ window.StudioMagazineLayouts = (function () {
   function register(D) {
     const byKey = {};
     families.forEach(f => [['c', f.covers, D.COVERS], ['i', f.inside, D.INSIDE]].forEach(([k, lines, into]) => lines.forEach((line, n) => {
+      // A dash holds the place of a layout that was taken out, so the numbers after it stay the same (magretired.js)
+      if (line === '-') return;
       const key = `x_${f.id}_${k}${n}`, name = line.slice(0, line.indexOf(':'));
       into[key] = [name, (L) => build(line, L)];
       byKey[key] = { key, name, family: f.id, cover: k === 'c', line };

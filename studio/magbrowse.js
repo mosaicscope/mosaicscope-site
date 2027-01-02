@@ -3,15 +3,15 @@
 window.StudioMagazineBrowse = function (api) {
   'use strict';
   const { D, FX, el, btn, $, mag, page } = api, dialog = window.StudioPresets.dialog;
-  const KEY = 'mosaic.magfav';
+  const KEY = 'mosaic.magfav', stays = window.StudioMagazineRetired.live;
   let favs = new Set();
-  try { favs = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) { /* private window */ }
+  try { favs = new Set(JSON.parse(localStorage.getItem(KEY) || '[]').map(stays)); } catch (e) { /* private window */ }
   const saveFavs = () => { try { localStorage.setItem(KEY, JSON.stringify([...favs])); } catch (e) { /* private window */ } };
 
   /* ---------------------------------------------------------------- GROUPS */
   const F = D.FORMATS, grouped = new Set([...F.fashion, ...F.eras, ...F.india, ...F.world]);
   const set = (id, name, note, keys, look) => ({ id, name, note, keys, look });
-  const SHELVES = [['studio', 'Studio and themes'], ['tradition', 'Design traditions of the world'], ['pulp', 'Pulp magazines'], ['modern', 'Magazines of today']];
+  const SHELVES = [['couture', 'High fashion, one idea each'], ['studio', 'Studio and themes'], ['tradition', 'Design traditions of the world'], ['pulp', 'Pulp magazines'], ['modern', 'Magazines of today']];
   const groups = [
     set('studio-c', 'Studio covers', 'The everyday starting points.', Object.keys(D.COVERS).filter(k => !grouped.has(k) && !D.LIBRARY[k])),
     set('studio-i', 'Studio inside pages', 'Contents, letters, features, interviews and back covers.', Object.keys(D.INSIDE).filter(k => !D.LIBRARY[k])),
@@ -28,7 +28,7 @@ window.StudioMagazineBrowse = function (api) {
   const PICS = { 0: (n) => !n, 1: (n) => n === 1, 2: (n) => n === 2 || n === 3, 4: (n) => n >= 4 };
   const RECENT = 'mosaic.magrecent';
   let recent = [];
-  try { recent = JSON.parse(localStorage.getItem(RECENT) || '[]'); } catch (e) { /* private window */ }
+  try { recent = [...new Set(JSON.parse(localStorage.getItem(RECENT) || '[]').map(stays))]; } catch (e) { /* private window */ }
   const used = (k) => { recent = [k, ...recent.filter(x => x !== k)].slice(0, 30); try { localStorage.setItem(RECENT, JSON.stringify(recent)); } catch (e) { /* private window */ } };
   const groupOf = (key) => groups.find(g => g.keys.includes(key)) || groups[0];
   const nameOf = (k) => (D.COVERS[k] || D.INSIDE[k] || [k])[0];
@@ -86,7 +86,9 @@ window.StudioMagazineBrowse = function (api) {
   match.type = 'checkbox'; match.checked = true; matchRow.append(match, document.createTextNode(' Use the set’s own colours and type'));
   tools.append(find, where, kind, count);
   L.body.append(tools, matchRow, note, grid);
-  const lookFor = (g) => match.checked && g.look ? { colors: g.look.pal.slice(), head: g.look.head, body: g.look.body } : {};
+  // A couture cover has colours and type of its own; the others share their set's
+  const ownLook = (k, g) => (D.LIBRARY[k] || {}).look || g.look;
+  const lookFor = (k, g) => { const l = match.checked && ownLook(k, g); return l ? { colors: l.pal.slice(), head: l.head, body: l.body } : {}; };
   // Cards are added a screenful at a time as you scroll, so thousands stay quick
   let rest = [];
   const more = el('button', 'btn small mb-more', 'Show more');
@@ -106,8 +108,14 @@ window.StudioMagazineBrowse = function (api) {
     note.textContent = one ? one.note : v === '*' ? 'The layouts you have starred.' : v === '+' ? 'The layouts you picked last, newest first.' : 'Pick a set to read what makes its designs work, or search by name, place or style.';
     const fits = (k, g) => (!kind.value || (D.COVERS[k] ? 'c' : 'i') === kind.value) && (!count.value || PICS[count.value](picturesIn(k))) && (!words.length || words.every(w => (nameOf(k) + ' ' + g.name + ' ' + g.region + ' ' + (D.COVERS[k] ? 'cover' : 'inside')).toLowerCase().includes(w)));
     const one_ = (k, g) => () => card(k, nameOf(k), 150, H,
-      (c) => api.shot(c, k, { ...lookFor(g), look: { ...mag().look, fx: '' } }),
-      async () => { used(k); await api.use(k, match.checked && g.look); L.d.close(); },
+      (c) => {
+        const use = lookFor(k, g), draw = () => api.shot(c, k, { ...use, look: { ...mag().look, fx: '' } });
+        const late = [use.head, use.body].filter(f => f && ![...document.fonts].some(x => x.family.replace(/["']/g, '') === f));
+        draw();
+        // Drawn again once its own type has arrived
+        if (late.length) api.loadFonts(late).then(() => { if (c.isConnected) { queue.push({ node: c, draw }); pump(); } });
+      },
+      async () => { used(k); await api.use(k, match.checked && ownLook(k, g)); L.d.close(); },
       k === now, () => { if (where.value === '*') shelf(); });
     const head = (text) => () => el('h4', 'mb-head', text);
     let total = 0;

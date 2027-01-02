@@ -231,6 +231,8 @@ window.StudioMagazineArt = (function () {
 
   const paths = new Map();
   const path = (d) => { let p = paths.get(d); if (!p) { p = new Path2D(d); paths.set(d, p); } return p; };
+  // A layout can carry a drawing of its own: the curve itself stands where a shape's name would
+  const isPath = (kind) => typeof kind === 'string' && /^M-?[\d.]/.test(kind);
   // A curve on the 100 square, stretched to where it goes on the page
   function placed(d, x, y, w, h) {
     const out = new Path2D();
@@ -263,8 +265,8 @@ window.StudioMagazineArt = (function () {
   }
   // Whether a press at (px, py), in a drawing w by h, lands on ink (with a finger's slack)
   const probe = () => probe.c || (probe.c = document.createElement('canvas').getContext('2d'));
-  function hits(kind, art, px, py, w, h) {
-    const c = probe(), a = kind === 'clip' ? CLIP[art] : SHAPES[kind] ? { fill: SHAPES[kind] } : null;
+  function hits(kind, art, px, py, w, h, line) {
+    const c = probe(), a = kind === 'clip' ? CLIP[art] : SHAPES[kind] ? { fill: SHAPES[kind] } : isPath(kind) ? { fill: line ? '' : kind, line: line ? kind : '', width: line ? line / Math.min(w, h) * 100 : 4 } : null;
     if (!a) return true;
     if (a.fill && c.isPointInPath(placed(a.fill, 0, 0, w, h), px, py, 'evenodd')) return true;
     c.lineWidth = Math.max(3, (a.width || 4) / 100 * Math.min(w, h));
@@ -434,5 +436,5 @@ window.StudioMagazineArt = (function () {
     return c.createPattern(t, 'repeat');
   }
 
-  return { SHAPES, CLIP, WORDART: WA, names, get, path, placed, drawClip, hits, drawWordArt, groups: () => [...new Set(Object.values(CLIP).map(a => a.group))] };
+  return { SHAPES, CLIP, WORDART: WA, names, get, path, isPath, placed, drawClip, hits, drawWordArt, groups: () => [...new Set(Object.values(CLIP).map(a => a.group))] };
 })();
