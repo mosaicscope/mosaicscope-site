@@ -90,7 +90,7 @@ export const safeCommentary = (text) => text.split(/\n+/).map((p) => (p.match(/[
 
 async function commentary(source) {
   if (controls.brain === "builtin") return "";
-  try { return safeCommentary((await askAI("custom", analyseTable(source.rows).observations.join("\n"), { instruction: "In two short paragraphs, say what these observations could mean and what to check next. Do not add any number that is not listed.", signal: AbortSignal.timeout(controls.brain === "browser" ? 180000 : (+controls.budget || 10) * 1000) })).text); }
+  try { return safeCommentary((await askAI("custom", analyseTable(source.rows).observations.join("\n"), { instruction: "In two short paragraphs, say what these observations could mean and what to check next. Do not add any number that is not listed.", signal: AbortSignal.timeout(controls.brain === "browser" ? 180000 : controls.brain === "free" ? 60000 : (+controls.budget || 10) * 1000) })).text); }
   catch { return ""; }
 }
 
@@ -197,7 +197,7 @@ export async function command(request, env, state) {
   if (what.kind === "revise" && last) {
     const op = /short/i.test(request) ? "shorten" : /long|expand/i.test(request) ? "expand" : /formal/i.test(request) ? "formal" : "humanize";
     let r = null, note = "";
-    if (controls.brain !== "builtin") try { r = await askAI("custom", last.text, { instruction: request, signal: AbortSignal.timeout(controls.brain === "browser" ? 180000 : (+controls.budget || 10) * 1000) }); } catch (e) { note = `(${e.message.split(".")[0]}. I used the built-in brain.)\n`; }
+    if (controls.brain !== "builtin") try { r = await askAI("custom", last.text, { instruction: request, signal: AbortSignal.timeout(controls.brain === "browser" ? 180000 : controls.brain === "free" ? 60000 : (+controls.budget || 10) * 1000) }); } catch (e) { note = `(${e.message.split(".")[0]}. I used the built-in brain.)\n`; }
     r ||= await think(op, last.text);
     return { text: note + r.text, understood: "change my last answer" };
   }
