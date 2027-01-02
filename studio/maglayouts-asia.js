@@ -68,7 +68,7 @@ Gold ground: bg b; s 0 0 100 8 a; s 0 92 100 8 a; p 6 12 42 56 a; p 52 24 42 56 
 -
 Textile stripes: bg p; s 0 0 12 100 a; s 14 0 3 100 b; s 19 0 1 100 i; M 24 5 70 11 i; p 24 20 70 52; H 24 76 70 11 8 a; D 24 89 70 7 3 i
 Miniature frame: bg a; s 5 4 90 92 b; s 7 5.4 86 89.2 k; s 9 6.8 82 86.4 p; p 13 20 74 56 ; M 13 9 74 8 a c; H 13 79 74 10 7 i c
-Folk border: bg p; s 2 2 10 7 a hill; s 14 2 10 7 b hill; s 26 2 10 7 a hill; s 38 2 10 7 b hill; s 50 2 10 7 a hill; s 62 2 10 7 b hill; s 74 2 10 7 a hill; s 86 2 10 7 b hill; M 6 11 88 14 i c; p 6 28 88 52 r; H 6 83 88 12 8 a c
+-
 Survey grid: bg p; M 5 4 90 10 i; s 5 16 90 0.3 i; p 5 20 44 30; p 51 20 44 30; p 5 52 44 30; s 51 52 44 30 a; H 54 56 38 22 7 p; L 0 5 85 28 10 3 i; L 1 36 85 28 10 3 i; L 2 67 85 28 10 3 i
 `,
 `

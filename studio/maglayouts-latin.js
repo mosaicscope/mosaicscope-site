@@ -61,7 +61,7 @@ Curtain fall: bg k; s 0 0 100 20 a hill; H 10 30 80 20 14 b c; J 25 54 50 28 1; 
     { pal: ['#f4e6c8', '#181210', '#e5197e', '#f29f05'], head: 'Ultra', body: 'Zilla Slab' },
 `
 Relief block: bg p; s 5 4 90 70 i; p 8 6 84 66 m; M 5 77 90 14 a c; H 5 92 90 6 5 i c
-Papel picado: bg a; s 2 0 22 12 b stamp; s 27 0 22 12 p stamp; s 52 0 22 12 b stamp; s 77 0 21 12 p stamp; M 5 15 90 15 p c; p 10 33 80 52 b; H 5 88 90 9 8 p c
+-
 Marigold sun: bg k; s -5 5 110 77 b rays; s 24 25 52 36.7 b circ; p 28 28 44 31 o; M 5 66 90 15 p c; H 10 85 80 11 9 a c
 Lucha mask: bg b; s 16 16 68 62 k shield; p 26 26 48 40 o d; s 26 40 48 4 a; M 5 2 90 11 k c; H 5 81 90 16 12 k c
 Workshop sheet: bg p; H 5 4 90 30 22 i c; s 5 36 90 2 a; p 5 41 56 44 m; s 64 41 31 44 a; L 0 67 45 25 16 3.6 p; L 1 67 65 25 16 3.6 p; M 5 88 90 9 i

@@ -33,7 +33,7 @@ f_weights: x_aucrime_c7 x_ausport_c5 x_ausport_c11 x_nzpulp_c7 x_tamilpocket_c2 
 full: x_independent_i5
 grid: x_indiaarts_i9 x_usweekly_i7
 i_blockprint: x_athletic_c0 x_punk_c8 x_photobook_c2 x_photobook_c7 x_kids_c9 x_garden_c3 x_street_c1
-i_toran: x_aucrime_c1 x_auwestern_c7 x_auromance_c3 x_auscience_c2 x_auscience_c9 x_tamilpocket_c8 x_lookbook_c2 x_lookbook_c6 x_athletic_c6 x_poetryq_c2 x_memphis_c1 x_wedding_c12 x_gallery_c0 x_cafe_c5 x_cafe_c10
+i_toran: x_aucrime_c1 x_auwestern_c7 x_auromance_c3 x_auscience_c2 x_auscience_c9 x_tamilpocket_c8 x_lookbook_c2 x_lookbook_c6 x_athletic_c6 x_poetryq_c2 x_memphis_c1 x_wedding_c12 x_gallery_c0 x_cafe_c5 x_cafe_c10 x_indiaarts_c8 x_lowlands_c2 x_mexico_c1 x_kahaniyan_c9 x_usdetective_c4 x_fooddesk_c5 x_garden_c11 x_cafe_c0 x_aucrime_c0 x_motor_c5
 opener: x_iberian_i4 x_usweekly_i4 x_uscounter_i7 x_argentina_i3 x_argentina_i8 x_auromance_i3 x_auromance_i7 x_auwar_i7 x_nzpulp_i0 x_nzpulp_i1 x_nzweekly_i1 x_goyenda_i11 x_usdetective_i2 x_wedding_i7
 portal: x_music_c3
 quiet: f_stamp x_auwar_c7 x_architecture_c6 x_wellness_c11 x_cafe_c8
@@ -110,7 +110,6 @@ x_indiaarts_c0: x_japan_c7 x_italian_c2 x_nordic_c0 x_independent_c1 x_jasoosi_c
 x_indiaarts_c1: x_usdetective_c10
 x_indiaarts_c3: x_aucrime_c9 x_shankar_c1
 x_indiaarts_c6: x_nzpulp_c3 x_nzweekly_c6 x_music_c1 x_tech_c9
-x_indiaarts_c8: x_kahaniyan_c9 x_usdetective_c4 x_fooddesk_c5 x_garden_c11 x_cafe_c0
 x_indiaarts_i1: x_kahaniyan_i11 x_tamilpocket_i7 x_lookbook_i6 x_architecture_i0 x_cinema_i4
 x_indiaarts_i2: x_nordic_i0 x_auromance_i4 x_auscience_i11 x_ausport_i2 x_lookbook_i5 x_travelmag_i1 x_poetryq_i3 x_minimal_i10 x_memphis_i12 x_punk_i9 x_wedding_i4 x_garden_i1 x_wellness_i4
 x_indiaarts_i5: x_usfashion_i9
@@ -141,7 +140,6 @@ x_lowlands_c0: x_lookbook_c10 x_architecture_c10 x_cinema_c10
 x_lowlands_c9: x_shankar_c2 x_shankar_c3 x_wedding_c6
 x_memphis_i6: x_photobook_i8 x_motor_i9
 x_mexico_c0: x_nzpulp_c12 x_punk_c5
-x_mexico_c1: x_aucrime_c0 x_motor_c5
 x_mexico_c6: x_shankar_c8 x_street_c11
 x_mexico_i2: x_street_i8
 x_mexico_i7: x_poetryq_i1

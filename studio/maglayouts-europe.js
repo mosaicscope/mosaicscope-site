@@ -89,7 +89,7 @@ Interview break: Q 6 6 88 34 9 a; p 6 44 30 49 m; J 40 44 26 49 1; J 69 44 25 49
 `
 Secession square: bg p; s 12 8 76 54 i; p 14 9.4 72 51; M 12 65 76 10 i c; s 12 77 8 5.6 a; s 28 77 8 5.6 a; s 44 77 8 5.6 a; s 60 77 8 5.6 a; s 76 77 8 5.6 a; H 12 86 76 10 6 i c
 Gold pillar pair: bg p; s 6 4 10 92 a; s 84 4 10 92 a; M 20 6 60 12 i c; p 22 22 56 56 a; H 22 81 56 13 7 i c
-Check band: bg p; s 5 3 10 7 i; s 25 3 10 7 i; s 45 3 10 7 i; s 65 3 10 7 i; s 85 3 10 7 i; s 15 10 10 7 i; s 35 10 10 7 i; s 55 10 10 7 i; s 75 10 10 7 i; M 5 20 90 12 i c; p 5 36 90 46; H 5 85 90 11 8 a c
+-
 Built frame: bg b; s 4 3 92 5 k; s 4 92 92 5 k; s 4 8 7 84 k; s 89 8 7 84 k; s 14 11 72 78 p; M 18 15 64 12 i c; p 22 30 56 42; H 18 76 64 10 8 a c
 Square quarter: p 0 0 50 35; s 50 0 50 35 a; s 0 35 50 35 i; p 50 35 50 35; M 4 38 42 20 p; H 54 5 42 25 9 k; s 0 70 100 30 p; D 6 76 60 14 3.6 i; I 70 90 24 3 i r
 Tall monogram: bg i; M 30 6 40 10 a c; s 49.5 18 1 14 a; p 25 34 50 50 b; H 10 87 80 9 7 p c U
