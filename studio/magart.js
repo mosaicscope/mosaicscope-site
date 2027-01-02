@@ -237,10 +237,21 @@ window.StudioMagazineArt = (function () {
     out.addPath(path(d), new DOMMatrix([w / 100, 0, 0, h / 100, x, y]));
     return out;
   }
+  function fade(c, g, x, y, w, h, colour) {
+    const X = (v) => x + v * w / 100, Y = (v) => y + v * h / 100, rgb = /^#[0-9a-f]{6}$/i.test(colour) ? [1, 3, 5].map(i => parseInt(colour.slice(i, i + 2), 16)) : [255, 255, 255];
+    const out = g.at ? c.createRadialGradient(X(g.at[0]), Y(g.at[1]), g.at[2] / 100 * Math.max(w, h), X(g.at[0]), Y(g.at[1]), g.at[3] / 100 * Math.max(w, h)) : c.createLinearGradient(X(g.line[0]), Y(g.line[1]), X(g.line[2]), Y(g.line[3]));
+    g.stops.forEach(([at, a]) => out.addColorStop(at, `rgba(${rgb},${Math.min(1, Math.max(0, a))})`));
+    return out;
+  }
   function drawClip(c, name, x, y, w, h, colour) {
     const a = CLIP[name];
     if (!a) return;
-    if (a.fill) { c.fillStyle = colour; c.fill(placed(a.fill, x, y, w, h), 'evenodd'); }
+    c.save();
+    // Textures that run past their box are trimmed to it
+    if (a.clip) { c.beginPath(); c.rect(x, y, w, h); c.clip(); }
+    // Light overlays fade the chosen colour across their box
+    const paint = a.grad ? fade(c, a.grad, x, y, w, h, colour) : colour;
+    if (a.fill) { c.fillStyle = paint; c.fill(placed(a.fill, x, y, w, h), a.grad ? 'nonzero' : 'evenodd'); }
     if (a.line) {
       c.save();
       // Lines keep an even thickness however the drawing is stretched
@@ -248,6 +259,7 @@ window.StudioMagazineArt = (function () {
       c.stroke(placed(a.line, x, y, w, h));
       c.restore();
     }
+    c.restore();
   }
   // Whether a press at (px, py), in a drawing w by h, lands on ink (with a finger's slack)
   const probe = () => probe.c || (probe.c = document.createElement('canvas').getContext('2d'));

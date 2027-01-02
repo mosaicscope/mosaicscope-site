@@ -39,3 +39,25 @@ The judging bodies (ASME, SPD) name image and copy quality, significance and new
 `node tools/check-magazine.mjs` (with the site served locally) turns each page into layers (picture, large type, small type, shapes, ground) and fails if any new layout overlaps another, new or old, by more than 0.70.
 It also fails on lost or unreadably small headline words, text on text, text off the page, a repeated name, or two effects that render nearly the same.
 This catches structural near-copies. It cannot judge taste, so look at the contact sheets too: `--sheets=DIR`.
+
+## Second round: pulp magazines of Australia, New Zealand and India (January 2027)
+
+### Australia
+- The 1939 embargo on American pulps left the market to Sydney publishers (Horwitz, Cleveland, Calvert, Currawong, Invincible Press and others), with Frew and Frank Johnson in comics. Covers were lurid painted scenes with heavy lettering. The restrictions ended in 1959.
+- Sources: <https://www.abc.net.au/news/2015-02-07/nsw-state-library-exhibition-explores-australian-pulp-fiction/6076954>, <https://www.naa.gov.au/blog/prohibited-pulp>, Toni Johnson-Woods, *Pulp* (National Library of Australia, 2004).
+
+### New Zealand
+- Import controls from 1938 kept some comics out; Australian pulps were distributed there.
+- Sources: <https://www.otago.ac.nz/library/exhibitions/pulp_fiction>, Te Ara pages on censorship and comics.
+- **Gap:** no locally printed New Zealand pulps were found. The two New Zealand sets are our own reading of the shelf, not a copy of a documented house style.
+
+### India
+- Hindi: Manohar Kahaniyan (Maya Press), Maya, Satyakatha and Jasoosi Duniya: crude, striking covers with headlines previewing the stories. Sources disagree on Manohar Kahaniyan's launch year (1944 or 1957).
+- Tamil: the pocket crime novels gathered in Blaft's anthology (2008), collage covers, English boast titles; Tamilvanan's detective Shankarlal. Sources: <https://en.wikipedia.org/wiki/Tamilvanan>, crimereads.com and lareviewofbooks.org articles on Blaft.
+- **Gap:** nothing was found on Bengali mystery (goyenda) covers; that set is our own reading.
+
+### United States, for comparison
+- Flat saturated colour on cheap paper, large yellow or red title lettering on its own block, issue month on the cover.
+
+### What was made from it
+The 1,000 layouts in `studio/maglayouts-more.js` are original. `tools/compose-layouts.mjs` composes them from page-building rules (picture arrangements, ornaments, palettes and type drawn from the notes above) and keeps only those that pass its fit and look-alike tests. They were not drawn one by one by hand. No cover, masthead or picture was copied.

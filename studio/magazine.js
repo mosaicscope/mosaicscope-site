@@ -11,6 +11,7 @@ window.StudioMagazine = function (api) {
   window.StudioMagazineWorlds(D);
   window.StudioMagazineLayouts.register(D);
   const ART = window.StudioMagazineArt;
+  window.StudioMagazineOverlays.register(ART);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), copy = (o) => JSON.parse(JSON.stringify(o));
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const btn = (text, fn, cls = 'btn small', label) => { const b = el('button', cls, text); b.type = 'button'; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; };
@@ -234,7 +235,12 @@ window.StudioMagazine = function (api) {
       let q = x + w * 0.08, seed = 7;
       while (q < x + w * 0.92) { seed = (seed * 73 + 41) % 997; const b = (1 + seed % 3) * w * 0.0085; c.fillRect(q, y + h * 0.1, Math.min(b, x + w * 0.92 - q), h * 0.64); q += b + (1 + (seed >> 3) % 3) * w * 0.0085; }
       c.font = `${h * 0.17}px Inter, sans-serif`; c.textAlign = 'center'; c.fillText('0 00000 00000 0', x + w / 2, y + h * 0.93);
-    } else if (it.kind === 'clip') ART.drawClip(c, it.art, x, y, w, h, col);
+    } else if (it.kind === 'clip') {
+      const mode = c.globalCompositeOperation;
+      if (it.blend) c.globalCompositeOperation = it.blend;
+      ART.drawClip(c, it.art, x, y, w, h, col);
+      c.globalCompositeOperation = mode;
+    }
     else { c.fillStyle = col; fillShape(c, shapePath(c, it.kind, x, y, w, h)); }
     c.globalAlpha = was;
     if (it.text) {
@@ -658,7 +664,8 @@ window.StudioMagazine = function (api) {
         select('Look', [['none', 'As it is'], ['mono', 'Black and white'], ['duo', 'Two colours'], ['warm', 'Warm'], ['faded', 'Faded print'], ['dark', 'Darker'], ['light', 'Lighter']], () => cur.fx, v => set('fx', v)),
         select('Shape', [['rect', 'Rectangle'], ['round', 'Rounded'], ['circle', 'Circle'], ['arch', 'Arch'], ['burst', 'Sticker'], ['star', 'Star'], ...['cusp', 'half', 'diamond', 'hex', 'octagon', 'heart', 'blob', 'stamp', 'cloud', 'shield', 'paisley', 'torn', 'scallop', 'seal', 'pill', 'speech'].map(k => [k, KIND[k] || k[0].toUpperCase() + k.slice(1)])], () => it.shape || 'rect', v => { it.shape = v; }));
     }
-    if (it.type === 'shape' && it.kind !== 'barcode') { if (it.kind !== 'fade') box.append(colorPick('Colour', it, 'color')); box.append(slider('Strength', 0, 100, 1, () => it.alpha ?? 100, v => { it.alpha = v; })); }
+    if (it.type === 'shape' && it.kind !== 'barcode') { if (it.kind !== 'fade') box.append(colorPick('Colour', it, 'color')); box.append(slider('Strength', 0, 100, 1, () => it.alpha ?? 100, v => { it.alpha = v; }));
+      if (it.kind === 'clip') box.append(select('Mix with what is under it', [['', 'Cover it'], ['multiply', 'Multiply (darken)'], ['screen', 'Screen (lighten)'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['color', 'Tint its colour'], ['difference', 'Difference']], () => it.blend || '', v => { if (v) it.blend = v; else delete it.blend; })); }
     if (it.type === 'shape' && it.kind === 'barcode') box.append(el('p', 'hint', 'This barcode is only a drawing. It will not scan.'));
     box.append(slider('Turn', -180, 180, 0.5, () => it.rot || 0, v => { it.rot = v; }));
     const extra = el('details', 'mag-group'), more = el('div', 'stack'), own = (text, k, a, b, step, usual = 0) => slider(text, a, b, step, () => it[k] ?? usual, v => { it[k] = v; });
