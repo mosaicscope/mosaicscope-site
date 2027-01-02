@@ -921,6 +921,16 @@ window.StudioMagazine = function (api) {
   $('magPDF').addEventListener('click', () => save('pdf'));
   $('magPNG').addEventListener('click', () => save('png'));
   $('magZIP').addEventListener('click', () => save('zip'));
+  const collage = window.StudioCollage.maker({ el, btn, ART, loadFonts, bytes, downloadBlob: api.downloadBlob,
+    current: () => api.grabPhoto(2600), pictures: () => (mag().pool || []).filter(id => pics.has(id)).map(id => [id, pics.get(id).img]),
+    // The finished collage goes onto the page as one picture, at its own shape
+    addToPage: (canvas, aspect) => {
+      const id = uid(), key = 'x' + uid(), w = Math.min(88, (H() - 12) / aspect);
+      pics.set(id, { name: 'Collage', img: canvas });
+      page().pics[key] = { pic: id };
+      addItem({ type: 'photo', key, x: (100 - w) / 2, y: (H() - w * aspect) / 2, w, h: w * aspect });
+    } });
+  $('magCollageBtn').addEventListener('click', () => collage.open());
   window.StudioMagazineSocial({ el, btn, $, mag, page, loadFonts, render: renderShape, bytes, fileName, downloadBlob: api.downloadBlob, buildZip: api.buildZip });
 
   /* ---------------------------------------------------------------- THEMES AND SLIDERS (maglooks.js) */
