@@ -459,3 +459,9 @@ dialog#editorDialog[open] { display: flex; flex-direction: column; }
 .mb-card:hover .mb-star, .mb-star:focus-visible, .mb-star[aria-pressed="true"] { opacity: 1; }
 @media (hover: none) { .mb-star { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .mb-pick canvas { transition: none; } }
+
+/* Social sizes: previews side by side, each at its real shape */
+.soc-grid { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; min-height: 120px; }
+.soc-card { margin: 0; max-width: 260px; font-size: 12.5px; }
+.soc-card canvas { display: block; max-width: 100%; height: auto; margin-bottom: 6px; border-radius: 4px; background: #23252b; }
+.soc-how { display: block; opacity: .7; }

@@ -16,8 +16,8 @@ window.StudioMagazine = function (api) {
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const btn = (text, fn, cls = 'btn small', label) => { const b = el('button', cls, text); b.type = 'button'; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; };
   const pics = new Map();       // id -> { name, img }
-  let on = false, sel = null, drag = null, live = null, editing = null, fontsReady = null, snapLines = [], over = new Set(), queued = 0, tocAt = [], zine = null, looks = null, guide = null, moreOpen = false;
-  const mag = () => state.mag, page = () => mag().pages[mag().cur], ratio = () => D.SIZES[mag().size][1], H = () => 100 * ratio();
+  let on = false, sel = null, drag = null, live = null, editing = null, fontsReady = null, snapLines = [], over = new Set(), queued = 0, tocAt = [], zine = null, looks = null, guide = null, moreOpen = false, shape = 0;
+  const mag = () => state.mag, page = () => mag().pages[mag().cur], ratio = () => shape || D.SIZES[mag().size][1], H = () => 100 * ratio();
   const item = () => page() && page().items.find(i => i.id === sel) || null;
 
   /* ---------------------------------------------------------------- FONTS */
@@ -788,6 +788,76 @@ window.StudioMagazine = function (api) {
     addPictures([...ev.dataTransfer.files], it && it.type === 'photo' ? it.key : null);
   }));
 
+  /* ---------------------------------------------------------------- OTHER SHAPES (magsocial.js) */
+  // Runs fn as though the page were h / w tall
+  function atShape(r, fn) { const keep = shape, was = over; shape = r; over = new Set(); try { return fn(); } finally { shape = keep; over = was; } }
+  // Which boxes of words overlap, and whether any leaves the page or overflows
+  function wordFaults(p) {
+    const boxes = p.items.filter(i => i.type === 'text' || i.type === 'toc').map(i => { let { x, y, w } = i, h = i.type === 'toc' ? i.h : heightOf(i, p); if (Math.abs(i.rot || 0) === 90) { const cx = x + w / 2, cy = y + h / 2; [w, h] = [h, w]; x = cx - w / 2; y = cy - h / 2; } return { key: i.key, x, y, w, h }; });
+    const out = p.items.filter(i => over.has(i.id)).map(i => 'full ' + i.key);
+    boxes.forEach((a, i) => {
+      if (a.y < -1.5 || a.y + a.h > H() + 1) out.push('off ' + a.key);
+      boxes.slice(i + 1).forEach(b => { if (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1) out.push(a.key + '+' + b.key); });
+    });
+    return out;
+  }
+  // The page shown whole, centred on its own paper colour
+  function fitted(c, pg) {
+    const x = c.getContext('2d', { willReadFrequently: true }), r = ratio(), h = Math.min(c.height * 0.94, c.width * 0.94 * r), one = el('canvas');
+    one.height = Math.max(1, Math.round(h)); one.width = Math.max(1, Math.round(h / r));
+    draw(one.getContext('2d', { willReadFrequently: true }), pg, one.width);
+    x.fillStyle = color(pg.bg || 'paper'); x.fillRect(0, 0, c.width, c.height);
+    // A soft edge so the page reads as a sheet even when the two colours match
+    x.save(); x.shadowColor = 'rgba(0,0,0,.32)'; x.shadowBlur = c.width * 0.025; x.shadowOffsetY = c.width * 0.008;
+    x.drawImage(one, Math.round((c.width - one.width) / 2), Math.round((c.height - one.height) / 2));
+    x.restore();
+    return 'Shown whole';
+  }
+  // Wide shapes: the page's picture on the left, its words set again on the right
+  function wide(c, pg) {
+    return atShape(c.height / c.width, () => {
+      const tall = H(), photo = pg.items.find(i => i.type === 'photo'), pw = photo ? Math.min(52, Math.max(38, tall * 1.1)) : 0, x = pw + 4, w = 100 - pw - 8;
+      const p = { id: 'wide', layout: pg.layout, n: pg.n, bg: pg.bg, words: { ...pg.words }, pics: { ...pg.pics }, plain: pg.plain, items: [] };
+      if (photo) p.items.push({ ...photo, x: 0, y: 0, w: pw, h: tall, rot: 0, id: photo.id });
+      const has = (k) => String(wordsOf({ type: 'text', key: k }, p) || '').trim();
+      const parts = [['masthead', 0.075, 'head'], ['headline', 0.17, 'head'], ['deck', 0.062, 'body']].filter(([k]) => has(k));
+      let k = 1;
+      for (let n = 0; n < 40; n++) {
+        const texts = parts.map(([key, s, font]) => wholeWords({ id: 'w-' + key, type: 'text', key, x, y: 0, w, font, size: Math.min(s * tall, w * 0.2) * k, lead: font === 'body' ? 1.32 : 1.04, color: 'auto' }, p));
+        const high = texts.map(t => heightOf(t, p)), gap = tall * 0.045, all = high.reduce((a, b) => a + b, 0) + gap * Math.max(0, texts.length - 1);
+        if (all > tall * 0.86) { k *= 0.94; continue; }
+        let y = (tall - all) / 2;
+        texts.forEach((t, i) => { t.y = y; y += high[i] + gap; });
+        p.items.push(...texts);
+        break;
+      }
+      draw(c.getContext('2d', { willReadFrequently: true }), p, c.width);
+      return 'Set side by side';
+    });
+  }
+  function renderShape(c, pg, mode, sharp) {
+    const keep = live, r = c.height / c.width;
+    if (sharp) live = api.grabPhoto(Math.min(4096, Math.max(c.width, c.height)));
+    try {
+      if (mode === 'fit') return fitted(c, pg);
+      if (r < 0.95) return wide(c, pg);
+      if (Math.abs(r - ratio()) < 0.01) { draw(c.getContext('2d', { willReadFrequently: true }), pg, c.width); return 'Your page as it is'; }
+      if (!pg.edited && !pg.items.some(i => i.own)) {
+        // Boxes that already overlap on your page (a date beside a price) may go on doing so
+        const scratch = el('canvas'); scratch.width = 120; scratch.height = Math.round(120 * ratio());
+        draw(scratch.getContext('2d', { willReadFrequently: true }), pg, 120);
+        const usual = new Set(wordFaults(pg)), done = atShape(r, () => {
+          const p = build({ ...pg, words: { ...pg.words }, items: [] }, pg.layout);
+          if (pg.layout === 'classic') arrange(p);
+          draw(c.getContext('2d', { willReadFrequently: true }), p, c.width);
+          return wordFaults(p).every(f => usual.has(f));
+        });
+        if (done) return 'Laid out again for this shape';
+      }
+      return fitted(c, pg);
+    } finally { live = keep; }
+  }
+
   /* ---------------------------------------------------------------- SAVING */
   const fileName = () => (mag().words.masthead || 'magazine').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'magazine';
   // Encoded straight away: the browser's background encoder can leave each page waiting several seconds
@@ -851,6 +921,7 @@ window.StudioMagazine = function (api) {
   $('magPDF').addEventListener('click', () => save('pdf'));
   $('magPNG').addEventListener('click', () => save('png'));
   $('magZIP').addEventListener('click', () => save('zip'));
+  window.StudioMagazineSocial({ el, btn, $, mag, page, loadFonts, render: renderShape, bytes, fileName, downloadBlob: api.downloadBlob, buildZip: api.buildZip });
 
   /* ---------------------------------------------------------------- THEMES AND SLIDERS (maglooks.js) */
   $('magSel').addEventListener('input', () => { page().edited = true; });

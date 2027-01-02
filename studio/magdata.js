@@ -21,7 +21,7 @@ window.StudioMagazineData = function () {
     ['Sea', '#eef5f9', '#0d2a3f', '#0f6fae', '#ffd166'], ['Mustard', '#fbf4df', '#2a2415', '#c98a00', '#3d5a50'], ['Mono', '#ffffff', '#0c0c0c', '#0c0c0c', '#dcdcdc'], ['Acid', '#f3ff63', '#101010', '#5b2bd9', '#ffffff'],
     ['Clay', '#f3e6da', '#3a1f14', '#a4502c', '#7c8f7a'], ['Lilac', '#f4effb', '#251a3f', '#6b45c6', '#ffe08a'], ['Forest', '#16241c', '#f1ecdc', '#dca94b', '#2f4a3a'], ['Candy', '#fff2e8', '#26204a', '#f0506e', '#38c6c0']
   ];
-  const SIZES = [['A4', 1.4142, 210], ['US Letter', 1.2941, 215.9], ['Square', 1, 210], ['Phone story', 1.7778, 108]];
+  const SIZES = [['A4', 1.4142, 210], ['US Letter', 1.2941, 215.9], ['Square', 1, 210], ['Phone story', 1.7778, 108], ['Instagram post 4:5', 1.25, 190], ['Pinterest pin', 1.5, 170]];
 
   // Each idea fills a whole issue: feats are [headline, one-line summary]
   const TOPICS = {
