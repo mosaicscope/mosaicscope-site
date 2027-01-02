@@ -39,7 +39,7 @@ window.StudioMagazineShelves = function (api) {
   words.addEventListener('input', () => { clearTimeout(words.t); words.t = setTimeout(words_, 200); });
 
   /* ---------------- clip art and shapes */
-  const find2 = search('Search clip art', 'Search: diwali, coffee, travel…'), kind = el('select', 'field'), grid2 = el('div', 'clip-grid'), count2 = el('p', 'hint');
+  const find2 = search('Search overlays and clip art', 'Search: frame, tape, glow, coffee…'), kind = el('select', 'field'), grid2 = el('div', 'clip-grid'), count2 = el('p', 'hint');
   kind.setAttribute('aria-label', 'Kind of clip art'); count2.setAttribute('role', 'status');
   [['', 'Every kind'], ...ART.groups().map(g => [g, g]), ['Shapes', 'Shapes']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; kind.append(o); });
   $('magClip').append(find2, kind, count2, grid2);
@@ -47,7 +47,9 @@ window.StudioMagazineShelves = function (api) {
   const ALL = [...Object.entries(ART.CLIP).map(([name, a]) => ({ name, group: a.group, words: a.words, clip: true })), ...Object.keys(ART.SHAPES).map(k => ({ name: k, group: 'Shapes', words: 'shape', clip: false }))];
   function put(a) {
     const size = 30, base = { type: 'shape', x: 35, y: H() * 0.38, w: size, h: size, color: 'accent' };
-    addItem(a.clip ? { ...base, kind: 'clip', art: a.name } : { ...base, kind: a.name });
+    // Frames, corners and light are made to sit over the whole page
+    const whole = ['Frames', 'Corners', 'Light and glow'].includes(a.group) ? { x: 0, y: 0, w: 100, h: H() } : {};
+    addItem(a.clip ? { ...base, ...whole, kind: 'clip', art: a.name } : { ...base, kind: a.name });
   }
   function clips() {
     const q = find2.value.trim().toLowerCase(), list = ALL.filter(a => (!kind.value || a.group === kind.value) && (!q || (a.name + ' ' + a.words + ' ' + a.group).toLowerCase().includes(q)));
