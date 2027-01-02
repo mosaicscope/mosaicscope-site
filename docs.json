@@ -1,7 +1,28 @@
 {
- "at": 1798854365815,
- "key": "1wk46m8",
+ "at": 1798857005272,
+ "key": "1v2z99e",
  "findings": [
+  {
+   "kind": "doc-dead-path",
+   "severity": "low",
+   "where": "docs/office-premium-plan.md",
+   "detail": "mentions `premium-list.js`, which doesn't exist",
+   "fp": "doc-dead-path|lkicnw"
+  },
+  {
+   "kind": "doc-dead-path",
+   "severity": "low",
+   "where": "docs/office-premium-plan.md",
+   "detail": "mentions `premium.js`, which doesn't exist",
+   "fp": "doc-dead-path|12kd321"
+  },
+  {
+   "kind": "doc-dead-path",
+   "severity": "low",
+   "where": "docs/office-premium-plan.md",
+   "detail": "mentions `mailrules.js`, which doesn't exist",
+   "fp": "doc-dead-path|11hkcwk"
+  },
   {
    "kind": "doc-dead-path",
    "severity": "low",
