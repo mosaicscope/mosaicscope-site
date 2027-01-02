@@ -17,6 +17,7 @@ import { toMbox } from "./mime.js";
 import { readAny, paragraphs, parseCsv, sheetFromRows, markdown } from "./formats.js";
 import { DECKS, DOCS, SHEETS } from "./templates.js";
 import { allTools, palette, show } from "./tools.js";
+import { openPremium, toolsFor } from "./premium.js";
 import { assistant, prefs, setPref } from "./assist.js";
 import { askAI, controls } from "./ai.js";
 import { join, roomLink, importKey } from "./collab.js";
@@ -579,7 +580,7 @@ function close() {
   editor = null; current = null; goal = null;
   view.replaceChildren(); ribbon.replaceChildren();
   document.body.dataset.app = "";
-  ribbon.hidden = title.hidden = $("toolsBtn").hidden = $("phone").hidden = $("dock").hidden = card.hidden = true;
+  ribbon.hidden = title.hidden = $("toolsBtn").hidden = $("phone").hidden = $("dock").hidden = card.hidden = $("premiumBtn").hidden = true;
   corrector.detach();
   clearTimeout(lookTimer);
   $("beside").hidden = true;
@@ -627,6 +628,7 @@ async function routeTo(doc) {
   document.title = `${doc.title} · Mosaic ${app.name}`;
   title.value = doc.title;
   editor = app.mount({ doc, view, ribbon, changed, compose: (page) => { companion.detach(); corrector.detach(); if (page) { companion.attach(page); corrector.attach(page); } } });
+  $("premiumBtn").hidden = $("dockPremium").hidden = !editor.api.premium;
   if (doc.type === "write") { companion.attach(editor.api.page); watch(editor.api.page); corrector.attach(editor.api.page); }
   if (doc.type === "write" || doc.type === "mail") ribbon.append(correctSwitch());
   setTimeout(look, 800);
@@ -733,7 +735,8 @@ for (const [group, name, fn] of [
   ["Read", "Explain this document", () => companion.ai(editor.api, "explain")],
   ["Read", "Search everything I have written", async () => { const v = await ask("Search my memory", [{ name: "q", label: "What are you looking for?" }], "Search"); if (!v?.q) return; const found = await memory.recall(v.q, { limit: 8 }); show("From my memory", found.length ? found.map((f) => el("article", {}, f.source.startsWith("doc:") ? el("a", { href: "#" + f.source.slice(4), onclick: () => $("dialog").close() }, f.title) : el("b", {}, f.title), el("p", {}, f.text.slice(0, 280)))) : "Nothing found."); }],
 ]) tools.unshift({ app: "all", group, name, run: fn });
-const openTools = () => editor && palette(tools, editor.api);
+const openTools = () => editor && palette(editor.api.premium ? [...tools, ...toolsFor(editor.api.type, editor.api.premium)] : tools, editor.api);
+const premium = () => editor?.api.premium && openPremium(editor.api.type, editor.api.premium);
 $("phone").addEventListener("click", () => handoff().catch(fail));
 $("dockPhone").addEventListener("click", () => handoff().catch(fail));
 $("dockTools").addEventListener("click", openTools);
@@ -746,6 +749,8 @@ title.addEventListener("input", () => { if (current) { current.title = title.val
 $("home").addEventListener("click", () => { history.pushState(null, "", location.pathname); route(); });
 $("cloud").addEventListener("click", cloudDialog);
 $("toolsBtn").addEventListener("click", openTools);
+$("premiumBtn").addEventListener("click", premium);
+$("dockPremium").addEventListener("click", premium);
 $("assist").addEventListener("click", () => companion.toggle());
 addEventListener("hashchange", route);
 addEventListener("pagehide", leaving);

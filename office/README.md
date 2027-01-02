@@ -54,6 +54,13 @@ In the "Extras…" menu of each ribbon, and under Extras in Tools.
 - **Pace line** (Slides): shares your minutes across the slides by the length of the notes, shows a thin line while presenting (T for the clock), then planned against actual.
 - **From the back row** (Slides): blur, glare and colour-blind views, and text under size 18. An approximation, not an eye test.
 
+## Premium
+200 tools that other products charge for, behind one ★ Premium button: search in plain words, see the result first, press one button, Undo. Sheets 100, Write 45, Slides 22, PDF 13, Mail 10, Calendar 10. They all run on the device. The list, who charges for each, and which of those claims are confirmed: `docs/office-premium-plan.md`.
+
+- To add one: a line in `premium-list.js` and a function of the same id in that app's `premium-*.js`. It returns `{ fields, make(values) }`; `make` returns `{ view, apply }` and must not change anything until `apply`.
+- Mail cannot send by itself. "Send later" and "Hide until later" are reminders, and need the page open to notify.
+- Redaction replaces the marked pages with pictures, so the words are gone from the file. Always look through the result.
+
 ## Mail
 Opens `.eml` and `.mbox`, shows messages as plain text, and writes replies with spell check and auto-correct. "Send with my mail app" hands the draft to your own mail program; long ones download as `.eml`. It does not connect to a mail server, so new mail does not arrive by itself.
 

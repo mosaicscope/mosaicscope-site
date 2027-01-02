@@ -4,6 +4,7 @@ import { readAny } from "./formats.js";
 import { unzip, zip } from "./zip.js";
 import { docText } from "./mind.js";
 import { sanitize } from "./sanitize.js";
+import { openPremium } from "./premium.js";
 import { SOURCES } from "./research.js";
 import { askAI, controls } from "./ai.js";
 import { createLibrary, quote, questionsFor, research, researchHtml } from "./library.js";
@@ -242,6 +243,7 @@ function pdfView({ view, create, say }) {
   const mark = el("input", { type: "text", value: "CONFIDENTIAL", "aria-label": "Watermark text" });
   const bar = el("div", { className: "pdf-bar", hidden: true },
     button("Download", run_(() => save(bytes)), "primary"),
+    button("★ Premium", () => openPremium("pdf", () => ({ bytes, name, pdf: doc, openPdf, png, picked: spec(), show: (b) => show(b), before: () => { const was = bytes; return () => show(was).catch(fail); } }))),
     button("Undo", run_(async () => { if (history.length) await show(history.pop(), false); })),
     button("Add files", run_(async () => load(await chooseFiles(".pdf,image/png,image/jpeg")))),
     button("Turn", run_(async () => show(await P.rotate(bytes, picked.size ? spec() : "", 90)))),

@@ -3,17 +3,19 @@ import { el, btn, group, download, chooseFile } from "./ui.js";
 import { parseIcs } from "./formats.js";
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// every: each 2nd week and so on; until: the last day; skip: days taken out of a repeating event
 export function occursOn(e, day) {
-  if (day < e.date) return false;
-  if (e.repeat === "daily") return true;
-  const a = new Date(e.date + "T12:00"), b = new Date(day + "T12:00");
-  if (e.repeat === "weekly") return a.getDay() === b.getDay();
-  if (e.repeat === "monthly") return a.getDate() === b.getDate();
-  if (e.repeat === "yearly") return day.slice(5) === e.date.slice(5);
+  if (day < e.date || (e.until && day > e.until) || e.skip?.includes(day)) return false;
+  if (!e.repeat) return day === e.date;
+  const a = new Date(e.date + "T12:00Z"), b = new Date(day + "T12:00Z"), n = e.every || 1, days = Math.round((b - a) / 864e5), months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth();
+  if (e.repeat === "daily") return days % n === 0;
+  if (e.repeat === "weekly") return days % (7 * n) === 0;
+  if (e.repeat === "monthly") return a.getUTCDate() === b.getUTCDate() && months % n === 0;
+  if (e.repeat === "yearly") return day.slice(5) === e.date.slice(5) && (months / 12) % n === 0;
   return day === e.date;
 }
 const escIcs = (s) => String(s).replace(/([\\,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
-export const toIcs = (events) => ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MosaicScope//Office//EN", ...events.flatMap((e) => ["BEGIN:VEVENT", `UID:${e.id}@mosaic`, `DTSTART:${e.date.replace(/-/g, "")}${e.time ? "T" + e.time.replace(":", "") + "00" : ""}`, `SUMMARY:${escIcs(e.title)}`, e.notes ? `DESCRIPTION:${escIcs(e.notes)}` : null, e.repeat ? `RRULE:FREQ=${e.repeat.toUpperCase()}` : null, "END:VEVENT"].filter(Boolean)), "END:VCALENDAR", ""].join("\r\n");
+export const toIcs = (events) => ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MosaicScope//Office//EN", ...events.flatMap((e) => ["BEGIN:VEVENT", `UID:${e.id}@mosaic`, `DTSTART:${e.date.replace(/-/g, "")}${e.time ? "T" + e.time.replace(":", "") + "00" : ""}`, `SUMMARY:${escIcs(e.title)}`, e.notes ? `DESCRIPTION:${escIcs(e.notes)}` : null, e.time ? `DURATION:PT${e.mins || 60}M` : null, e.repeat ? `RRULE:FREQ=${e.repeat.toUpperCase()}${e.every > 1 ? ";INTERVAL=" + e.every : ""}${e.until ? ";UNTIL=" + e.until.replace(/-/g, "") + (e.time ? "T235959" : "") : ""}` : null, ...(e.skip || []).map((d) => `EXDATE:${d.replace(/-/g, "")}${e.time ? "T" + e.time.replace(":", "") + "00" : ""}`), "END:VEVENT"].filter(Boolean)), "END:VCALENDAR", ""].join("\r\n");
 
 export function mountCalendar({ doc, view, ribbon, changed }) {
   const data = doc.data;
@@ -25,10 +27,10 @@ export function mountCalendar({ doc, view, ribbon, changed }) {
   function edit(e, date) {
     const d = document.getElementById("dialog");
     const field = (label, props) => { const i = el("input", props); return [el("label", {}, label, i), i]; };
-    const [l1, title] = field("Event", { value: e?.title || "", required: true }), [l2, when] = field("Date", { type: "date", value: e?.date || date, required: true }), [l3, time] = field("Time", { type: "time", value: e?.time || "" }), [l4, notes] = field("Notes", { value: e?.notes || "" });
+    const [l1, title] = field("Event", { value: e?.title || "", required: true }), [l2, when] = field("Date", { type: "date", value: e?.date || date, required: true }), [l3, time] = field("Time", { type: "time", value: e?.time || "" }), [l4, notes] = field("Notes", { value: e?.notes || "" }), [l5, mins] = field("Minutes", { type: "number", min: 5, step: 5, value: e?.mins || 60 });
     const repeat = el("select", {}, ["", "daily", "weekly", "monthly", "yearly"].map((v) => el("option", { value: v, selected: v === (e?.repeat || "") }, v || "Does not repeat")));
-    d.replaceChildren(el("form", { onsubmit: (ev) => { ev.preventDefault(); const next = { id: e?.id || crypto.randomUUID(), title: title.value, date: when.value, time: time.value, notes: notes.value, repeat: repeat.value }; if (e) data.events[data.events.indexOf(e)] = next; else data.events.push(next); d.close(); save(); if (next.time && "Notification" in window && Notification.permission === "default") Notification.requestPermission(); } },
-      el("h2", {}, e ? "Edit event" : "New event"), l1, l2, l3, el("label", {}, "Repeats", repeat), l4,
+    d.replaceChildren(el("form", { onsubmit: (ev) => { ev.preventDefault(); const next = { ...e, mins: Math.max(1, Math.round(+mins.value) || 60), id: e?.id || crypto.randomUUID(), title: title.value, date: when.value, time: time.value, notes: notes.value, repeat: repeat.value }; if (e) data.events[data.events.indexOf(e)] = next; else data.events.push(next); d.close(); save(); if (next.time && "Notification" in window && Notification.permission === "default") Notification.requestPermission(); } },
+      el("h2", {}, e ? "Edit event" : "New event"), l1, l2, l3, l5, el("label", {}, "Repeats", repeat), l4,
       el("div", { className: "row" }, e && el("button", { type: "button", onclick: () => { data.events.splice(data.events.indexOf(e), 1); d.close(); save(); } }, "Delete"), el("button", { type: "button", onclick: () => d.close() }, "Cancel"), el("button", { className: "primary" }, "Save"))));
     d.oncancel = null;
     d.showModal();
@@ -59,6 +61,8 @@ export function mountCalendar({ doc, view, ribbon, changed }) {
   }, 20000);
   return {
     destroy: () => clearInterval(remind),
-    api: { type: "cal", text: () => data.events.map((e) => `${e.date} ${e.time || ""} ${e.title}`).join("\n"), selection: () => "", insert: (t) => merge([{ date: iso(new Date()), time: "", title: t }]), replace() {}, transform() {}, insertHTML() {} },
+    api: { type: "cal",
+      premium: () => { const was = JSON.stringify(data); return { data, title: () => doc.title, save, goto: (day) => { month = new Date(day + "T12:00"); month.setDate(1); draw(); }, before: () => () => { for (const k of Object.keys(data)) delete data[k]; Object.assign(data, JSON.parse(was)); save(); } }; },
+       text: () => data.events.map((e) => `${e.date} ${e.time || ""} ${e.title}`).join("\n"), selection: () => "", insert: (t) => merge([{ date: iso(new Date()), time: "", title: t }]), replace() {}, transform() {}, insertHTML() {} },
   };
 }

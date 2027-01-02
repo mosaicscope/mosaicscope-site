@@ -215,6 +215,14 @@ export function mountSlides({ doc, view, ribbon, changed }) {
   const texts = () => deck.slides.flatMap((s) => s.els.filter((e) => e.type !== "image" && e.text).map((e) => e.text));
   const api = {
     type: "slides",
+    premium: () => {
+      const was = structuredClone(deck.slides), on = at;
+      return {
+        deck, at, sel: slide().els.includes(sel) ? sel : null, title: () => doc.title, theme: THEMES[theme], slideNode, commit,
+        goto: (i, e) => { at = Math.max(0, Math.min(i, deck.slides.length - 1)); sel = e || null; draw(); },
+        before: () => () => { deck.slides = was; at = on; sel = null; commit(); },
+      };
+    },
     text: () => texts().join("\n"),
     selection: () => sel?.text || "",
     replace: (t) => (sel ? style({ text: t }) : api.insert(t)),

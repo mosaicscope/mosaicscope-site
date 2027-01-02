@@ -21,7 +21,10 @@ export function mountWrite({ doc, view, ribbon, changed }) {
   // reading the whole page costs time in long documents, so it waits for a pause in typing;
   // sync() does it at once before anything saves, sends or shares the file
   let waiting = 0;
-  const sync = () => { if (!waiting) return; clearTimeout(waiting); waiting = 0; extras.settle(); doc.data.html = page.innerHTML; stats(); };
+  const sync = () => { if (!waiting) return; clearTimeout(waiting); waiting = 0; extras.settle(); doc.data.html = page.innerHTML; stats(); day(); };
+  // words written each day, for the writing history; it stays on this device
+  const day = () => { const d = new Date(), key = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10), now = (page.innerText.match(/\S+/g) || []).length, days = (doc.days ||= {}); days[key] ||= { from: counted }; days[key].to = counted = now; };
+  let counted = (page.innerText.match(/\S+/g) || []).length;
   const save = () => { clearTimeout(waiting); waiting = setTimeout(sync, 300); changed(); };
   // menus and panels take focus; remember where the cursor was in the document
   let last = null;
@@ -147,6 +150,14 @@ export function mountWrite({ doc, view, ribbon, changed }) {
   addEventListener("beforeprint", beforePrint);
   const api = {
     type: "write", page, restore,
+    premium: () => {
+      sync();
+      const html = page.innerHTML;
+      return {
+        page, doc, save, sync, selection, at: last && page.contains(last.startContainer) ? last.cloneRange() : null, title: () => doc.title,
+        before: () => () => { page.innerHTML = html; extras.settle(); save(); },
+      };
+    },
     text: () => page.innerText,
     selection,
     replace: (t) => cmd("insertText", t),
